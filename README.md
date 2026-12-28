@@ -8,7 +8,9 @@ It is built on [mrdoob/Starter-Kit-Racing](https://github.com/mrdoob/Starter-Kit
 
 The included standalone HTML runs offline in a current desktop browser with WebGL 2 enabled. To play the same challenge with friends, send everyone the same HTML or host the static files together. Everyone gets the same track for that UTC date.
 
-Practise as much as you like, then set your fastest lap in three ranked runs. A ranked run counts once the start lights begin. Closing the tab, refreshing or retiring after that records a DNF.
+Set your fastest lap in three ranked runs. A ranked run counts once the start lights begin. Closing the tab, refreshing or retiring after that records a DNF.
+
+**Practice** has a track of its own, set up in the attic. It is the same every day, nearly twice as long as a typical daily track, and never comes up as one. Practise as much as you like. Your best practice lap is kept from day to day and races you as a ghost.
 
 | Action | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
@@ -28,13 +30,13 @@ Where the time is:
 
 The place never affects the handling.
 
-Bronze, silver, gold and the hidden Apex medal come from a bot that drives the day's circuit through the same physics while the title screen is open. You race its ghost for the next medal, plus your own best lap in cyan.
+Bronze, silver, gold and the hidden Apex medal come from a bot that drives the day's circuit through the same physics while the title screen is open. The practice track gets its own medal times the same way. You race the bot's ghost for the next medal, plus your own best lap in cyan.
 
 ## Host
 
 Publish the contents of `dist/` at the root of any static HTTPS site. No build step or API key is required. For local development, run `python -m http.server 8080 --directory dist` and open http://localhost:8080. For Vercel, choose the Other preset, no build command and output directory `dist`.
 
-On a public host, Share result includes a URL with the UTC day and best time in the fragment. Opening the link sets a time to beat without altering the visitor’s attempts. On file and loopback URLs, sharing defaults to text. Share uses the native share sheet, clipboard or a selectable text field.
+Share result copies your best ranked time of the day and a link to the game. The link carries the UTC day and time in the fragment, so opening it sets a time to beat without altering the visitor’s attempts. On file and loopback URLs the link points to `GAME_URL` in `dist/js/main.js`. If the clipboard is blocked, a selectable text field appears instead.
 
 The clock and runs are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results are unsigned. There are no accounts or global leaderboard.
 
@@ -44,11 +46,11 @@ Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, driving and
 
 To regenerate the optional portable HTML run `npm install --no-save rolldown`, then `node bundle.mjs`. The single file embeds Three.js and the audio.
 
-- `dist/js/settings.js` lists the seven places, their wording and the daily rotation. Add `?room=kitchen` to the URL to see today's track in another place (`bathroom`, `kitchen`, `dining`, `desk`, `playroom`, `workbench`, `patio`).
-- `dist/js/course.js` generates the seeded circuit, apex markers and jump, plus formatting and sharing helpers. One world unit is 4.5 cm.
+- `dist/js/settings.js` lists the seven daily places, the practice attic, their wording and the daily rotation. Add `?room=kitchen` to the URL to see today's track in another place (`bathroom`, `kitchen`, `dining`, `desk`, `playroom`, `workbench`, `patio`).
+- `dist/js/course.js` generates the seeded circuit, apex markers and jump, and the fixed practice circuit (`PRACTICE_SEED`), plus formatting and sharing helpers. One world unit is 4.5 cm.
 - `dist/js/physics.js` is the driving model, stepped at 120 Hz. All handling constants are at the top.
 - `dist/js/bot.js` searches for a fast lap and derives the medal times and ghosts.
-- `dist/js/world.js` lays the track out and handles the camera, ghosts and effects, with `particles.js` and `lens.js` (the title screen's shallow focus).
+- `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js` and `lens.js` (the title screen's shallow focus).
 - `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the cars, apex markers and audience. All are built in code from the shapes in `shapes.js`.
 - `dist/js/main.js` handles input, the race flow, scoring, persistence and sharing. `sfx.js` has the short sound cues.
 - `dist/index.html` and `dist/style.css` define the interface.

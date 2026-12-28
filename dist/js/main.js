@@ -1,4 +1,4 @@
-import {generate,METRES,dayKey,fmt,gapText,bestOf,roundNumber,reserve,shareText,medalFor,MEDALS} from './course.js';
+import {generate,practiceCourse,METRES,dayKey,fmt,gapText,bestOf,roundNumber,reserve,shareText,medalFor,MEDALS} from './course.js';
 import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
 import {search,medalsFrom} from './bot.js';
 import {settingById} from './settings.js';
@@ -12,24 +12,36 @@ if(!document.fonts?.check('bold 14px Impact') || /Android|Linux|iPhone|iPad/.tes
   for(const selector of ['#name','#prompt','#speed'])$(selector).style.fontWeight='1000';
 }
 // ?room=kitchen shows today's track in another place.
-const day=dayKey(),course=generate(day,settingById(new URLSearchParams(location.search).get('room')));
-const {marker:apex,name:placeName}=course.setting;
+const day=dayKey(),daily=generate(day,settingById(new URLSearchParams(location.search).get('room')));
+const {marker:apex,name:placeName}=daily.setting;
+// Ranked runs use today's course. Practice has one of its own that never changes. Each keeps its own ghost and medal times.
+const tracks={race:{course:daily,ghostKey:'apex.v3.ghost',pace:null},practice:{course:practiceCourse(),ghostKey:'apex.v3.practice',pace:null}};
+let track,course,point;
 // Same order as the cars in toys.js.
 const garage=[['Comet','#f0301f'],['Beetle','#ffc21a'],['Vintage racer','#1f9d57'],['Hot rod','#8a4df0']];
 // state: home, grid, starting, lights, driving, finished, paused
-let run=new Run(course),state='home',mode='race',paint=0,game,prev=0,clock=0;
-let pace=null,rivals=[],pressedAt=null,touch=false,finishHold=0;
+let run,state='home',mode='race',paint=0,game,prev=0,clock=0;
+let rivals=[],pressedAt=null,touch=false,finishHold=0;
 const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 $('#round').textContent='Daily #'+roundNumber(day);
 $('#date').textContent=new Date(day*86400000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
-$('#name').textContent=course.name;
-$('#details').innerHTML=placeName+'<i></i>'+(course.length*METRES).toFixed(1)+' m<i></i>'+course.turns+' turns';
-const path=course.path, xs=path.map(p=>p.x), zs=path.map(p=>p.z);
-const x0=Math.min(...xs),z0=Math.min(...zs),w=Math.max(...xs)-x0,h=Math.max(...zs)-z0,scale=Math.min(207/w,128/h);
-const point=({x,z})=>[120-(x-x0-w/2)*scale,78-(z-z0-h/2)*scale];
-const shape='M'+path.filter((_,i)=>!(i%3)).map(p=>point(p).map(x=>x.toFixed(1)).join(',')).join(' L')+' Z';
-const [sx,sy]=point(path[0]);
-$('#map').innerHTML='<path d="'+shape+'" stroke="#14243c88" stroke-width="10"/><path d="'+shape+'" stroke="white" stroke-width="5"/>'+course.corners.map(c=>{const [x,y]=point(c);return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="2.6" fill="#ff8a26"/>'}).join('')+'<circle cx="'+sx+'" cy="'+sy+'" r="6.4" fill="#ff452b" stroke="white" stroke-width="2.8"/><circle id="pin" r="6" fill="#ffda39" stroke="#14243c" visibility="hidden"/>';
+$('#name').textContent=daily.name;
+$('#details').innerHTML=placeName+'<i></i>'+(daily.length*METRES).toFixed(1)+' m<i></i>'+daily.turns+' turns';
+const pips=$('#pips');
+// Switch between today's course and the practice course: map, markers and scene.
+function enter(kind){
+  if(track!==tracks[kind]){track=tracks[kind];course=track.course;drawMap();pips.innerHTML='<i></i>'.repeat(course.corners.length)}
+  game?.show(course);run=new Run(course);
+}
+function drawMap(){
+  const path=course.path, xs=path.map(p=>p.x), zs=path.map(p=>p.z);
+  const x0=Math.min(...xs),z0=Math.min(...zs),w=Math.max(...xs)-x0,h=Math.max(...zs)-z0,scale=Math.min(207/w,128/h);
+  point=({x,z})=>[120-(x-x0-w/2)*scale,78-(z-z0-h/2)*scale];
+  const shape='M'+path.filter((_,i)=>!(i%3)).map(p=>point(p).map(x=>x.toFixed(1)).join(',')).join(' L')+' Z';
+  const [sx,sy]=point(path[0]);
+  $('#map').innerHTML='<path d="'+shape+'" stroke="#14243c88" stroke-width="10"/><path d="'+shape+'" stroke="white" stroke-width="5"/>'+course.corners.map(c=>{const [x,y]=point(c);return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="2.6" fill="#ff8a26"/>'}).join('')+'<circle cx="'+sx+'" cy="'+sy+'" r="6.4" fill="#ff452b" stroke="white" stroke-width="2.8"/><circle id="pin" r="6" fill="#ffda39" stroke="#14243c" visibility="hidden"/>';
+}
+enter('race');
 function fit(){
   const title=$('#name'); title.style.transform='';
   // A long title can stretch innerWidth on phones, so measure the page itself.
@@ -55,7 +67,7 @@ garage.forEach(([name,c],i)=>{
 });
 choose(0);
 const modal=$('#dialog'),content=$('#content'),keys=new Set();
-const storageKey='apex.v3.'+day,ghostKey='apex.v3.ghost',mutedKey='apex.muted';
+const storageKey='apex.v3.'+day,mutedKey='apex.muted';
 const memory={};
 let persistent=true;
 try{localStorage.setItem("apex.storageCheck","1");localStorage.removeItem("apex.storageCheck")}catch{persistent=false}
@@ -96,17 +108,19 @@ function homeUI(){
   medalUI();
   if(!persistent){$('#target').hidden=false;$('#target').textContent='Storage unavailable. Runs last only in this tab.'}
 }
-// Your fastest lap today, from practice or a ranked run.
+// Your fastest lap on the current track: today's ranked runs, or every practice lap so far.
 function readGhost(){
-  const data=load(ghostKey,null);
-  return data?.day===day&&Array.isArray(data.frames)?data:null;
+  const data=load(track.ghostKey,null);
+  return data?.day===course.day&&Array.isArray(data.frames)?data:null;
 }
 function medalUI(){
+  const {pace}=tracks.race;
   const won=pace?medalFor(bestOf(runs),pace.map(m=>m.ms)):-1;
   $('#medals').innerHTML=pace?[...pace].reverse().map((m,i)=>'<span class="'+(won>=0&&3-i>=won?'won':'')+'" style="--medal:'+m.color+'"><i></i>'+(won>=0&&3-i>=won||m.id!=='apex'?fmt(m.ms).slice(0,-2):'?')+'</span>').join(''):'<span>Setting medal times…</span>';
 }
 // The next medal you have not reached yet.
 function nextMedal(ms){
+  const {pace}=track;
   if(!pace)return null;
   const have=medalFor(ms,pace.map(m=>m.ms));
   return have<0?pace[3]:have>0?pace[have-1]:null;
@@ -136,12 +150,10 @@ function initSound(){
 $('#audio').onclick=()=>{muted=!muted;save(mutedKey,muted);if(!muted&&game&&state!=='home')initSound();volume()};
 volume();
 function toHome(){
-  state='home';keys.clear();run=new Run(course);activeId=null;game?.reset();
+  state='home';keys.clear();enter('race');activeId=null;game?.reset();
   document.body.classList.remove('driving');$('#race').hidden=true;
   homeUI();volume();countdown();
 }
-const pips=$('#pips');
-pips.innerHTML='<i></i>'.repeat(course.corners.length);
 function setPip(i,name){if(pips.children[i])pips.children[i].className=name}
 function setHud(){
   $('#time').textContent=fmt(Math.round(run.time*1000));
@@ -165,10 +177,10 @@ function chargeUI(){
   [...el.children].forEach((bar,i)=>{const lo=i?CHARGE[i-1]:0;bar.style.setProperty('--f',Math.max(0,Math.min(100,(run.charge-lo)/(CHARGE[i]-lo)*100))+'%')});
 }
 function grid(next=mode){
-  if(dayKey()!==day){location.reload();return}
-  mode=next;homeUI();
+  if(next==='race'&&dayKey()!==day){location.reload();return}
+  mode=next;enter(mode);homeUI();
   if(mode==='race'&&runs.length>=3)return results();
-  run=new Run(course);attempt=runs.length+1;state='grid';keys.clear();pressedAt=null;accum=0;game.reset();
+  attempt=runs.length+1;state='grid';keys.clear();pressedAt=null;accum=0;game.reset();
   $('#race').hidden=false;document.body.classList.add('driving');
   $('#retryKey').hidden=mode!=='practice';
   $('#trial').textContent=mode==='practice'?'Practice':'Ranked run '+attempt+' / 3';
@@ -177,7 +189,7 @@ function grid(next=mode){
   $('#best').textContent=[own&&'Best '+fmt(own.ms),goal&&goal.label+' '+fmt(goal.ms).slice(0,-2)].filter(Boolean).join('   ')||course.name;
   $('#prompt').textContent=touch||matchMedia('(pointer: coarse)').matches?'Tap Drift to start':'Press ↑ or W';
   $('#prompt').classList.add('hint');
-  $('#hint').textContent=mode==='race'?'This run counts once the lights start.':'Practise as much as you like. Clip the '+apex.many+', drift the tight corners.';
+  $('#hint').textContent=mode==='race'?'This run counts once the lights start.':'Practise as much as you like. Clip the '+course.setting.marker.many+', drift the tight corners.';
   $('#lights').hidden=true;$('#delta').className='';$('#floats').innerHTML='';
   for(let i=0;i<course.corners.length;i++)setPip(i,'');
   setHud();initSound();
@@ -222,11 +234,11 @@ function gasPressed(){
 }
 function finish(){
   state='finished';keys.clear();finishHold=1.1;
-  const ms=Math.round(run.time*1000),cones=run.cones.join(''),own=readGhost();
+  const ms=Math.round(run.time*1000),cones=run.cones.join(''),own=readGhost(),{pace}=track;
   const better=!own||ms<own.ms,medal=pace?medalFor(ms,pace.map(m=>m.ms)):-1;
   game.event({type:'finish'},run);sfx?.medal(better||medal>=0&&medal<3);
   $('#prompt').textContent=fmt(ms);$('#prompt').classList.add('hint');$('#hint').textContent='';
-  if(better&&run.frames.length<4000)save(ghostKey,{day,ms,cones,frames:run.frames,splits:run.splits});
+  if(better&&run.frames.length<4000)save(track.ghostKey,{day:course.day,ms,cones,frames:run.frames,splits:run.splits});
   const done=()=>{volume();results(ms,own?.ms??null,cones)};
   if(mode==='practice'){pending=done;return}
   locked(()=>{
@@ -241,6 +253,7 @@ const coneRow=cones=>'<div class="cones">'+[...cones].map(c=>'<i class="'+(c==='
 // score is set right after a lap. Without it this is the day's summary.
 function results(score,previous,cones){
   runs=load(storageKey,[]);
+  const {pace}=track;
   const practised=score!=null&&mode==='practice',best=bestOf(runs),left=3-runs.length,shown=score??best;
   const medal=pace?medalFor(shown,pace.map(m=>m.ms)):-1,goal=nextMedal(shown);
   const headline=score!=null?(previous==null||score<previous?(previous==null?'Lap complete':'New best!'):'Lap complete'):left?'Your laps':'Daily results';
@@ -249,28 +262,26 @@ function results(score,previous,cones){
   if(goal&&shown!=null)notes.push(((shown-goal.ms)/1000).toFixed(2)+' s to '+goal.label+'.');
   if(!practised&&sameDay&&rival>0&&best!=null)notes.push(best<rival?'You beat your friend by '+((rival-best)/1000).toFixed(3)+' s.':best===rival?'You tied your friend.':'Your friend is '+((best-rival)/1000).toFixed(3)+' s ahead.');
   const row=cones??runs.find(r=>r.ms!=null&&r.ms===best)?.cones;
-  show('<h2>'+headline+'</h2><div>'+(practised?'Practice · ':'')+course.name+' · #'+roundNumber(day)+'</div><div id="score">'+(shown==null?'No time':fmt(shown))+'</div>'+
+  show('<h2>'+headline+'</h2><div>'+(practised?'Practice · '+course.name:course.name+' · #'+roundNumber(day))+'</div><div id="score">'+(shown==null?'No time':fmt(shown))+'</div>'+
     (medal>=0?'<div class="medal-line" style="--medal:'+pace[medal].color+'"><i class="disc"></i>'+pace[medal].label+' medal</div>':'')+
     (row?coneRow(row):'')+
     (notes.length?'<p>'+notes.join(' ')+'</p>':'')+
     (practised?'':[0,1,2].map(i=>'<div class="row '+(best!=null&&runs[i]?.ms===best?'winner':'')+'"><span>Run '+(i+1)+'</span><b>'+(runs[i]?fmt(runs[i].ms):'—')+'</b></div>').join(''))+
     (practised?'<button class="primary" id="again">Again (R)</button>'+(left?'<button class="secondary" id="ranked">Start ranked run '+(runs.length+1)+'</button>':''):
-      (left?'<button class="primary" id="again">Start run '+(runs.length+1)+'</button>':'<p>All three runs used. The next track opens somewhere else in the house at midnight UTC. Practice stays open.</p>')+
+      (left?'<button class="primary" id="again">Start run '+(runs.length+1)+'</button>':'<p>All three runs used. The next track opens somewhere else in the house at midnight UTC. The practice track is always open.</p>')+
       '<button class="'+(left?'secondary':'primary')+'" id="share">Share result</button><div id="copy"></div>'),()=>{toHome();setHud()});
   const go=next=>()=>{onClose=()=>{};modal.close();grid(next)};
   if($('#again'))$('#again').onclick=go(practised?'practice':'race');
   if($('#ranked'))$('#ranked').onclick=go('race');
   if($('#share'))$('#share').onclick=share;
 }
+// Offline and local copies link to the public game.
+const GAME_URL='https://nirtusbro.github.io/apex/';
 async function share(){
   const best=bestOf(runs);
-  const url=/^https?:$/.test(location.protocol)&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname)
-    ?location.origin+location.pathname+'#day='+day+(best!=null?'&beat='+best:''):'';
-  const text=shareText(course,runs,pace?pace.map(m=>m.ms):[],url);
-  if(navigator.share){
-    try{await navigator.share({title:'Apex Daily',text});return}
-    catch(err){if(err.name==='AbortError')return}
-  }
+  const hosted=/^https?:$/.test(location.protocol)&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+  const url=(hosted?location.origin+location.pathname:GAME_URL)+'#day='+day+(best!=null?'&beat='+best:'');
+  const text=shareText(daily,runs,tracks.race.pace?.map(m=>m.ms)??[],url);
   try{await navigator.clipboard.writeText(text);$('#share').textContent='Copied to clipboard'}
   catch{
     $('#copy').innerHTML='<textarea readonly aria-label="Copy your result"></textarea>';
@@ -297,10 +308,14 @@ function pause(){
 $('#stop').onclick=pause;
 $('#record').onclick=()=>results();
 $('#start').onclick=()=>grid('race');
-$('#practice').onclick=()=>grid('practice');
+$('#practice').onclick=()=>{
+  // The attic is only built once someone goes there, so give the label a moment to show.
+  const button=$('#practice');button.disabled=$('#start').disabled=true;button.textContent='Loading…';
+  setTimeout(()=>{button.textContent='Practice';grid('practice')},40);
+};
 $('#how').onclick=()=>{
-  show('<h2>How to play</h2><p>Toy cars, one new track a day, laid out somewhere different around the house. Everyone gets the same one. Practise freely, then set your fastest lap in three ranked runs.</p><div class="row">Accelerate <b>↑ / W</b></div><div class="row">Steer <b>← → / A D</b></div><div class="row">Brake <b>↓ / S</b></div><div class="row">Drift <b>Hold Space</b></div><div class="row">Restart practice <b>R</b></div><div class="row">Pause <b>Esc</b></div>'+
-  '<p><b>Launch.</b> Hit the gas just as the lights go green.</p><p><b>Clip the '+apex.many+'.</b> Each one marks an apex and gives you a nudge of speed.</p><p><b>Drift the tight corners.</b> The longer you hold a slide, the bigger the boost: blue, orange, purple. Let go when your nose points at the exit.</p><p><b>Stay out of the '+course.setting.slow+'.</b> It slows you down, and hitting the '+course.setting.barrier+' hard loses your boost.</p><p>On touchscreens the gas is automatic. Gamepads work too: right trigger, left trigger, and A to drift.</p><p>A ranked run counts once the lights start. Quitting or reloading then is a DNF. Runs are stored in this browser.</p><button class="primary" id="ok">Got it</button>');
+  show('<h2>How to play</h2><p>Toy cars, one new track a day, laid out somewhere different around the house. Everyone gets the same one. Set your fastest lap in three ranked runs.</p><p><b>Practice</b> has its own longer track in the attic. It never changes and never comes up as a daily, so learn it and chase your own best lap.</p><div class="row">Accelerate <b>↑ / W</b></div><div class="row">Steer <b>← → / A D</b></div><div class="row">Brake <b>↓ / S</b></div><div class="row">Drift <b>Hold Space</b></div><div class="row">Restart practice <b>R</b></div><div class="row">Pause <b>Esc</b></div>'+
+  '<p><b>Launch.</b> Hit the gas just as the lights go green.</p><p><b>Clip the '+apex.many+'.</b> Each one marks an apex and gives you a nudge of speed.</p><p><b>Drift the tight corners.</b> The longer you hold a slide, the bigger the boost: blue, orange, purple. Let go when your nose points at the exit.</p><p><b>Stay out of the '+daily.setting.slow+'.</b> It slows you down, and hitting the '+daily.setting.barrier+' hard loses your boost.</p><p>On touchscreens the gas is automatic. Gamepads work too: right trigger, left trigger, and A to drift.</p><p>A ranked run counts once the lights start. Quitting or reloading then is a DNF. Runs are stored in this browser.</p><button class="primary" id="ok">Got it</button>');
   $('#ok').onclick=hide;
 };
 $('#stats').onclick=()=>{
@@ -415,18 +430,19 @@ function render(t){
   requestAnimationFrame(render);
 }
 // Work out medal times in small slices so the title screen stays smooth.
-function setPace(){
-  const job=search(course);
+function setPace(target){
+  const job=search(target.course);
   (function slice(){
     if(state==='driving'||state==='lights')return setTimeout(slice,400);
     const until=performance.now()+7;let step;
     do step=job.next();while(!step.done&&performance.now()<until);
     if(!step.done)return setTimeout(slice,4);
-    if(step.value){pace=medalsFrom(step.value);medalUI()}
+    if(step.value){target.pace=medalsFrom(step.value);medalUI()}
+    if(target===tracks.race)setPace(tracks.practice);
   })();
 }
-world($('#scene'),course).then(value=>{
-  game=value;homeUI();requestAnimationFrame(render);setPace();
+world($('#scene'),daily).then(value=>{
+  game=value;homeUI();requestAnimationFrame(render);setPace(tracks.race);
 }).catch(err=>{console.error(err);$('#start span').textContent='3D unavailable';$('#target').hidden=false;$('#target').textContent='Open in a browser with WebGL 2 enabled.'});
 
 

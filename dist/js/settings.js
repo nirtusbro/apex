@@ -11,6 +11,9 @@ export const SETTINGS = [
   place('patio', 'Garden patio', ['Flowerpot', 'Garden Hose', 'Ladybird', 'Watering Can', 'Snail Trail'], ['ladybird', 'ladybirds', '🐞'], 'moss', 'garden hose'),
 ];
 
+// The practice track lives here for good. Kept out of SETTINGS, so no daily track is ever laid out in the attic.
+export const ATTIC = place('attic', 'Attic floor', ['Attic'], ['cotton reel', 'cotton reels', '🧵'], 'dust', 'rope');
+
 // Every seven days visit each place once. The first four days shuffle one group and the last three another,
 // so a place never comes back within four days.
 const EARLY = ['bathroom', 'dining', 'playroom', 'patio'], LATE = ['kitchen', 'desk', 'workbench'];

@@ -161,7 +161,14 @@ export function rubberDuck(m = new Model()) {
   for (const s of [-1, 1]) { m.add('gloss', ball(.045, 10), 0x15171f, [s * .13, .87, .42]); m.add('gloss', ball(.22, 14), 0xffc400, [s * .36, .38, -.05], [.3, 0, 0], [.35, .7, 1.1]); }
   return m;
 }
+// A wooden spool wound with thread
+export function cottonReel(color = 0xe0318c, m = new Model()) {
+  m.add('satin', lathe([[0, 0], [.4, 0], [.42, .05], [.4, .12], [.27, .2], [.27, .74], [.4, .82], [.42, .89], [.4, .94], [0, .94]], 24, .5), 0xd9a566);
+  for (let i = 0; i < 9; i++) m.add('satin', ring(.31, .045, 20), color, [0, .2 + i * .068, 0], [PI / 2 + .05, 0, 0]);
+  return m.add('matte', cyl(.12, .12, .02, 14), 0x4a3220, [0, .94, 0]);
+}
 const MARKERS = {
+  attic: () => cottonReel(),
   bathroom: () => rubberDuck(),
   kitchen: () => {
     const m = new Model().add('gloss', ball(.44, 24), 0xe8261c, [0, .4, 0], [0, 0, 0], [1, .92, 1]);

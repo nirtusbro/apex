@@ -147,6 +147,24 @@ export const ROOMS = {
     post: m => m.add('matte', lathe([[0, 0], [.6, 0], [.8, 1.1], [.92, 1.1], [.92, 1.4], [0, 1.4]], 24), 0xc8663c).add('satin', cyl(.1, .1, 3.4, 10), 0xd9b25a, [0, 2.9, 0]).add('satin', ball(.2, 12), 0xe8402f, [0, 4.6, 0]),
     sky: '#cdeaf7', sun: [0xfff0cf, 3.1], fill: [0xdff1ff, 0x8f9a6a, 1.25], env: .5, dust: ['#a9b978', '#c4b9a8'], accent: '#2f7d43', wall: '#7cc4ea',
   },
+  // Practice only
+  attic: {
+    size: 26, rough: .85, floor: (ctx, w, h, r) => { boards(ctx, w, h, 5, ['#8f877c', '#867d72', '#989084', '#8a8277'], r, 7); blotches(ctx, w, h, 60, 'rgba(235,230,220,.05)', r, 20, 90); },
+    // Flattened cardboard boxes, with the ridges showing through
+    road: {rough: .95, edge: 0xfaf6ea, line: 0xfaf6ea, draw: (ctx, w, h, r) => {
+      ctx.fillStyle = '#b5813f'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 64; i++) { ctx.fillStyle = i % 2 ? 'rgba(80,45,10,.13)' : 'rgba(255,225,170,.09)'; ctx.fillRect(0, i * h / 64, w, h / 64); }
+      ctx.fillStyle = 'rgba(70,40,10,.4)'; ctx.fillRect(0, 0, w, 5); blotches(ctx, w, h, 24, 'rgba(70,40,10,.05)', r, 20, 90); grain(ctx, w, h, 16, r);
+    }},
+    kerb: [0xe0318c, 0xfaf6ea], slow: 0xbdb6ab, bits: ['matte', 0xdcd6cb, .13, 2100], skirt: 0x94682f,
+    // Washing line
+    barrier: {loft: .25, draw: (ctx, w, h) => {
+      ctx.fillStyle = '#f4f0e4'; ctx.fillRect(0, 0, w, h);
+      for (let i = -4; i < 4; i++) for (const [shift, color, wide] of [[0, '#2a78c4', 26], [.5, 'rgba(90,80,60,.35)', 7]]) { ctx.strokeStyle = color; ctx.lineWidth = wide; const x = (i + shift) * w / 4; ctx.beginPath(); ctx.moveTo(x - 20, -20); ctx.lineTo(x + w + 20, h + 20); ctx.stroke(); }
+    }, rough: .8},
+    post: m => { [0x2a78c4, 0xffc933, 0xe0318c, 0x43a85f].forEach((c, i) => m.add('satin', cyl(.62, .62, .14, 24), 0xd9a566, [0, .07 + i * 1.05, 0]).add('satin', cyl(.62, .62, .14, 24), 0xd9a566, [0, .97 + i * 1.05, 0]).add('satin', cyl(.5, .5, .8, 24), c, [0, .52 + i * 1.05, 0])); return m; },
+    sky: '#eadfcb', sun: [0xffe9c2, 2.8], fill: [0xf6eede, 0x8a7a66, 1.1], env: .5, dust: ['#dcd6cb', '#bdb6ab'], accent: '#2a5f8f', wall: '#a98a63',
+  },
 };
 
 // --- The room itself. Only the title screen looks up far enough to see it. ---
@@ -254,6 +272,17 @@ const BACKDROPS = {
     for (let x = x0 - 30; x < x1 + 30; x += 11) bush(x, z0 - 34 + rand() * 6); for (let z = z0 - 20; z < z1 + 30; z += 11) bush(x0 - 34 + rand() * 6, z);
     for (let i = 0; i < 900; i++) { const near = rand() < .5, x = near ? x0 - rand() * 14 : x0 + rand() * (x1 - x0), z = near ? z0 + rand() * (z1 - z0) : z0 - rand() * 14; m.add('matte', new T.ConeGeometry(.16, 1.6 + rand() * 1.4, 4), [0x7dbd4e, 0x5f9c3a, 0x8fcb5c][i % 3], [x, 1.2, z], [(rand() - .5) * .5, rand() * 6, (rand() - .5) * .5]); }
     const g = m.group(); g.traverse(o => o.castShadow = false); scene.add(g);
+  },
+  attic(scene, b) {
+    const r = walls(scene, b, 32, 0, wallpaper(256, (ctx, w) => { boards(ctx, w, w, 4, ['#a8845a', '#9f7b52', '#b08c62', '#a5815a'], random(3), 5); }), 18), m = new Model();
+    // Rafters, a round window and boxes nobody has opened in years
+    alongWalls(r, 22, (x, z, ry) => m.add('satin', new T.BoxGeometry(2.4, WALL_H, 2.4), 0x6f4e30, [x + Math.sin(ry) * 1.2, WALL_H / 2, z + Math.cos(ry) * 1.2], [0, ry, 0]));
+    m.add('satin', new T.BoxGeometry(r.w, 2.6, 3), 0x6f4e30, [r.cx, 33, r.north + 1.5]).add('satin', new T.BoxGeometry(3, 2.6, r.d), 0x6f4e30, [r.west + 1.5, 33, r.cz]);
+    const x = Math.min(-22, r.cx); m.add('glow', disc(8, 36), bright, [x, 20, r.north + 3.2]).add('satin', ring(8.2, .8, 40), 0xfaf6ea, [x, 20, r.north + 3.2]).add('satin', new T.BoxGeometry(16, .7, .7), 0xfaf6ea, [x, 20, r.north + 3.3]).add('satin', new T.BoxGeometry(.7, 16, .7), 0xfaf6ea, [x, 20, r.north + 3.3]);
+    m.add('satin', rbox(24, 11, 13, .8), 0x35606b, [r.west + 10, 5.5, r.cz + 6], [0, PI / 2, 0]).add('satin', rbox(24.6, 3, 13.6, 1.2), 0x2d525c, [r.west + 10, 12, r.cz + 6], [0, PI / 2, 0]);
+    for (const s of [-7, 7]) m.add('metal', rbox(.4, 3.4, 1.8, .15), 0xe6c46a, [r.west + 17, 10.6, r.cz + 6 + s]);
+    scene.add(m.group());
+    alongWalls(r, 13, (x, z, ry, n) => { const i = ((n % 5) + 5) % 5; if (i > 2) return; const px = x + Math.sin(ry) * 9, pz = z + Math.cos(ry) * 9; placeProp(scene, 'carton', px, 0, pz, ry + i * .2, 2); if (i) placeProp(scene, 'carton', px, 7.4, pz, ry - .25, 1.5); });
   },
 };
 function chairs(m, b, base, color, only = 0) {

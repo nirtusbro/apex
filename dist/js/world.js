@@ -2,7 +2,7 @@ import * as T from 'three';
 import {Vehicle} from './Vehicle.js';
 import {DriftMarks} from './DriftMarks.js';
 import {Particles} from './particles.js';
-import {random, angle, clamp, ROAD, KERB, WALL, START_D} from './course.js';
+import {random, angle, clamp, ROAD, KERB, WALL, START_D, DAILY} from './course.js';
 import {Model, MAT, PI, TAU, tex, rbox, reflections} from './shapes.js';
 import {CARS, makeCar, marker, pegBody, pegHead} from './toys.js';
 import {prop, CLUTTER} from './props.js';
@@ -19,6 +19,8 @@ const css = c => '#' + c.toString(16).padStart(6, '0');
 function layOut(scene, course, look) {
   const rand = random(course.day + 314), pick = list => list[Math.floor(rand() * list.length)];
   const {path, at, ground, step, length, corners, setting} = course, count = path.length;
+  // The practice track is longer than any daily one, so it needs more things around it.
+  const spread = Math.max(1, length / DAILY.length[1]);
   const obj = new T.Object3D(), matrix = (x, y, z, rot = 0, lean = 0, s = 1) => { obj.position.set(x, y, z); obj.rotation.set(lean, rot, 0, 'YXZ'); obj.scale.setScalar(s); obj.updateMatrix(); return obj.matrix.clone(); };
   const clear = (x, z, r) => path.every((p, i) => i % 2 || (p.x - x) ** 2 + (p.z - z) ** 2 > r * r);
   // Keep tall things from covering the track from the race camera.
@@ -100,7 +102,7 @@ function layOut(scene, course, look) {
   }
   // Suds, flour, crumbs or sawdust on the slow strip
   {
-    const [mat, color, size, n] = look.bits, mesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({color, roughness: mat === 'gloss' ? .2 : 1}), n);
+    const [mat, color, size, some] = look.bits, n = Math.round(some * spread), mesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({color, roughness: mat === 'gloss' ? .2 : 1}), n);
     for (let i = 0; i < n; i++) {
       const d = rand() * length, p = at(d, (i % 2 ? 1 : -1) * (KERB + .1 + rand() ** .7 * (WALL - KERB - .15))), s = size * (.35 + rand() ** 2 * 1.1);
       obj.position.set(p.x, ground(d) + s * .15, p.z); obj.rotation.set(0, rand() * 6, 0); obj.scale.set(s * (.8 + rand() * .6), s * .6, s); obj.updateMatrix(); mesh.setMatrixAt(i, obj.matrix);
@@ -188,8 +190,8 @@ function layOut(scene, course, look) {
     }
   };
   const {big, bits: [bitKinds, bitCount, bitSize]} = CLUTTER[setting.id];
-  for (const [kinds, n, r, h] of big) scatter(kinds, n, r, h, 30);
-  scatter(bitKinds, bitCount, bitSize, .3, 6);
+  for (const [kinds, n, r, h] of big) scatter(kinds, Math.round(n * spread), r, h, 30);
+  scatter(bitKinds, Math.round(bitCount * spread), bitSize, .3, 6);
 
   for (const [key, list] of Object.entries(groups)) for (const {material, geometry} of prop(key.split(' ')[0]).build()) {
     const mesh = new T.InstancedMesh(geometry, material, list.length);
@@ -229,20 +231,28 @@ function makeMarkers(scene, course) {
   });
 }
 
-export async function world(canvas, course) {
-  const look = ROOMS[course.setting.id], renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: false, powerPreference: 'high-performance'});
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .1, 520);
-  const sun = new T.DirectionalLight(...look.sun); sun.castShadow = true;
+// One place with its track: everything that differs between today's course and the practice course.
+function buildStage(renderer, course) {
+  const look = ROOMS[course.setting.id], scene = new T.Scene(), sun = new T.DirectionalLight(...look.sun); sun.castShadow = true;
   Object.assign(sun.shadow.camera, {left: -26, right: 26, top: 26, bottom: -26, near: .5, far: 90});
   sun.shadow.mapSize.setScalar(2048); sun.shadow.normalBias = .03; sun.shadow.bias = -.0004; sun.shadow.radius = 3;
-  scene.add(sun, sun.target, new T.HemisphereLight(look.fill[0], look.fill[1], look.fill[2] * .5), cam);
+  scene.add(sun, sun.target, new T.HemisphereLight(look.fill[0], look.fill[1], look.fill[2] * .5));
   scene.background = new T.Color(look.wall); scene.fog = new T.FogExp2(new T.Color(look.sky), look.outdoor ? .003 : .0022);
   scene.environment = reflections(renderer, look.sky); scene.environmentIntensity = look.env * .6;
-  const land = layOut(scene, course, look), cones = makeMarkers(scene, course), fx = new Particles(scene), lens = new Lens(renderer);
+  return {course, look, scene, sun, land: layOut(scene, course, look), cones: makeMarkers(scene, course), marks: new DriftMarks(scene, course.day)};
+}
 
-  const cars = CARS.map((_, i) => { const vehicle = new Vehicle(); scene.add(vehicle.init(makeCar(i))); return vehicle; });
+export async function world(canvas, first) {
+  const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: false, powerPreference: 'high-performance'});
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
+  // The camera, cars, ghosts and particles move between stages.
+  const actors = new T.Group(), cam = new T.PerspectiveCamera(40, 1, .1, 520), stages = new Map();
+  let course, look, scene, sun, land, cones, marks;
+  actors.add(cam);
+  const fx = new Particles(actors), lens = new Lens(renderer);
+
+  const cars = CARS.map((_, i) => { const vehicle = new Vehicle(); actors.add(vehicle.init(makeCar(i))); return vehicle; });
   cars.forEach(c => c.container.children[0].scale.setScalar(.58));
   // Unchosen toys park by the grid.
   function park(chosen) {
@@ -260,14 +270,14 @@ export async function world(canvas, course) {
     const skin = new T.MeshBasicMaterial({colorWrite: false, transparent: true, side: T.DoubleSide});
     g.traverse(c => { if (c.isMesh) meshes.push(c); });
     for (const c of meshes) { const depth = c.clone(); depth.material = skin; depth.renderOrder = 3; c.material = mat; c.renderOrder = 4; c.castShadow = c.receiveShadow = depth.castShadow = depth.receiveShadow = false; c.parent.add(depth); }
-    scene.add(g); return {g, mat};
+    actors.add(g); return {g, mat};
   }
   const ghosts = [makeGhost(0x6ff4ff), makeGhost(0xffd23c)];
   const shadow = new T.Mesh(new T.PlaneGeometry(1.35, 2), new T.MeshBasicMaterial({map: tex(64, 64, ctx => {
     const g = ctx.createRadialGradient(32, 32, 5, 32, 32, 31); g.addColorStop(0, '#0a1023c8'); g.addColorStop(1, '#10152300'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
   }), transparent: true, depthWrite: false}));
-  shadow.rotation.order = 'YXZ'; shadow.rotation.x = -PI / 2; scene.add(shadow);
-  const marks = new DriftMarks(scene, course.day), focus = new T.Vector3(), v3 = new T.Vector3();
+  shadow.rotation.order = 'YXZ'; shadow.rotation.x = -PI / 2; actors.add(shadow);
+  const focus = new T.Vector3(), v3 = new T.Vector3();
   let car = cars[0], chosen = -1, shake = 0, zoom = 0, puff = 0, wasRacing = false, kick = 0;
 
   function resize() {
@@ -276,6 +286,15 @@ export async function world(canvas, course) {
     cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
+
+  // Build a course's stage the first time it is needed, then switch to it.
+  function show(next) {
+    if (next === course) return;
+    if (!stages.has(next)) stages.set(next, buildStage(renderer, next));
+    ({course, look, scene, sun, land, cones, marks} = stages.get(next));
+    scene.add(actors); chosen = -1;
+  }
+  show(first);
 
   function reset() { cones.forEach(c => c.reset()); fx.clear(); wasRacing = false; shake = kick = 0; }
   // Physics events become things you can see.
@@ -362,5 +381,5 @@ export async function world(canvas, course) {
     if (racing) renderer.render(scene, cam); else lens.render(scene, cam, cam.position.distanceTo(v3.set(run.x, .4, run.z)));
   }
   function project(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; }
-  return {draw, event, reset, project, cam, scene, cars, info: renderer.info};
+  return {draw, event, reset, show, project, cam, cars, info: renderer.info};
 }

@@ -104,7 +104,7 @@ main{top:46%}.cta{margin-top:20px}.primary{min-height:43px;font-size:1rem}#detai
 #medals .won{color:var(--yellow)}#medals .won i{outline:2px solid #fff;outline-offset:2px}
 .ghost{font:900 clamp(1rem,1.25vw,1.3rem)/1 var(--bold);text-transform:uppercase;letter-spacing:-.04em;min-height:clamp(58px,5vw,78px);padding:0 clamp(18px,1.7vw,30px);transform:skew(-10deg);border-radius:7px;border:2px solid #ffffffa6;background:#10203780;white-space:nowrap}
 .ghost:hover{background:#ffffff26}.ghost:disabled{opacity:.6}
-#pips{display:flex;gap:5px;margin-top:10px}#pips i{width:13px;height:13px;transform:rotate(45deg);border:2px solid #ffffffb0;border-radius:2px;margin:0 2px;box-shadow:0 1px 4px #0920368a}
+#pips{display:flex;flex-wrap:wrap;gap:5px;max-width:78vw;margin-top:10px}#pips i{width:13px;height:13px;transform:rotate(45deg);border:2px solid #ffffffb0;border-radius:2px;margin:0 2px;box-shadow:0 1px 4px #0920368a}
 #pips .hit{background:#ff8a26;border-color:#ffd23c}#pips .miss{border-color:#ffffff45;background:#0003}
 #lights,#delta,#charge,#hint,#floats{position:absolute;pointer-events:none}
 #lights{top:15%;left:50%;transform:translateX(-50%);display:flex;gap:14px;padding:14px 18px;border-radius:14px;background:#0d1828e0}
@@ -126,7 +126,7 @@ main{top:46%}.cta{margin-top:20px}.primary{min-height:43px;font-size:1rem}#detai
 #keys{background:#0d182890;padding:8px 16px;border-radius:10px}#keys b{color:var(--yellow)}
 .driving .practice-only{display:inline}
 .medal-line{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.1rem;margin:6px 0 2px}.medal-line .disc{width:22px;height:22px}
-.cones{display:flex;gap:9px;align-items:center;margin:15px 0 3px}.cones i{width:13px;height:13px;transform:rotate(45deg);border:2px solid #ffffff60;border-radius:2px}.cones .hit{background:#ff8a26;border-color:#ffd23c}.cones span{margin-left:4px;font-weight:700}
+.cones{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:15px 0 3px}.cones i{width:13px;height:13px;transform:rotate(45deg);border:2px solid #ffffff60;border-radius:2px}.cones .hit{background:#ff8a26;border-color:#ffd23c}.cones span{margin-left:4px;font-weight:700}
 @media(pointer:coarse),(max-width:800px){#keys{display:none}#touch button{font-weight:900}#touch button[data-key=Space]{width:clamp(88px,15vw,124px)}}
 @media(max-width:899px) and (orientation:portrait){
 #medals{gap:12px;font-size:.84rem;flex-wrap:wrap}.cta{flex-wrap:wrap;gap:12px 4vw}.cta .primary{min-width:52vw}.ghost{min-height:54px;font-size:4vw!important;min-width:0!important}

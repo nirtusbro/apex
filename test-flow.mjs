@@ -14,18 +14,19 @@ async function launch() {
     setAttribute(k, v) { this[k] = v; }, append(item) { this.children.push(item); }, remove() {}, focus() {}, querySelector: () => null,
     showModal() { this.open = true; }, close() { this.open = false; }, scrollWidth: 510}; }
   const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {}};
-  const game = {draw() {}, event() {}, reset() {}, project: () => [0, 0]};
+  const game = {draw() {}, event() {}, reset() {}, show(c) { this.course = c; }, project: () => [0, 0]};
   let frame, t = 0;
   const context = vm.createContext({...course, ...physics, ...bot, ...settings, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
-    navigator: {clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
+    navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
     localStorage: {removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
     URLSearchParams, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), requestAnimationFrame: fn => frame = fn,
     Date: class extends Date { static now() { return now; } }, dayKey: () => course.dayKey(now), world: () => Promise.resolve(game)});
   vm.runInContext(readFileSync('dist/js/main.js', 'utf8').replace(/^import .*$/gm, ''), context);
   await settle();
-  for (let i = 0; i < 5000 && timers.length; i++) { t += 8; timers.shift()(); }   // medal search
+  const pump = () => { for (let i = 0; i < 9000 && timers.length; i++) { t += 8; timers.shift()(); } };
+  pump();   // medal search
   const get = expr => vm.runInContext(expr, context);
-  return {dom, get, key: (code, extra) => events.keydown({code, preventDefault() {}, ...extra}), up: code => events.keyup({code}),
+  return {dom, get, pump, key: (code, extra) => events.keydown({code, preventDefault() {}, ...extra}), up: code => events.keyup({code}),
     advance(seconds, dt = 1 / 60, each) { for (let i = 0; i < Math.round(seconds / dt); i++) { each?.(); frame(t += dt * 1000); } }};
 }
 // Finish a lap by steering the live run with the pace bot.
@@ -40,9 +41,12 @@ function drive(a) {
 }
 
 let a = await launch();
-assert.equal(a.dom['#start'].disabled, false); assert.ok(a.get('pace.length') === 4);
-// Practice is free and does not touch the ranked runs.
-a.dom['#practice'].onclick(); assert.equal(a.get('state'), 'grid');
+assert.equal(a.dom['#start'].disabled, false); assert.ok(a.get('tracks.race.pace.length') === 4);
+// Practice is free, does not touch the ranked runs and has its own track.
+const practise = () => { a.dom['#practice'].onclick(); a.pump(); };
+practise(); assert.equal(a.get('state'), 'grid');
+assert.equal(a.get('course===tracks.practice.course&&game.course===course&&run.course===course'), true);
+assert.ok(a.get('tracks.practice.pace.length') === 4); assert.ok(a.get('course.length') > a.get('daily.length') * 1.4);
 a.key('KeyW'); assert.equal(a.get('state'), 'lights'); assert.equal(a.get('runs.length'), 0);
 a.up('KeyW');
 
@@ -64,9 +68,11 @@ a.key('KeyR'); drive(a);
 assert.equal(a.get('state'), 'finished'); assert.ok(a.get('modal.open')); assert.equal(a.get('runs.length'), 0);
 assert.ok(a.get('readGhost().splits.length') > 6);
 const practised = a.get('readGhost().ms');
+assert.match(a.dom['#content'].innerHTML, /Practice · Attic/);
 
 // Ranked run, pause, finish.
-a.dom['#ranked'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'race'); assert.equal(a.get('rivals[0].ms'), practised);
+a.dom['#ranked'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'race'); assert.equal(a.get('course===daily&&game.course===daily&&run.course===daily'), true);
+assert.ok(!a.get('rivals[0]'), 'a practice lap must not become the ghost on the daily track');
 a.key('ArrowUp'); assert.equal(a.get('runs.length'), 1); a.advance(3); assert.equal(a.get('state'), 'driving');
 a.key('KeyR'); assert.equal(a.get('state'), 'driving', 'R must not restart a ranked run');
 a.key('Escape'); const old = a.get('run.time'); a.advance(2); assert.equal(a.get('run.time'), old);
@@ -77,9 +83,13 @@ a.dom['#again'].onclick(); a.key('KeyW'); a.advance(3);
 a = await launch(); assert.equal(a.get('runs.length'), 2); assert.equal(a.get('runs[1].ms'), null);
 a.dom['#start'].onclick(); drive(a); assert.equal(a.get('runs.length'), 3);
 await a.dom['#share'].onclick();
-assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard.includes('beat=' + a.get('bestOf(runs)'))); assert.ok(clipboard.includes(settings.settingOf(20815).name));
+assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard.includes('beat=' + a.get('bestOf(runs)'))); assert.ok(clipboard.includes(course.fmt(a.get('bestOf(runs)')))); assert.equal(clipboard.split('\n').length, 2);
 a.dom['#dismiss'].onclick(); a.dom['#start'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(a.get('runs.length'), 3);
-a.dom['#dismiss'].onclick(); a.dom['#practice'].onclick(); assert.equal(a.get('state'), 'grid', 'practice stays open after the ranked runs');
+a.dom['#dismiss'].onclick(); practise(); assert.equal(a.get('state'), 'grid', 'practice stays open after the ranked runs');
+a.key('Escape'); assert.equal(a.get('state'), 'home'); assert.equal(a.get('course===daily'), true);
+const before = a.get('course.length'), drill = a.get('tracks.practice.course.length');
 now += 86400000; a = await launch();
-assert.equal(a.get('runs.length'), 0); assert.equal(a.get('readGhost()'), null);
-console.log('Passed practice, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share and daily reset.');
+assert.equal(a.get('runs.length'), 0); assert.equal(a.get('readGhost()'), null); assert.notEqual(a.get('course.length'), before);
+// The next day has a new daily track, but the same practice track and the same best lap to chase.
+practise(); assert.equal(a.get('course.length'), drill); assert.equal(a.get('rivals[0].ms'), practised);
+console.log('Passed separate practice track, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share and daily reset.');

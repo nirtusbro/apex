@@ -2,7 +2,7 @@
 // Everything rests on y = 0. Long things lie along z.
 import * as T from 'three';
 import {Model, PI, TAU, cyl, ball, ring, plane, disc, lathe, tube, rbox, outline, extrude, slab, printed} from './shapes.js';
-import {rubberDuck, marker} from './toys.js';
+import {rubberDuck, cottonReel, marker} from './toys.js';
 
 const RED = 0xe8402f, YELLOW = 0xffc933, BLUE = 0x3a86e0, GREEN = 0x43a85f, WHITE = 0xfafaf6, WOOD = 0xd9a566, DARK = 0x23252d, STEEL = 0xe6e9ef, MINT = 0x7fd6c2, PINK = 0xff8fa8;
 const M = () => new Model(), up = [-PI / 2, 0, 0], side = [0, 0, PI / 2], along = [PI / 2, 0, 0];
@@ -143,6 +143,10 @@ const KINDS = {
   train: () => { const m = M().add('gloss', rbox(1.1, .3, 2.8, .08), RED, [0, .5, 0]).add('gloss', cyl(.5, .5, 1.6, 22), BLUE, [0, 1.1, .5], along).add('gloss', rbox(1.1, 1.4, .95, .08), YELLOW, [0, 1.3, -.85]).add('gloss', rbox(1.3, .18, 1.2, .07), RED, [0, 2.05, -.85]).add('gloss', cyl(.24, .16, .6, 16), DARK, [0, 1.8, .9]); for (const s of [-1, 1]) for (const z of [-.85, 0, .85]) m.add('satin', cyl(.36, .36, .16, 20), WOOD, [s * .58, .36, z], side).add('gloss', cyl(.12, .12, .18, 12), RED, [s * .59, .36, z], side); return m; },
   xylophone: () => { const m = M().add('satin', rbox(.24, .3, 5.4, .08), WOOD, [.6, .15, 0], [0, .09, 0]).add('satin', rbox(.24, .3, 5.4, .08), WOOD, [-.6, .15, 0], [0, -.09, 0]); [RED, 0xff9320, YELLOW, GREEN, MINT, BLUE, 0x8a4df0, PINK].forEach((c, i) => m.add('gloss', rbox(2.8 - i * .17, .14, .5, .06), c, [0, .4, 2.2 - i * .63])); return m.add('gloss', ball(.28), RED, [1.2, .75, 1.2]).add('satin', cyl(.06, .06, 2.8, 8), WOOD, [1.2, .72, -.2], along); },
   skittle: () => marker('playroom'),
+  // Attic
+  carton: () => { const m = M().add('matte', rbox(4.6, 3.6, 3.8, .04, 1), 0xc08c4c, [0, 1.8, 0]).add('satin', rbox(.7, .02, 3.84, .01, 1), 0xe6cf9c, [0, 3.61, 0]); for (const s of [-1, 1]) m.add('satin', rbox(.7, 1, .02, .01, 1), 0xe6cf9c, [0, 3.12, s * 1.91]); return m.add(label('FRAGILE', '#c08c4c', '#b3261c', {w: 512, h: 160, size: 100}), plane(3, .94), 0xffffff, [0, 1.5, 1.92]); },
+  reel: c => cottonReel(+c),
+  button: c => { const m = M().add('gloss', lathe([[0, .05], [.3, .05], [.34, .13], [.42, .12], [.44, .05], [.4, 0], [0, 0]], 22), +c); for (const [x, z] of [[-.09, -.09], [.09, -.09], [-.09, .09], [.09, .09]]) m.add('matte', cyl(.045, .045, .02, 8), DARK, [x, .06, z]); return m; },
   // Workbench
   nut: () => M().add('metal', extrude(hexRing(.42, .22), .32, .03, .5), STEEL, [0, .16, 0], along),
   bolt: () => { const m = M().add('metal', cyl(.42, .42, .28, 6), STEEL, [0, .37, -.9], along).add('metal', cyl(.2, .2, 1.7, 16), STEEL, [0, .37, 0], along); for (let i = 0; i < 9; i++) m.add('metal', ring(.2, .026, 16), 0xffffff, [0, .37, .82 - i * .13]); return m; },
@@ -226,4 +230,8 @@ export const CLUTTER = {
   patio: {
     big: [[['can'], 4, 3.6, 4.8], [['pot:flower', 'pot:bush'], 15, 2, 3.9], [['gnome'], 5, 1.3, 5.2], [['potEmpty'], 11, 1.4, 2], [['potTipped'], 8, 2.4, 2.3], [['trowel'], 8, 2.8, .7], [['snail'], 15, 1.2, 1.4], [['mushroom'], 26, .8, 1.5], [['leaf:0xd98a2f', 'leaf:0xb9502a', 'leaf:0x7fa63c', 'leaf:0xe0b23a'], 60, 1.2, .3], [['pebble:0x9aa0a8', 'pebble:0xc4b8a4', 'pebble:0x7d8590'], 60, .8, .5]],
     bits: [['daisy', 'acorn', 'daisy'], 130, .5]},
+  attic: {
+    big: [[['carton'], 7, 3.3, 3.7], [['teddy'], 3, 2.6, 4.8], [['ball'], 3, 2.2, 4.2], [['books'], 6, 3.7, 3.7], [['book:0x6b4a8f|ALBUM', 'book:0x8c3b2e|TALES'], 7, 3.7, .95], [['train'], 5, 1.7, 2.2], [['dominoes'], 5, 3.4, 1.2], [['paint:0x3a86e0', 'paint:0x43a85f'], 6, 1.8, 3.2], [['scissors'], 5, 2.5, .3], [['tapeRoll:0xe9d9a8', 'tapeRoll:0xbfe0f0'], 11, 1.1, .5],
+      [['reel:' + B, 'reel:' + Y, 'reel:' + G, 'reel:' + P, 'reel:' + O], 34, .7, 1]],
+    bits: [['button:' + R, 'button:' + B, 'button:' + Y, 'button:' + G, 'button:' + W], 130, .5]},
 };

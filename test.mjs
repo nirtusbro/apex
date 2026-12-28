@@ -2,18 +2,18 @@
 import assert from 'node:assert/strict';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {availableParallelism} from 'node:os';
-import {generate, dayKey, fmt, gapText, reserve, bestOf, shareText, medalFor, WALL} from './dist/js/course.js';
-import {SETTINGS, settingOf} from './dist/js/settings.js';
+import {generate, practiceCourse, DAILY, LONG, dayKey, fmt, gapText, reserve, bestOf, shareText, medalFor, WALL} from './dist/js/course.js';
+import {SETTINGS, ATTIC, settingOf} from './dist/js/settings.js';
 import {Run, tick} from './dist/js/physics.js';
 import {bestLap, medalsFrom, human} from './dist/js/bot.js';
 
 const day = dayKey(Date.UTC(2026, 11, 28)), DAYS = 366;
 const coneCount = run => run.cones.reduce((a, b) => a + b);
 
-function checkDay(d) {
-  const course = generate(d), {path, corners, length, step} = course;
-  assert.ok(length > 260 && length < 365, 'length ' + d);
-  assert.ok(corners.length >= 7 && corners.length <= 11);
+function checkCourse(course, size) {
+  const {day: d, path, corners, length, step} = course;
+  assert.ok(length >= size.length[0] && length <= size.length[1], 'length ' + d);
+  assert.ok(corners.length >= size.turns[0] && corners.length <= size.turns[1]);
   assert.ok(course.jump !== null && course.ground(course.jump) > .9 && course.ground(0) === 0);
   assert.ok(corners.every((c, i) => c.from < c.d && c.d < c.to && (!i || corners[i - 1].to <= c.from + 1e-6)));
   // The loop closes in position and heading, with no kinks.
@@ -39,8 +39,9 @@ function checkDay(d) {
   }
   return {idle: idle.finished ? idle.time : null, key: length.toFixed(6)};
 }
-function checkPace(d) {
-  const course = generate(d), best = bestLap(course), again = bestLap(course);
+const checkDay = d => checkCourse(generate(d), DAILY);
+function checkPace(course) {
+  const {day: d} = course, best = bestLap(course), again = bestLap(course);
   assert.ok(best?.finished && best.time === again.time, 'medal times must be repeatable');
   const pace = medalsFrom(best), players = [1, 2, 3].map(seed => human(course, {seed}));
   assert.ok(players.every(p => p.finished), 'fallible driver must be able to finish ' + d);
@@ -51,7 +52,7 @@ function checkPace(d) {
 if (!isMainThread) {
   const {from, to, pace} = workerData, out = {days: [], pace: []};
   for (let d = from; d < to; d++) out.days.push(checkDay(d));
-  for (const d of pace) out.pace.push(checkPace(d));
+  for (const d of pace) out.pace.push(checkPace(generate(d)));
   parentPort.postMessage(out);
 } else {
   assert.equal(dayKey(Date.parse('2026-12-29T00:59:59+01:00')), day);
@@ -64,8 +65,7 @@ if (!isMainThread) {
   const times = [20000, 22000, 25000, 29000];
   assert.deepEqual([20000, 21000, 29000, 29001, null].map(t => medalFor(t, times)), [0, 1, 3, -1, -1]);
   const text = shareText(generate(day), [{ms: null}, {ms: 23400, cones: '1011'}, {ms: 26000, cones: '0000'}], times, 'https://example.com');
-  const {marker, name} = generate(day).setting;
-  assert.ok([...text.split('\n')[2]].filter(c => marker.icon.startsWith(c)).length === 3 && text.includes(' 3/4') && text.includes(name)); assert.match(text, /https:\/\/example.com/);
+  assert.match(text, /^Apex Daily #\d+ 🥈 0:23\.400\nhttps:\/\/example\.com$/u);
   assert.match(shareText(generate(day), [{ms: null}], times, ''), /DNF/);
 
   // The place changes every day, visits all seven in a week, and never touches the shape of the track.
@@ -75,6 +75,16 @@ if (!isMainThread) {
   for (const s of SETTINGS) assert.deepEqual(generate(day, s).path, generate(day).path);
   // Pins one track, so an engine that builds a different one is caught.
   assert.equal(generate(20815).length.toFixed(6), '331.585362');
+
+  // Practice is one fixed track, longer than any daily one, in a place no day is given.
+  const drill = practiceCourse();
+  assert.deepEqual(drill.path, practiceCourse().path);
+  assert.equal(drill.length.toFixed(6), '562.128059');
+  assert.ok(LONG.length[0] > DAILY.length[1] * 1.4, 'no daily track can be as long as the practice track');
+  assert.equal(drill.setting, ATTIC); assert.ok(!SETTINGS.includes(ATTIC));
+  assert.equal(checkCourse(drill, LONG).idle, null, 'practice needs steering');
+  const drillPace = checkPace(drill);
+  assert.ok(drillPace.human < drillPace.bronze * 1.15, 'practice bronze is within reach');
 
   // Drift boost needs a real slide: tapping it in a straight line gives nothing.
   const flat = {path: Array.from({length: 2000}, (_, i) => ({x: 0, z: i * .5, a: 0, k: 0})), step: .5, length: 1000, corners: [], ground: () => 0, at: (d, o = 0) => ({x: -o, z: d, a: 0, k: 0})};

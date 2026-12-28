@@ -1,5 +1,6 @@
 // The daily circuit: generated from the UTC day alone, so everyone races the same track.
-import {settingOf} from './settings.js';
+// The practice circuit is one fixed, longer track that no day can produce.
+import {settingOf, ATTIC} from './settings.js';
 export const dayKey = (now = Date.now()) => Math.floor(now / 86400000);
 export const roundNumber = day => day - dayKey(Date.UTC(2026,0,1)) + 1;
 export function random(seed) {
@@ -56,8 +57,8 @@ function outline(r, target) {
   return loop.length === next.size ? loop : null;
 }
 
-function layout(r) {
-  let loop = outline(r, 14 + 2 * Math.floor(r() * 4));
+function layout(r, size) {
+  let loop = outline(r, size.grow + 2 * Math.floor(r() * 4));
   if (!loop) return null;
   if (r() < .5) loop.reverse();
   const n0 = loop.length, corners = [];
@@ -106,18 +107,26 @@ function trace(corners) {
   return parts;
 }
 
+// How far the outline grows, the length range and the number of turns. The length ranges must not meet:
+// that is what keeps the practice track out of the daily rotation.
+export const DAILY = {grow: 14, length: [265, 360], turns: [7, 11]};
+export const LONG = {grow: 28, length: [520, 640], turns: [13, 17]};
+// Changing the seed gives a new practice track and forgets everyone's best lap on it. Real days are never negative.
+const PRACTICE_SEED = -23;
+export const practiceCourse = () => generate(PRACTICE_SEED, ATTIC, LONG);
+
 // `setting` only changes where the track is laid out, never its shape.
-export function generate(day, setting = settingOf(day)) {
+export function generate(day, setting = settingOf(day), size = DAILY) {
   const r = random(day * 1987);
   const name = setting.words[Math.floor(day / 7) % setting.words.length] + ' ' + LAST[Math.floor(r() * LAST.length)];
   for (;;) {
-    const shape = layout(r);
+    const shape = layout(r, size);
     if (!shape) continue;
     let parts = trace(shape);
     const straights = parts.filter(p => !p.k).sort((a, b) => b.len - a.len);
     if (straights[0].len < 22 || straights[1].len < 17) continue;
     const turns = shape.filter(p => Math.abs(p.turn) > .55);
-    if (turns.length < 7 || turns.length > 11) continue;
+    if (turns.length < size.turns[0] || turns.length > size.turns[1]) continue;
     if (!turns.some(p => p.r > 9)) continue;
 
     // Begin part way down the longest straight, heading +z from the origin.
@@ -130,7 +139,7 @@ export function generate(day, setting = settingOf(day)) {
       const dx = p.x - ox, dz = p.z - oz;
       p.x = dx * c0 - dz * s0; p.z = dx * s0 + dz * c0; p.a = angle(p.a - s.a); p.d = length; length += p.len;
     }
-    if (length < 265 || length > 360) continue;
+    if (length < size.length[0] || length > size.length[1]) continue;
     const count = Math.round(length * 2 / 4) * 4, step = length / count, path = [];
     for (let i = 0, j = 0; i < count; i++) {
       const d = i * step;
@@ -190,9 +199,6 @@ export const MEDALS = [
 // Index into MEDALS, or -1. Times run fastest to slowest.
 export const medalFor = (ms, times) => ms == null ? -1 : times.findIndex(t => ms <= t);
 export function shareText(course, runs, times, url) {
-  const best = bestOf(runs), top = runs.find(r => r.ms === best && best !== null), medal = MEDALS[medalFor(best, times)];
-  return ['Apex Daily #' + roundNumber(course.day) + ' · ' + course.name + ' · ' + course.setting.name,
-    best === null ? '❌ DNF' : (medal ? medal.icon : '🏁') + ' ' + fmt(best) + (medal ? ' · ' + medal.label : ''),
-    top?.cones ? [...top.cones].map(c => c === '1' ? course.setting.marker.icon : '▫️').join('') + ' ' + [...top.cones].filter(c => c === '1').length + '/' + top.cones.length : '',
-    best === null ? 'Can you finish today’s track?' : 'Can you beat it?', url].filter(Boolean).join('\n');
+  const best = bestOf(runs), icon = best === null ? '❌' : MEDALS[medalFor(best, times)]?.icon ?? '🏁';
+  return 'Apex Daily #' + roundNumber(course.day) + ' ' + icon + ' ' + fmt(best) + '\n' + url;
 }
