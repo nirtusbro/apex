@@ -3,7 +3,7 @@ import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
 import {search,medalsFrom} from './bot.js';
 import {mapPack} from './maps.js';
 import {Tape,snap,RULES} from './replay.js';
-import {online,board,submit,rename,nameOf,newKey} from './online.js';
+import {online,board,records,submit,rename,nameOf,newKey} from './online.js';
 import {settingById} from './settings.js';
 import {world} from './world.js';
 import {GameAudio} from './Audio.js';
@@ -392,9 +392,9 @@ function toMaps(){
     // Bronze, silver, gold. The Apex medal only appears once it is won.
     const discs=[3,2,1,0].filter(i=>i||won===0).map(i=>'<i class="disc'+(won>=0&&i>=won?'':' open')+'" style="--medal:'+pace[i].color+'"></i>').join('');
     return '<button class="map-card" id="map-'+m.id+'" style="--tint:'+m.tint+'"><svg viewBox="0 0 240 156" aria-hidden="true">'+outline(m).svg+'</svg><strong>'+m.name+'</strong><span>'+m.idea+'</span>'+
-      '<span class="record"><b>'+(own?fmt(own.ms):'No time')+'</b><span class="discs" aria-label="'+(won<0?'No medal':pace[won].label+' medal')+'">'+discs+'</span></span>'+'<small>'+(m.length*METRES).toFixed(1)+' m · '+m.turns+' turns · '+(goal?goal.label+' '+fmt(goal.ms).slice(0,-2):'All medals won')+'</small>'+'</button>';
+      '<span class="record"><b>'+(own?fmt(own.ms):'No time')+'</b><span class="discs" aria-label="'+(won<0?'No medal':pace[won].label+' medal')+'">'+discs+'</span></span>'+(online?'<span class="world" id="world-'+m.id+'">'+worldLine(glimpse[m.id])+'</span>':'')+'<small>'+(m.length*METRES).toFixed(1)+' m · '+m.turns+' turns · '+(goal?goal.label+' '+fmt(goal.ms).slice(0,-2):'All medals won')+'</small>'+'</button>';
   }).join('')+'</div>'+(online?'<button class="secondary" id="boards">Leaderboards</button>':''),()=>{},'wide');
-  if(online)$('#boards').onclick=()=>boards();
+  if(online){$('#boards').onclick=()=>boards();glance()}
   for(const m of maps)$('#map-'+m.id).onclick=()=>{
     if(modal.className.includes('busy'))return;
     // A room is only built once someone goes there, so give the label a moment to show.
@@ -427,6 +427,19 @@ async function sendName(){
   if(player.id)await rename(player);
   delete player.renamed;save(playerKey,player);
 }
+// The record on each map and where the player stands, for the cards in the map menu. Kept from the last look, so the menu opens with it.
+const glimpse={};
+let posting=null;
+const worldLine=w=>!w?'':!w.best?'<span>No times posted</span>':
+  '<span class="top'+(w.best.you?' mine':'')+'">Record <b>'+fmt(w.best.ms)+'</b><span class="who">'+esc(w.best.name)+'</span></span><span class="'+(w.me?'mine':'')+'">'+(w.me?'You #'+w.me.rank+' of '+w.total:w.total+(w.total===1?' driver':' drivers'))+'</span>';
+async function glance(){
+  try{
+    // A lap that is on its way to the server belongs in the picture.
+    try{await posting}catch{}
+    for(const w of (await records(maps,player?.id)).boards)glimpse[w.map]=w;
+  }catch{return}
+  for(const m of maps){const el=$('#world-'+m.id);if(el)el.innerHTML=worldLine(glimpse[m.id])}
+}
 const boardRow=(rank,name,ms,mine,apart)=>'<div class="row'+(mine?' winner':'')+(apart?' apart':'')+'"><span><i>'+rank+'</i>'+esc(name)+'</span><b>'+fmt(ms)+'</b></div>';
 // Fills #board in the open dialog with the fastest `rows` laps on a map. The player's own best goes to the server first, if it is not there yet.
 async function fillBoard(id,rows){
@@ -439,7 +452,7 @@ async function fillBoard(id,rows){
       // A lap is only ever replaced by a faster one, so the same time means nobody has driven a better lap meanwhile.
       const settle=left=>{if(taped(from)?.ms===lap.ms)save(tapeKey(from),left)};
       try{
-        data=await submit(from.course,player,lap);
+        data=await(posting=submit(from.course,player,lap).finally(()=>posting=null));
         player.id=data.id;delete player.renamed;save(playerKey,player);
         settle({...lap,log:undefined});
       }catch(e){

@@ -108,6 +108,12 @@ assert.ok(!saved.get('apex.v3.practice').includes('"log"'), 'the ghost is stored
 // Typing a name is not driving: R in the name box must not restart the lap.
 a.key('KeyR', {target: {matches: () => true}}); assert.equal(a.get('state'), 'finished'); assert.ok(a.get('modal.open'));
 a.dom['#others'].onclick(); assert.equal(a.get('state'), 'home'); assert.ok(a.dom['#content'].innerHTML.includes(course.fmt(practised)));
+// The map menu shows the record on each map, and where the player stands.
+await until(() => a.dom['#world-attic'].innerHTML.includes('Record'), 'the attic card shows its record');
+assert.ok(a.dom['#world-attic'].innerHTML.includes(course.fmt(practised)) && a.dom['#world-attic'].innerHTML.includes('Tess T')); assert.match(a.dom['#world-attic'].innerHTML, /You #1 of 1</);
+assert.match(a.dom['#world-kitchen'].innerHTML, /No times posted/);
+// The next time the menu opens, it opens with what was there before.
+a.dom['#dismiss'].onclick(); a.dom['#pack'].onclick(); assert.match(a.dom['#content'].innerHTML, /id="world-attic"><span class="top mine">Record/);
 practise(); assert.equal(a.get('rivals[0].ms'), practised); a.key('KeyW'); a.advance(3); a.up('KeyW');
 // A map can be left from the pause menu too.
 a.key('Escape'); assert.equal(a.get('state'), 'paused'); a.dom['#others'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(a.get('mode'), 'attic'); assert.equal(a.get('course===daily'), true);
@@ -179,6 +185,6 @@ a.dom['#nick'].value = 'Tessa'; a.dom['#nick'].onchange(); assert.equal(a.dom['#
 await until(() => db.prepare('SELECT name FROM players').get().name === 'Tessa', 'the server learns the new name');
 a.dom['#ok'].onclick(); a = await launch(); assert.equal(a.get('player.name'), 'Tessa'); assert.equal(a.get('player.renamed'), undefined);
 // With no server address the game is as it was: no boards, no tapes kept.
-a = await launch({online: false}); a.dom['#pack'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('Leaderboards'));
+a = await launch({online: false}); a.dom['#pack'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('Leaderboards')); assert.ok(!a.dom['#content'].innerHTML.includes('world-'));
 a.dom['#options'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('nick')); a.dom['#ok'].onclick();
 console.log('Passed map menu, all six maps, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share, field of view, map size, daily reset and leaderboards.');

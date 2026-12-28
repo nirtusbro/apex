@@ -2,13 +2,14 @@
 // so it can drive a posted lap again and time it itself.
 //
 //   GET  /v1/boards/:map?seed=&rules=&me=   the fastest laps on a map, and where `me` stands
+//   GET  /v1/boards?map=id:seed&map=…&rules=&me=   the record on each of several maps, and where `me` stands
 //   POST /v1/laps      {map, seed, rules, key, name, ms, log}   post a lap, get the board back
 //   POST /v1/players   {key, name}                              change a name
 import {mapById} from '../../dist/js/maps.js';
 import {RULES, check, replay} from '../../dist/js/replay.js';
 import {nameOf} from '../../dist/js/online.js';
 
-const TOP = 20, MOST = 400000;   // rows on a board, and the most characters in a post
+const TOP = 20, MOST = 400000, GLANCE = 12;   // rows on a board, the most characters in a post, the most boards in one glance
 // The game is a static page that anyone may host, and nothing here uses cookies, so every origin is welcome.
 const CORS = {'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400'};
 const json = (data, status = 200) => new Response(JSON.stringify(data), {status, headers: {...CORS, 'content-type': 'application/json', 'cache-control': 'no-store'}});
@@ -44,13 +45,17 @@ const enrol = (db, id, name) => db.prepare('INSERT INTO players (id, name, joine
   .bind(id, name ?? refuse(400, 'Names are 2 to 16 letters, digits or spaces'), Date.now()).run();
 
 // Laps set earlier come first among equal times.
-async function standing(db, board, me) {
-  const [top, total, mine] = await db.batch([
-    db.prepare('SELECT l.player, p.name, l.ms FROM laps l JOIN players p ON p.id = l.player WHERE l.board = ? ORDER BY l.ms, l.at LIMIT ?').bind(board, TOP),
-    db.prepare('SELECT COUNT(*) AS n FROM laps WHERE board = ?').bind(board),
-    db.prepare('SELECT l.ms, 1 + (SELECT COUNT(*) FROM laps o WHERE o.board = l.board AND (o.ms < l.ms OR o.ms = l.ms AND o.at < l.at)) AS rank FROM laps l WHERE l.board = ? AND l.player = ?').bind(board, me),
-  ]);
-  return {total: total.results[0].n, top: top.results.map((r, i) => ({rank: i + 1, name: r.name, ms: r.ms, you: r.player === me})), me: mine.results[0] ?? null};
+const asked = (db, board, me, rows) => [
+  db.prepare('SELECT l.player, p.name, l.ms FROM laps l JOIN players p ON p.id = l.player WHERE l.board = ? ORDER BY l.ms, l.at LIMIT ?').bind(board, rows),
+  db.prepare('SELECT COUNT(*) AS n FROM laps WHERE board = ?').bind(board),
+  db.prepare('SELECT l.ms, 1 + (SELECT COUNT(*) FROM laps o WHERE o.board = l.board AND (o.ms < l.ms OR o.ms = l.ms AND o.at < l.at)) AS rank FROM laps l WHERE l.board = ? AND l.player = ?').bind(board, me),
+];
+const answered = ([top, total, mine], me) => ({total: total.results[0].n, top: top.results.map((r, i) => ({rank: i + 1, name: r.name, ms: r.ms, you: r.player === me})), me: mine.results[0] ?? null});
+const standing = async (db, board, me) => answered(await db.batch(asked(db, board, me, TOP)), me);
+// Several boards at once, with only the record of each.
+async function glance(db, boards, me) {
+  const found = await db.batch(boards.flatMap(b => asked(db, b, me, 1)));
+  return boards.map((_, i) => answered(found.slice(3 * i, 3 * i + 3), me));
 }
 
 async function postLap(request, env) {
@@ -88,9 +93,14 @@ async function route(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
   if (get && pathname === '/') return json({game: 'Apex Daily', rules: RULES, checks: env.VERIFY !== 'off'});
   const map = pathname.match(/^\/v1\/boards\/([^/]+)$/)?.[1];
-  if (get && map) {
-    const number = k => url.searchParams.get(k) === null ? NaN : Number(url.searchParams.get(k)), me = url.searchParams.get('me');
-    return json(await standing(env.DB, boardOf(map, number('seed'), number('rules')), /^[0-9a-f]{32}$/.test(me) ? me : ''));
+  const number = text => text === null || text === '' ? NaN : Number(text), rules = number(url.searchParams.get('rules'));
+  const me = /^[0-9a-f]{32}$/.test(url.searchParams.get('me')) ? url.searchParams.get('me') : '';
+  if (get && map) return json(await standing(env.DB, boardOf(map, number(url.searchParams.get('seed')), rules), me));
+  if (get && pathname === '/v1/boards') {
+    const maps = url.searchParams.getAll('map').map(m => m.split(':'));
+    if (!maps.length || maps.length > GLANCE) refuse(400, 'Ask for 1 to ' + GLANCE + ' maps');
+    const found = await glance(env.DB, maps.map(([id, seed = '']) => boardOf(id, number(seed), rules)), me);
+    return json({boards: found.map(({total, top, me}, i) => ({map: maps[i][0], total, best: top[0] ?? null, me}))});
   }
   if (post && pathname === '/v1/laps') return postLap(request, env);
   if (post && pathname === '/v1/players') {

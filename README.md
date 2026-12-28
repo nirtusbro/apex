@@ -55,7 +55,7 @@ The clock and the daily runs are browser-local. This is a casual challenge. Clea
 
 ## Leaderboards
 
-Each map in the map pack has a leaderboard: every player's fastest lap. It needs the server in `server/`, a Cloudflare Worker with a D1 database. Without a server the game plays as it always has.
+Each map in the map pack has a leaderboard: every player's fastest lap. The map menu shows the record on each map and where you stand. It needs the server in `server/`, a Cloudflare Worker with a D1 database. Without a server the game plays as it always has.
 
 The game tapes what the driver does on every physics tick. The server drives that tape through the same `physics.js` and times the lap itself, so a time cannot simply be made up. It can still come from a bot. The time on the board is the server's.
 

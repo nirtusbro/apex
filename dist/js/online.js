@@ -18,6 +18,8 @@ async function call(path, body) {
 
 // A board comes back as {total, top: [{rank, name, ms, you}], me: {rank, ms} or null}. `me` is the id the server gave this player.
 export const board = (course, me) => call('/v1/boards/' + course.id + '?seed=' + course.day + '&rules=' + RULES + (me ? '&me=' + me : ''));
+// Several boards at a glance: {boards: [{map, total, best: {name, ms, you} or null, me}]}, in the order asked.
+export const records = (courses, me) => call('/v1/boards?rules=' + RULES + courses.map(c => '&map=' + c.id + ':' + c.day).join('') + (me ? '&me=' + me : ''));
 // Post a lap. The answer is the board, with `id` and whether this lap `improved` the player's time on it.
 export const submit = (course, {key, name}, {ms, log}) => call('/v1/laps', {map: course.id, seed: course.day, rules: RULES, key, name, ms, log});
 export const rename = ({key, name}) => call('/v1/players', {key, name});

@@ -67,6 +67,17 @@ r = await post(bathroom, 'ben', {ms: 1000, log: slow.log}); assert.equal(r.impro
 r = await post(bathroom, 'ada', quick); assert.equal(r.improved, true); assert.equal(r.total, 3); assert.equal(r.me.ms, quick.ms);
 assert.equal(r.me.rank, 3, 'a lap set later goes behind the same time set earlier');
 
+// Several boards at a glance, for the map menu: the record on each, and where the asker stands.
+const glance = (maps, me = '') => call('/v1/boards?rules=' + RULES + maps.map(m => '&map=' + m.id + ':' + m.day).join('') + '&me=' + me);
+r = await glance([bathroom, kitchen, pack[5]], ada);
+assert.deepEqual(r.boards, [
+  {map: 'bathroom', total: 3, best: {rank: 1, name: 'ben', ms: quick.ms, you: false}, me: {ms: quick.ms, rank: 3}},
+  {map: 'kitchen', total: 1, best: {rank: 1, name: 'ada', ms: laps[1].ms, you: true}, me: {ms: laps[1].ms, rank: 1}},
+  {map: 'attic', total: 0, best: null, me: null}]);
+assert.deepEqual((await glance([kitchen])).boards, [{map: 'kitchen', total: 1, best: {rank: 1, name: 'ada', ms: laps[1].ms, you: false}, me: null}]);
+assert.equal((await glance([])).status, 400); assert.equal((await glance(Array(13).fill(bathroom))).status, 400);
+assert.equal((await call('/v1/boards?rules=' + RULES + '&map=bathroom')).status, 400); assert.equal((await call('/v1/boards?map=bathroom:-101')).status, 400);
+
 // A tape from another track does not finish here.
 r = await post(bathroom, 'ada', {ms: 20000, log: laps[1].log}); assert.equal(r.status, 422);
 // Tapes that are not tapes never reach the physics.
@@ -109,4 +120,4 @@ assert.equal((await call('/v1/laps', {map: 'bathroom', seed: bathroom.day, rules
 
 r = await call('/');
 assert.deepEqual([r.rules, r.checks], [RULES, true]);
-console.log('Passed boards, ranks, ties, server timing, refused tapes, outdated games, names, rate limit and unchecked mode. Laps: ' + laps.map((l, i) => pack[i].name + ' ' + (l.ms / 1000).toFixed(1) + ' s, ' + l.log.steps.length / 4 + ' steps').join('; ') + '.');
+console.log('Passed boards, ranks, ties, records at a glance, server timing, refused tapes, outdated games, names, rate limit and unchecked mode. Laps: ' + laps.map((l, i) => pack[i].name + ' ' + (l.ms / 1000).toFixed(1) + ' s, ' + l.log.steps.length / 4 + ' steps').join('; ') + '.');
