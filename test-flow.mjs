@@ -16,29 +16,20 @@ const online = await import('./dist/js/online.js'), {default: server} = await im
 const api = {DB: database(), VERIFY: 'on'}, db = api.DB.raw;
 let down = false;
 globalThis.fetch = async (url, init) => { if (down) throw TypeError('fetch failed'); return server.fetch(new Request(url, init), api); };
-import * as tilt from './dist/js/tilt.js';
 let saved = new Map(), clipboard, drawn = null, now = Date.UTC(2026, 11, 28, 12);
 // Each launch looks for the same fast laps, so find them once.
 const laps = new Map();
 function* search(c) { if (!laps.has(c.day)) laps.set(c.day, yield* bot.search(c, {tries: 24})); return laps.get(c.day); }
 const settle = () => new Promise(r => setImmediate(r));
-// A phone skips the medal search, which is checked without one.
-// phone: {ask: what iOS answers, or undefined for Android, sensor: whether readings arrive, portrait, angle}
-async function launch(more = {}, phone) {
+async function launch(more = {}) {
   const dom = {}, events = {}, timers = [];
-  function element() { return {style: {setProperty() {}}, classList: {add(c) { this[c] = true; }, remove(c) { this[c] = false; }, toggle(c, on) { this[c] = on; }}, dataset: {}, children: [], offsetWidth: 0,
+  function element() { return {style: {setProperty() {}}, classList: {add() {}, remove() {}}, dataset: {}, children: [], offsetWidth: 0,
     setAttribute(k, v) { this[k] = v; }, append(item) { this.children.push(item); }, remove() {}, focus() {}, querySelector: () => null,
     showModal() { this.open = true; }, close() { this.open = false; }, scrollWidth: 510}; }
   const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {}};
   const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); this.fov = o.fov; this.racing = o.racing; }, event() {}, reset() {}, show(c) { this.course = c; }, project: () => [0, 0]};
   let frame, t = 0;
-  const sensors = new Set(), window = {addEventListener(k, f) { assert.equal(k, 'deviceorientation'); sensors.add(f); if (phone.sensor !== false) f(phone.pose); }, removeEventListener: (k, f) => sensors.delete(f), setTimeout: f => timers.push(f)};
-  if (phone) {
-    phone.asked = 0; phone.pose ??= {beta: 0, gamma: -45}; window.screen = {orientation: phone};
-    window.DeviceOrientationEvent = phone.ask ? {requestPermission: async () => { phone.asked++; return phone.ask; }} : {};
-  }
-  const media = q => ({get matches() { return !!phone && (q.includes('coarse') || q.includes('portrait') && !!phone.portrait); }});
-  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...replay, ...online, ...tilt, ...more, ...phone && {search: function* () {}}, console, document, window, innerWidth: 1280, innerHeight: 730, matchMedia: media,
+  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...replay, ...online, ...more, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
     localStorage: {removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
     URLSearchParams, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), requestAnimationFrame: fn => frame = fn,
@@ -48,9 +39,7 @@ async function launch(more = {}, phone) {
   const pump = () => { for (let i = 0; i < 9000 && timers.length; i++) { t += 8; timers.shift()(); } };
   pump();   // medal search
   const get = expr => vm.runInContext(expr, context);
-  // Lean a phone in landscape by this many degrees to the right, held at 45 degrees.
-  const lean = degrees => { phone.pose = {beta: phone.angle === 90 ? degrees : -degrees, gamma: phone.angle === 90 ? -45 : 45}; for (const f of sensors) f(phone.pose); };
-  return {dom, get, pump, lean, sensors, body: document.body, key: (code, extra) => events.keydown({code, preventDefault() {}, ...extra}), up: code => events.keyup({code}),
+  return {dom, get, pump, key: (code, extra) => events.keydown({code, preventDefault() {}, ...extra}), up: code => events.keyup({code}),
     advance(seconds, dt = 1 / 60, each) { for (let i = 0; i < Math.round(seconds / dt); i++) { each?.(); frame(t += dt * 1000); } }};
 }
 // Wait for the leaderboard server to answer.
@@ -198,49 +187,14 @@ a.dom['#ok'].onclick(); a = await launch(); assert.equal(a.get('player.name'), '
 // With no server address the game is as it was: no boards, no tapes kept.
 a = await launch({online: false}); a.dom['#pack'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('Leaderboards')); assert.ok(!a.dom['#content'].innerHTML.includes('world-'));
 a.dom['#options'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('nick')); a.dom['#ok'].onclick();
-// Tilt maths. Check the lean against a phone turned step by step in space, in all four screen positions.
-{
-  const {leanOf, steerOf} = tilt, rad = Math.PI / 180;
-  const turnX = (v, t) => [v[0], v[1] * Math.cos(t) - v[2] * Math.sin(t), v[1] * Math.sin(t) + v[2] * Math.cos(t)];
-  const turnY = (v, t) => [v[0] * Math.cos(t) + v[2] * Math.sin(t), v[1], -v[0] * Math.sin(t) + v[2] * Math.cos(t)];
-  for (const [angle, right] of [[0, [1, 0, 0]], [90, [0, -1, 0]], [180, [-1, 0, 0]], [270, [0, 1, 0]]])
-    for (let beta = -180; beta < 180; beta += 15) for (let gamma = -90; gamma < 90; gamma += 15) {
-      const height = turnX(turnY(right, gamma * rad), beta * rad)[2];
-      assert.ok(Math.abs(Math.sin(leanOf(beta, gamma, angle) * rad) + height) < 1e-9, 'lean at ' + [angle, beta, gamma]);
-    }
-  assert.ok(steerOf(1.5, 25) === 0 && steerOf(-1.5, 25) === 0); assert.equal(steerOf(25, 25), 1); assert.equal(steerOf(-60, 25), -1);
-  assert.ok(steerOf(10, 25) > .3 && steerOf(10, 25) < .4); assert.ok(steerOf(10, 12) > steerOf(10, 40));
-}
-// Computers never see tilt, even with it saved from somewhere else.
-saved.set('apex.steering', '"tilt"'); a = await launch(); assert.equal(a.get('tilting'), false);
-a.dom['#options'].onclick(); assert.doesNotMatch(a.dom['#content'].innerHTML, /useTilt/); a.dom['#ok'].onclick(); saved.delete('apex.steering');
-// On a phone the arrows stay the default. Picking tilt asks for access once, is remembered, and steers both ways up.
-for (const phone of [{ask: 'granted', angle: 90}, {ask: 'granted', angle: 270}, {angle: 90}]) {
-  saved.delete('apex.steering'); a = await launch({}, phone); assert.equal(a.get('tilting'), false); assert.equal(phone.asked, 0);
-  a.dom['#options'].onclick(); a.dom['#useTilt'].onclick(); await settle(); assert.equal(a.get('tilting'), true); assert.equal(phone.asked, phone.ask ? 1 : 0);
-  a.dom['#ok'].onclick(); a = await launch({}, phone); assert.equal(a.get('tilting'), true); assert.equal(phone.asked, 0, 'only ask from a tap');
-  practise(); await settle(); assert.equal(phone.asked, phone.ask ? 1 : 0); assert.equal(a.get('state'), 'grid');
-  a.lean(6); a.get("press('Space',true)"); a.up('Space'); assert.equal(a.get('state'), 'lights'); a.advance(2.2); assert.equal(a.get('state'), 'driving');
-  assert.ok(Math.abs(a.get('tilt.centre') - 6) < 1e-6, 'straight ahead is how the phone was held'); assert.ok(a.get('readInput().x') === 0); assert.equal(a.get('readInput().z'), 1);
-  const h = a.get('run.h'); a.lean(18); assert.ok(a.get('readInput().x') > .3 && a.get('readInput().x') < .6); assert.equal(a.get('readInput().x'), replay.snap(a.get('readInput().x')), 'a tape of the lap holds exactly this'); a.advance(.3); assert.ok(a.get('run.h') < h, 'leaning right turns right');
-  a.lean(-40); assert.equal(a.get('readInput().x'), -1);
-  a.key('KeyD'); assert.equal(a.get('readInput().x'), 1, 'keys still win'); a.up('KeyD');
-  // Flipping upright pauses the run, and it stays paused until the phone is sideways again.
-  a.get("press('Space',true)"); phone.portrait = true; a.advance(.1); assert.equal(a.get('state'), 'paused'); assert.match(a.dom['#content'].innerHTML, /sideways/);
-  a.dom['#resume'].onclick(); const held = a.get('run.time'); a.advance(1); assert.equal(a.get('state'), 'paused'); assert.equal(a.get('run.time'), held);
-  phone.portrait = false; a.dom['#resume'].onclick(); a.advance(.1); assert.equal(a.get('state'), 'driving');
-  // Sensitivity is remembered.
-  a.key('Escape'); a.dom['#tiltFull'].value = '15'; a.dom['#tiltFull'].oninput(); a.dom['#tiltFull'].onchange(); assert.equal(saved.get('apex.tilt'), '15'); saved.delete('apex.tilt');
-  a.dom['#useArrows'].onclick(); await settle(); assert.equal(a.get('tilting'), false); assert.equal(a.sensors.size, 0); assert.equal(a.get('readInput().x'), 0);
-}
-// A crooked start can only move straight ahead so far.
-a = await launch({}, {angle: 90}); a.dom['#options'].onclick(); a.dom['#useTilt'].onclick(); await settle(); a.dom['#ok'].onclick();
-practise(); a.lean(50); a.get("press('Space',true)"); a.advance(2.2); assert.equal(a.get('tilt.centre'), 15);
-// Refused, or no sensor: the arrows come back for now and the choice is kept.
-for (const phone of [{ask: 'denied', angle: 90}, {sensor: false, angle: 90}]) {
-  a = await launch({}, phone); assert.equal(a.get('tilting'), true); a.dom['#start'].onclick(); await settle(); a.pump(); await settle();
-  assert.equal(a.get('tilting'), false); assert.match(a.dom['#toast'].textContent, /arrows are back/); assert.equal(saved.get('apex.steering'), '"tilt"');
-}
-for (const junk of ['"wide"', '{']) { saved.set('apex.tilt', junk); a = await launch({}, {angle: 90}); assert.equal(a.get('tilt.full'), 25); }
-saved.delete('apex.tilt'); saved.delete('apex.steering');
-console.log('Passed map menu, all six maps, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share, field of view, map size, daily reset, leaderboards and tilt steering.');
+// Phones race in landscape: each way into a race asks for it, the menus between maps keep it, and the title screen lets go.
+a = await launch(); a.get("var calls = []; window.screen = {orientation: {lock: async way => calls.push(way)}}; document.fullscreenElement = null; document.documentElement = {requestFullscreen: async () => { calls.push('full'); document.fullscreenElement = 1; }}; document.exitFullscreen = async () => { calls.push('exit'); document.fullscreenElement = null; }");
+const calls = async () => { await settle(); return a.get('calls.splice(0).join()'); };
+practise(); assert.equal(await calls(), '', 'computers keep their window');
+a.key('Escape'); a.dom['#dismiss'].onclick(); a.get("matchMedia = q => ({matches: q.includes('coarse')})");
+practise(); assert.equal(await calls(), 'full,landscape'); a.dom['#stop'].onclick(); assert.equal(a.get('state'), 'home'); assert.ok(a.get('modal.open')); assert.equal(await calls(), '');
+a.dom['#map-kitchen'].onclick(); a.pump(); assert.equal(await calls(), 'landscape', 'already full screen');
+a.key('KeyW'); a.advance(2.5); a.dom['#stop'].onclick(); assert.equal(a.get('state'), 'paused'); a.dom['#resume'].onclick(); assert.equal(await calls(), '');
+a.dom['#stop'].onclick(); a.dom['#others'].onclick(); assert.equal(await calls(), ''); a.dom['#dismiss'].onclick(); assert.equal(await calls(), 'exit');
+practise(); assert.equal(await calls(), 'full,landscape'); a.key('KeyW'); a.advance(2.5); a.dom['#stop'].onclick(); a.dom['#quit'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(await calls(), 'exit');
+console.log('Passed map menu, all six maps, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share, field of view, map size, daily reset, leaderboards and landscape on phones.');

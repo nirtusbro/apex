@@ -8,7 +8,6 @@ import {settingById} from './settings.js';
 import {world} from './world.js';
 import {GameAudio} from './Audio.js';
 import {Sfx} from './sfx.js';
-import {Tilt,TILT} from './tilt.js';
 
 const $=selector=>document.querySelector(selector);
 if(!document.fonts?.check('bold 14px Impact') || /Android|Linux|iPhone|iPad/.test(navigator.userAgent||'')){
@@ -121,65 +120,14 @@ function bindFov(){
   slider.oninput=()=>{fov=Number(slider.value);$('#fovValue').textContent=fovText()};
   slider.onchange=()=>save(fovKey,fov);
 }
-// Phones steer with the arrows on screen or by leaning the phone. Leaning is only for landscape.
-const steerKey='apex.steering',tiltKey='apex.tilt';
-const canTilt=!!window.DeviceOrientationEvent&&matchMedia('(pointer: coarse)').matches;
-const upright=matchMedia('(orientation: portrait)'),tilt=new Tilt(window);
-tilt.full=within(load(tiltKey,TILT.usual),TILT);
-let tilting,wide=false;
-function steerWith(way){tilting=way==='tilt';document.body.classList.toggle('tilt',tilting);if(!tilting)tilt.stop()}
-steerWith(canTilt?load(steerKey,'arrows'):'arrows');
-const turned=()=>tilting&&upright.matches;
-// Call from a tap. With nothing to read the arrows come back for now, but the player's choice is kept.
-async function wakeTilt(){
-  if(!tilting)return '';
-  const result=await tilt.start();
-  if(result==='ok'||!tilting)return '';
-  steerWith('arrows');
-  return result==='blocked'?'Motion access is blocked, so the arrows are back. Allow it for this site to use tilt.':'No motion sensor found, so the arrows are back.';
-}
-// Android can hold the page in landscape, but only in full screen and only from a tap. iPhones cannot, so #turn asks.
+// Android can hold the page in landscape, but only in full screen and only from a tap. iPhones cannot, so they are left alone.
+let wide=false;
 function goLandscape(){
   const root=document.documentElement,turn=window.screen?.orientation;
-  if(!tilting||!root?.requestFullscreen||!turn?.lock)return;
+  if(!matchMedia('(pointer: coarse)').matches||!root?.requestFullscreen||!turn?.lock)return;
   (document.fullscreenElement?Promise.resolve():root.requestFullscreen({navigationUI:'hide'}).then(()=>{wide=true})).then(()=>turn.lock('landscape')).catch(()=>{});
 }
 function leaveLandscape(){if(wide&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});wide=false}
-// Every button that leads to the grid goes through here first.
-function ready(){
-  wakeTilt().then(problem=>{
-    if(!problem)return;
-    $('#toast').textContent=problem;$('#toast').hidden=false;setTimeout(()=>{$('#toast').hidden=true},6000);
-    if(state==='grid')gridHint();
-  });
-  goLandscape();
-}
-const tiltText=()=>tilt.full+'°'+(tilt.full===TILT.usual?' (default)':'');
-const steerPanel=()=>!canTilt?'':'<div class="choice" role="group" aria-label="Steering"><span>Steering</span><button id="useArrows">Arrows</button><button id="useTilt">Tilt</button></div><small id="steerNote" role="status"></small><div id="tiltPanel"><div class="lean" aria-hidden="true"><i></i></div><label class="slider"><span>Lean for full steering<output id="tiltValue">'+tiltText()+'</output></span><input type="range" id="tiltFull" min="'+TILT.min+'" max="'+TILT.max+'" value="'+tilt.full+'"><small>Lower turns harder for less lean.</small></label></div>';
-function bindSteer(){
-  if(!canTilt)return;
-  const update=problem=>{
-    if(!$('#steerNote'))return;   // closed while the phone was asking
-    $('#useArrows').setAttribute('aria-pressed',!tilting);$('#useTilt').setAttribute('aria-pressed',tilting);
-    $('#tiltPanel').hidden=!tilting;
-    $('#steerNote').textContent=problem||(tilting?'Hold the phone sideways and lean it like a steering wheel.':'');
-  };
-  const pick=way=>{
-    save(steerKey,way);steerWith(way);update();
-    wakeTilt().then(update);
-    if(state==='paused')goLandscape();
-  };
-  $('#useArrows').onclick=()=>pick('arrows');$('#useTilt').onclick=()=>pick('tilt');
-  const slider=$('#tiltFull');
-  slider.oninput=()=>{tilt.full=Number(slider.value);$('#tiltValue').textContent=tiltText()};
-  slider.onchange=()=>save(tiltKey,tilt.full);
-  update();
-  if(state==='home')wakeTilt().then(update);
-}
-function leanUI(){
-  const x=tilt.steer().toFixed(3);
-  for(const el of document.querySelectorAll('.lean'))el.style.setProperty('--x',x);
-}
 // The map's size, as a multiple of its usual width on this screen.
 const MAP={min:.6,max:3,usual:1};
 let mapScale;
@@ -216,7 +164,7 @@ function show(html,close=()=>{},look=''){
   if(!modal.open)modal.showModal();
   content.querySelector?.('.primary')?.focus({preventScroll:true});
 }
-function hide(){modal.close();const action=onClose;onClose=()=>{};action()}
+function hide(){modal.close();const action=onClose;onClose=()=>{};action();if(state==='home')leaveLandscape()}
 modal.oncancel=e=>{e.preventDefault();hide()};
 $('#dismiss').onclick=hide;
 const targetParams=new URLSearchParams(location.hash.slice(1));
@@ -276,9 +224,10 @@ function initSound(){
 }
 $('#audio').onclick=()=>{muted=!muted;save(mutedKey,muted);if(!muted&&game&&state!=='home')initSound();volume()};
 volume();
-function toHome(){
+// The menus between two maps keep the phone in landscape, so it does not turn twice.
+function toHome(menu=false){
   state='home';keys.clear();enter('race');activeId=null;game?.reset();
-  document.body.classList.remove('driving');$('#race').hidden=true;leaveLandscape();
+  document.body.classList.remove('driving');$('#race').hidden=true;if(!menu)leaveLandscape();
   homeUI();volume();countdown();
 }
 function setPip(i,name){if(pips.children[i])pips.children[i].className=name}
@@ -303,9 +252,6 @@ function chargeUI(){
   el.style.transform='translate('+(x-32).toFixed(1)+'px,'+(y+34).toFixed(1)+'px)';
   [...el.children].forEach((bar,i)=>{const lo=i?CHARGE[i-1]:0;bar.style.setProperty('--f',Math.max(0,Math.min(100,(run.charge-lo)/(CHARGE[i]-lo)*100))+'%')});
 }
-function gridHint(){
-  $('#hint').textContent=(tilting?'Lean to steer. ':'')+(mode==='race'?'This run counts once the lights start.':course.tip);
-}
 function grid(next=mode){
   if(next==='race'&&dayKey()!==day){location.reload();return}
   mode=next;enter(mode);homeUI();
@@ -317,7 +263,7 @@ function grid(next=mode){
   lineUp();
   $('#prompt').textContent=touch||matchMedia('(pointer: coarse)').matches?'Tap Drift to start':'Press ↑ or W';
   $('#prompt').classList.add('hint');
-  gridHint();
+  $('#hint').textContent=mode==='race'?'This run counts once the lights start.':course.tip;
   $('#lights').hidden=true;$('#delta').className='';$('#floats').innerHTML='';
   for(let i=0;i<course.corners.length;i++)setPip(i,'');
   setHud();initSound();
@@ -332,7 +278,7 @@ function locked(callback){
 }
 const LIGHTS=1.8;
 function lights(){
-  state='lights';clock=LIGHTS;accum=0;pressedAt=null;prev=performance.now();tilt.forget();
+  state='lights';clock=LIGHTS;accum=0;pressedAt=null;prev=performance.now();
   $('#prompt').classList.remove('hint');$('#prompt').textContent='';
   $('#hint').textContent=touch?'Tap Drift as the lights go green for a perfect launch':'Let go, then hit the gas as the lights go green';
   $('#lights').hidden=false;$('#lights').className='';[...$('#lights').children].forEach(l=>l.className='');
@@ -407,7 +353,7 @@ function results(score,previous,cones){
     (onMap?'<button class="primary" id="again">Again (R)</button><button class="secondary" id="others">All maps</button>':
       (left?'<button class="primary" id="again">Start run '+(runs.length+1)+'</button>':'<p>All three runs used. The next track opens somewhere else in the house at midnight UTC. The map pack is always open.</p>')+
       '<button class="'+(left?'secondary':'primary')+'" id="share">Share result</button><div id="copy"></div>'),()=>{toHome();setHud()});
-  const go=next=>()=>{onClose=()=>{};modal.close();ready();grid(next)};
+  const go=next=>()=>{onClose=()=>{};modal.close();goLandscape();grid(next)};
   if($('#again'))$('#again').onclick=go(mode);
   if($('#others'))$('#others').onclick=()=>{onClose=()=>{};toMaps()};
   if($('#share'))$('#share').onclick=share;
@@ -431,10 +377,10 @@ function pause(){
   if(!['driving','lights'].includes(state))return;
   const before=state;state='paused';volume();
   const ranked=mode==='race';
-  show('<h2>Paused</h2><p>'+(ranked?'Ranked run '+attempt+' of 3':course.name)+' · '+fmt(Math.round(run.time*1000))+'</p>'+(turned()?'<p>Turn your phone sideways to carry on.</p>':'')+'<button class="primary" id="resume">Resume</button>'+(ranked?'':'<button class="secondary" id="restart">Restart (R)</button><button class="secondary" id="others">All maps</button>')+'<button class="text" id="quit">'+(ranked?'Retire this run':'Back to the title screen')+'</button>'+steerPanel()+fovSlider(),()=>{
+  show('<h2>Paused</h2><p>'+(ranked?'Ranked run '+attempt+' of 3':course.name)+' · '+fmt(Math.round(run.time*1000))+'</p><button class="primary" id="resume">Resume</button>'+(ranked?'':'<button class="secondary" id="restart">Restart (R)</button><button class="secondary" id="others">All maps</button>')+'<button class="text" id="quit">'+(ranked?'Retire this run':'Back to the title screen')+'</button>'+fovSlider(),()=>{
     prev=performance.now();state=before;volume();
   });
-  bindFov();bindSteer();
+  bindFov();
   $('#resume').onclick=hide;
   const leave=action=>{onClose=()=>{};modal.close();action()};
   if(!ranked){$('#restart').onclick=()=>leave(()=>grid(mode));$('#others').onclick=()=>{onClose=()=>{};toMaps()}}
@@ -446,11 +392,10 @@ function pause(){
 }
 $('#stop').onclick=pause;
 $('#record').onclick=()=>results();
-$('#start').onclick=()=>{if(runs.length<3)ready();grid('race')};
-$('#untilt').onclick=()=>{save(steerKey,'arrows');steerWith('arrows');if(state==='grid')gridHint()};
+$('#start').onclick=()=>{if(runs.length<3)goLandscape();grid('race')};
 // The map menu. A lap in progress on a map is dropped, since nothing there is ranked.
 function toMaps(){
-  toHome();setHud();
+  toHome(true);setHud();
   show('<h2>Map pack</h2><p>Six rooms, one map each. Drive as often as you like. Your best laps are kept.</p><div class="maps">'+maps.map(m=>{
     const {pace}=tracks[m.id],own=readGhost(tracks[m.id]),won=medalFor(own?.ms??null,pace.map(p=>p.ms)),goal=nextMedal(own?.ms??null,pace);
     // Bronze, silver, gold. The Apex medal only appears once it is won.
@@ -461,7 +406,7 @@ function toMaps(){
   if(online){$('#boards').onclick=()=>boards();glance()}
   for(const m of maps)$('#map-'+m.id).onclick=()=>{
     if(modal.className.includes('busy'))return;
-    ready();
+    goLandscape();
     // A room is only built once someone goes there, so give the label a moment to show.
     modal.className='wide busy';$('#map-'+m.id+' strong').textContent='Loading…';
     setTimeout(()=>{modal.className='';if(!modal.open)return;onClose=()=>{};modal.close();grid(m.id)},40);
@@ -550,7 +495,7 @@ async function fillBoard(id,rows){
 }
 // Every map's leaderboard, a tab for each.
 function boards(id=maps[0].id){
-  if(state!=='home'){toHome();setHud()}
+  if(state!=='home'){toHome(true);setHud()}
   show('<h2>Leaderboards</h2><div class="tabs">'+maps.map(m=>'<button id="tab-'+m.id+'" aria-pressed="'+(m.id===id)+'">'+m.name+'</button>').join('')+'</div><div id="board"></div><button class="secondary" id="others">All maps</button>');
   for(const m of maps)$('#tab-'+m.id).onclick=()=>boards(m.id);
   $('#tab-'+id).focus();
@@ -559,14 +504,14 @@ function boards(id=maps[0].id){
 }
 $('#how').onclick=()=>{
   show('<h2>How to play</h2><p>Toy cars, one new track a day, laid out somewhere different around the house. Everyone gets the same one. Set your fastest lap in three ranked runs.</p><p><b>The map pack</b> has six maps that never change, one for each room. Learn them, race your own ghost and collect the medals.</p><div class="row">Accelerate <b>↑ / W</b></div><div class="row">Steer <b>← → / A D</b></div><div class="row">Brake <b>↓ / S</b></div><div class="row">Drift <b>Hold Space</b></div><div class="row">Restart a map <b>R</b></div><div class="row">Pause <b>Esc</b></div>'+
-  '<p><b>Launch.</b> Hit the gas just as the lights go green.</p><p><b>Clip the '+apex.many+'.</b> Each one marks an apex and gives you a nudge of speed.</p><p><b>Drift the tight corners.</b> The longer you hold a slide, the bigger the boost: blue, orange, purple. Let go when your nose points at the exit.</p><p><b>Stay out of the '+daily.setting.slow+'.</b> It slows you down, and hitting the '+daily.setting.barrier+' hard loses your boost.</p><p>On touchscreens the gas is automatic, and phones can steer by leaning: pick Tilt in Settings. Gamepads work too: right trigger, left trigger, and A to drift.</p><p>A ranked run counts once the lights start. Quitting or reloading then is a DNF. Runs are stored in this browser.</p><button class="primary" id="ok">Got it</button>');
+  '<p><b>Launch.</b> Hit the gas just as the lights go green.</p><p><b>Clip the '+apex.many+'.</b> Each one marks an apex and gives you a nudge of speed.</p><p><b>Drift the tight corners.</b> The longer you hold a slide, the bigger the boost: blue, orange, purple. Let go when your nose points at the exit.</p><p><b>Stay out of the '+daily.setting.slow+'.</b> It slows you down, and hitting the '+daily.setting.barrier+' hard loses your boost.</p><p>On touchscreens the gas is automatic. Gamepads work too: right trigger, left trigger, and A to drift.</p><p>A ranked run counts once the lights start. Quitting or reloading then is a DNF. Runs are stored in this browser.</p><button class="primary" id="ok">Got it</button>');
   $('#ok').onclick=hide;
 };
 // Shows the grid through the racing camera, so the slider has something to change.
 $('#options').onclick=()=>{
   preview=true;document.body.classList.add('preview');
-  show('<h2>Settings</h2>'+steerPanel()+fovSlider()+(online?'<label class="slider"><span>Leaderboard name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote">Shown next to your times on the map leaderboards.</small></label>':'')+'<button class="primary" id="ok">Done</button>',()=>{preview=false;document.body.classList.remove('preview')});
-  bindFov();bindSteer();$('#ok').onclick=hide;
+  show('<h2>Settings</h2>'+fovSlider()+(online?'<label class="slider"><span>Leaderboard name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote">Shown next to your times on the map leaderboards.</small></label>':'')+'<button class="primary" id="ok">Done</button>',()=>{preview=false;document.body.classList.remove('preview')});
+  bindFov();$('#ok').onclick=hide;
   if(online)$('#nick').onchange=()=>{
     const fine=setName($('#nick').value);
     $('#nickNote').textContent=fine?'Saved.':'Names are 2 to 16 letters, digits or spaces.';
@@ -622,7 +567,6 @@ let padHeld=false;
 function readInput(){
   const has=(...k)=>k.some(x=>keys.has(x));
   let x=Number(has('ArrowRight','KeyD'))-Number(has('ArrowLeft','KeyA')),brake=Number(has('ArrowDown','KeyS')),gas=Number(has('ArrowUp','KeyW')),slide=has('Space');
-  if(tilting&&!x)x=tilt.steer();
   const pad=navigator.getGamepads?.()?.find?.(Boolean);
   if(pad){
     const axis=pad.axes[0]||0,rt=pad.buttons[7]?.value||0,lt=pad.buttons[6]?.value||0;
@@ -653,16 +597,13 @@ function onEvent(e){
   }
 }
 function step(dt){
-  // A phone that flips upright pauses instead of driving on behind the notice.
-  if((state==='driving'||state==='lights')&&turned()){pause();return}
   const input=readInput();
   if(state==='lights'){
-    tilt.settle();
     const before=clock,gap=LIGHTS/3,lit=Math.min(3,Math.floor((LIGHTS-clock)/gap)+1);
     clock-=dt;
     [...$('#lights').children].forEach((l,i)=>{if(i<lit&&l.className!=='on'){l.className='on';sfx?.light()}});
     if(clock>0)return;
-    state='driving';dt=-clock;clock=0;tilt.level();
+    state='driving';dt=-clock;clock=0;
     $('#lights').className='go';$('#prompt').textContent='Go!';$('#hint').textContent='';sfx?.go();
     if(typeof pressedAt==='number'&&(input.z>0||touch))launch(pressedAt);
   }
@@ -690,7 +631,7 @@ function render(t){
   const dt=Math.min(.25,Math.max(0,(t-prev)*.001));prev=t;
   step(dt);shown=between();
   game.draw({run:shown,racing:state!=='home'||preview,fov,moving:state==='driving',t:motion?t*.001:0,dt:state==='paused'?0:dt,rivals:state==='driving'?rivals:[],paint});
-  chargeUI();if(tilting)leanUI();
+  chargeUI();
   requestAnimationFrame(render);
 }
 // Work out medal times in small slices so the title screen stays smooth.

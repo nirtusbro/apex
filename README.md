@@ -25,12 +25,12 @@ Set your fastest lap in three ranked runs. A ranked run counts once the start li
 | --- | --- | --- | --- |
 | Gas | W / Up | Right trigger | Automatic |
 | Brake, reverse | S / Down | Left trigger | Brake |
-| Steer | A D / Left Right | Left stick | Arrows, or lean the phone |
+| Steer | A D / Left Right | Left stick | Arrows |
 | Drift | Hold Space | A or right bumper | Drift |
 | Restart a map | R | | |
 | Pause | Esc | | Pause button |
 
-**Tilt steering.** On a phone, open Settings and set Steering to Tilt. Hold the phone sideways and lean it like a steering wheel, with Brake under the left thumb and Drift under the right. The way you hold it while the start lights are on counts as straight ahead, up to 15° from level. A slider sets how far to lean for full steering, 12° to 40° with 25° as the default. Android locks the screen to landscape in full screen. iPhones cannot, so switch off rotation lock. If the phone flips upright mid-run the game pauses. Motion sensors only work over HTTPS or on localhost, and iPhones ask for permission first. If the sensor is refused or missing, the arrows come back.
+On Android a race goes full screen and stays in landscape until you leave it. iPhones do not let a page do that, so turn the phone yourself.
 
 Where the time is:
 
@@ -91,7 +91,6 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 - `dist/js/bot.js` searches for a fast lap and derives the medal times and ghosts.
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js`.
 - `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the cars, apex markers and audience. All are built in code from the shapes in `shapes.js`.
-- `dist/js/tilt.js` turns the phone's motion sensor into steering. The dead zone and limits are at the top.
 - `dist/js/main.js` handles input, the race flow, scoring, persistence and sharing. `sfx.js` has the short sound cues.
 - `dist/js/replay.js` tapes a lap and drives a tape again. `dist/js/online.js` talks to the leaderboard server and holds its address.
 - `server/src/index.js` is the leaderboard server. Its tables are in `server/migrations`.
