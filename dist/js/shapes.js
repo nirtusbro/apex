@@ -111,6 +111,6 @@ export function reflections(renderer, tint) {
   };
   panel(9.8, 2, -3, 6, 6, 9, 0, PI / 2); panel(9.8, 2, 4, 5, 6, 7, 0, PI / 2); panel(0, 5.9, 1, 7, 2.4, 7, PI / 2); panel(-4, 2, -9.8, 4, 6, 3);
   room.add(Object.assign(new T.Mesh(new T.PlaneGeometry(20, 20), new T.MeshBasicMaterial({color: wall.clone().multiplyScalar(.35), side: T.DoubleSide})), {}).rotateX(PI / 2).translateZ(5.8));
-  const map = gen.fromScene(room, .03).texture; gen.dispose();
-  return map;
+  const target = gen.fromScene(room, .03); gen.dispose();
+  return target;
 }

@@ -11,7 +11,10 @@ export const SETTINGS = [
   place('patio', 'Garden patio', ['Flowerpot', 'Garden Hose', 'Ladybird', 'Watering Can', 'Snail Trail'], ['ladybird', 'ladybirds', '🐞'], 'moss', 'garden hose'),
 ];
 
-// The practice track lives here for good. Kept out of SETTINGS, so no daily track is ever laid out in the attic.
+// Map pack only. Kept out of SETTINGS, so no daily track is ever laid out in these.
+export const LIVING = place('living', 'Living room floor', ['Living Room'], ['pawn', 'pawns', '♟️'], 'popcorn', 'dominoes');
+export const GARAGE = place('garage', 'Garage floor', ['Garage'], ['traffic cone', 'traffic cones', '🚧'], 'grit', 'extension lead');
+export const BEDROOM = place('bedroom', 'Bedroom floor', ['Bedroom'], ['glow star', 'glow stars', '⭐'], 'fluff', 'fairy lights');
 export const ATTIC = place('attic', 'Attic floor', ['Attic'], ['cotton reel', 'cotton reels', '🧵'], 'dust', 'rope');
 
 // Every seven days visit each place once. The first four days shuffle one group and the last three another,

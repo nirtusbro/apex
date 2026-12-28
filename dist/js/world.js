@@ -2,7 +2,7 @@ import * as T from 'three';
 import {Vehicle} from './Vehicle.js';
 import {DriftMarks} from './DriftMarks.js';
 import {Particles} from './particles.js';
-import {random, angle, clamp, ROAD, KERB, WALL, START_D, DAILY} from './course.js';
+import {random, angle, clamp, START_D, DAILY} from './course.js';
 import {Model, MAT, PI, TAU, tex, rbox, reflections} from './shapes.js';
 import {CARS, makeCar, marker, pegBody, pegHead} from './toys.js';
 import {prop, CLUTTER} from './props.js';
@@ -17,8 +17,8 @@ const css = c => '#' + c.toString(16).padStart(6, '0');
 // Lay the track out on the floor or table, then scatter the household around it.
 function layOut(scene, course, look) {
   const rand = random(course.day + 314), pick = list => list[Math.floor(rand() * list.length)];
-  const {path, at, ground, step, length, corners, setting} = course, count = path.length;
-  // The practice track is longer than any daily one, so it needs more things around it.
+  const {path, at, ground, step, length, corners, setting, crests, bridges, extra, things = [], road: ROAD, kerb: KERB, wall: WALL} = course, count = path.length;
+  // A longer track than the dailies needs more things around it.
   const spread = Math.max(1, length / DAILY.length[1]);
   const obj = new T.Object3D(), matrix = (x, y, z, rot = 0, lean = 0, s = 1) => { obj.position.set(x, y, z); obj.rotation.set(lean, rot, 0, 'YXZ'); obj.scale.setScalar(s); obj.updateMatrix(); return obj.matrix.clone(); };
   const clear = (x, z, r) => path.every((p, i) => i % 2 || (p.x - x) ** 2 + (p.z - z) ** 2 > r * r);
@@ -35,15 +35,15 @@ function layOut(scene, course, look) {
   const paintBox = new T.BoxGeometry(), decals = [];
   const decal = (x, y, z, w, d, color, rot = 0) => { obj.position.set(x, y, z); obj.rotation.set(0, rot, 0); obj.scale.set(w, .012, d); obj.updateMatrix(); decals.push([obj.matrix.clone(), new T.Color(color)]); };
 
-  // Lofted strips. Every part of the track follows the crest. Entries are [offset, height, ignores the crest].
+  // Lofted strips. Every part of the track follows the crests. Entries are [offset, height, a height of its own for any distance].
   const turns = Math.round(length / 6);
-  function loft(profile, color, {map = null, rough = .8, shadow = false, wrap = false, repeat = turns, wobble = 0} = {}) {
+  function loft(profile, color, {map = null, rough = .8, shadow = false, wrap = false, repeat = turns, wobble = 0, glow = false} = {}) {
     const pos = [], uv = [], ids = [], colors = [], m = profile.length, c = new T.Color();
     const row = (i, shade) => {
       const y = ground(i * step), sway = wobble ? Math.sin(i * TAU * 60 / count) * wobble + Math.sin(i * TAU * 23 / count) * wobble : 0;
-      profile.forEach(([o, h, fixed], j) => {
+      profile.forEach(([o, h, own], j) => {
         const p = at(i * step, o + sway);
-        pos.push(p.x, h + (fixed ? 0 : y), p.z); uv.push(wrap ? 1 - j / (m - 1) : o / 6 + .5, i / count * repeat); colors.push(shade.r, shade.g, shade.b);
+        pos.push(p.x, own ? own(i * step) : h + y, p.z); uv.push(wrap ? 1 - j / (m - 1) : o / 6 + .5, i / count * repeat); colors.push(shade.r, shade.g, shade.b);
       });
     };
     // Patterned strips get their own vertices per segment so colours stay crisp.
@@ -63,7 +63,7 @@ function layOut(scene, course, look) {
         u.fromBufferAttribute(nm, a).add(v.fromBufferAttribute(nm, b)).normalize(); nm.setXYZ(a, u.x, u.y, u.z); nm.setXYZ(b, u.x, u.y, u.z);
       }
     }
-    const mesh = new T.Mesh(g, new T.MeshStandardMaterial({vertexColors: true, map, roughness: rough, side: T.DoubleSide}));
+    const mesh = new T.Mesh(g, glow ? new T.MeshBasicMaterial({vertexColors: true, side: T.DoubleSide}) : new T.MeshStandardMaterial({vertexColors: true, map, roughness: rough, side: T.DoubleSide}));
     mesh.receiveShadow = true; mesh.castShadow = shadow; scene.add(mesh);
   }
   const {road, barrier} = look, texRand = random(course.day + 9);
@@ -75,12 +75,12 @@ function layOut(scene, course, look) {
   banding(-.06, .06, .006, dash);
   for (const s of [-1, 1]) {
     const strip = (a, b, y, c, o) => loft(s > 0 ? [[a, y], [b, y]] : [[-b, y], [-a, y]], c, o);
-    strip(ROAD - .3, ROAD - .16, .012, road.edge);
+    strip(ROAD - .3, ROAD - .16, .012, road.edge, {glow: road.glow});
     if (road.stitched) strip(ROAD - .62, ROAD - .56, .01, i => Math.floor(i / 2) % 2 ? road.edge : 0x243a5e);
-    strip(ROAD - .02, KERB, .02, i => Math.floor(i / 4) % 2 ? look.kerb[0] : look.kerb[1], {rough: .4});
+    strip(ROAD - .02, KERB, .02, i => Math.floor(i / 4) % 2 ? look.kerb[0] : look.kerb[1], {rough: .4, glow: road.glow});
     strip(KERB, WALL + .5, .004, look.slow, {rough: 1});
-    // Close the sides so the crest reads as a solid ramp.
-    loft([[s * (WALL + .5), .004], [s * (WALL + .5), -.05, true]], look.skirt);
+    // Close the sides so a crest reads as a solid ramp, except where the track passes underneath.
+    loft([[s * (WALL + .5), .004], [s * (WALL + .5), 0, d => bridges.some(b => Math.abs(d - b.d) < b.half) ? ground(d) - .4 : -.05]], look.skirt);
     if (barrier.loft) {
       const r = barrier.loft, ringProfile = Array.from({length: 13}, (_, j) => { const a = j / 12 * TAU - PI / 2; return [s * (WALL + .2) + Math.cos(a) * r, Math.sin(a) * r + r]; });
       loft(ringProfile, 0xffffff, {map: tex(256, 256, barrier.draw, true), rough: barrier.rough, shadow: true, wrap: true, wobble: barrier.wobble, repeat: turns * 4});
@@ -108,20 +108,29 @@ function layOut(scene, course, look) {
     }
     mesh.receiveShadow = true; scene.add(mesh);
   }
-  // The crest: arrows on the way up, a striped lip on top.
+  // Crests: arrows on the way up, and a striped lip on top of a jump.
   const ink = [look.kerb[0], 0xffffff];
-  if (course.jump !== null) {
-    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) for (let j = 0; j < 7; j++) {
-      const d = course.jump - 5.4 - i * 1.5 - j * .13, p = at(d, s * (.12 + j * .24));
+  crests.forEach((crest, n) => {
+    const foot = crest.d - crest.flat - crest.half, before = crests[n - 1], rows = before && foot - before.d - before.half < 5 ? 0 : 3;
+    for (let i = 0; i < rows; i++) for (const s of [-1, 1]) for (let j = 0; j < 7; j++) {
+      const d = foot - .8 - i * 1.5 - j * .13, p = at(d, s * (.12 + j * .24));
       decal(p.x, .018 + ground(d), p.z, .27, .42, road.line === 0xffffff ? 0xffe14d : road.line, p.a);
     }
-    for (let i = 0; i < 12; i++) for (const s of [0, 1]) {
-      const d = course.jump - .25 + s * .5, p = at(d, (i - 5.5) * .5);
+    const wide = Math.round(ROAD * 4);
+    if (!crest.flat) for (let i = 0; i < wide; i++) for (const s of [0, 1]) {
+      const d = crest.d - .25 + s * .5, p = at(d, (i - (wide - 1) / 2) * .5);
       decal(p.x, .014 + ground(d), p.z, .5, .5, ink[(i + s) % 2], p.a);
     }
+  });
+  // A bridge is a board resting on two stacks of books.
+  for (const b of bridges) {
+    const span = 2 * WALL + 1, deck = at(b.d), top = ground(b.d), board = new T.Mesh(rbox(span - .1, .3, 2 * b.half + .6, .05, 1), new T.MeshStandardMaterial({color: look.skirt, roughness: .6}));
+    board.position.set(deck.x, top - .23, deck.z); board.rotation.y = deck.a; board.castShadow = board.receiveShadow = true; scene.add(board);
+    for (const s of [-1, 1]) { const p = at(b.d + s * (b.half + .95)); put('pier', matrix(p.x, 0, p.z, p.a)); }
   }
   // Grid, line and gate
-  for (let i = 0; i < 20; i++) for (let j = 0; j < 3; j++) decal((i - 9.5) * .3, .016, (j - 1) * .3, .3, .3, (i + j) % 2 ? 0xfafaf4 : 0x1b1d28);
+  const checks = Math.round(ROAD / .15);
+  for (let i = 0; i < checks; i++) for (let j = 0; j < 3; j++) decal((i - (checks - 1) / 2) * .3, .016, (j - 1) * .3, .3, .3, (i + j) % 2 ? 0xfafaf4 : 0x1b1d28);
   for (const o of [-1.5, 0, 1.5]) {
     const p = at(START_D + .85, o);
     decal(p.x, .014, p.z, 1.05, .06, road.edge, p.a);
@@ -133,10 +142,10 @@ function layOut(scene, course, look) {
     ctx.textAlign = 'center'; ctx.font = 'italic 900 68px Arial'; ctx.fillText('APEX DAILY', 512, 72);
   });
   const post = look.post(new Model());
-  for (const s of [-1, 1]) { const g = post.group(); g.position.set(s * 5.5, 0, 0); scene.add(g); }
+  for (const s of [-1, 1]) { const g = post.group(); g.position.set(s * (5.5 + extra), 0, 0); scene.add(g); }
   // A paper banner taped between the posts
-  const banner = new T.Mesh(new T.PlaneGeometry(10.8, .85, 24, 1), new T.MeshStandardMaterial({map: brand, roughness: .8, side: T.FrontSide})), sag = banner.geometry.attributes.position;
-  for (let i = 0; i < sag.count; i++) sag.setY(i, sag.getY(i) - .22 * (1 - (sag.getX(i) / 5.4) ** 2));
+  const banner = new T.Mesh(new T.PlaneGeometry(10.8 + 2 * extra, .85, 24, 1), new T.MeshStandardMaterial({map: brand, roughness: .8, side: T.FrontSide})), sag = banner.geometry.attributes.position;
+  for (let i = 0; i < sag.count; i++) sag.setY(i, sag.getY(i) - .22 * (1 - (sag.getX(i) / (5.4 + extra)) ** 2));
   const reverse = banner.clone(); banner.position.set(0, 3.45, .01); reverse.position.set(0, 3.45, -.01); reverse.rotation.y = PI; banner.castShadow = true; scene.add(banner, reverse);
 
   // Chevron cards on the outside of each corner, turned to face the race camera.
@@ -159,6 +168,7 @@ function layOut(scene, course, look) {
 
   // Everything placed so far, so nothing lands on anything else.
   const taken = [...boards[1], ...boards[-1]].map(p => ({x: p.x, z: p.z, r: .9}));
+  for (const t of things) { put(t.key, matrix(t.x, -.05, t.z, t.turn)); taken.push(t); }
   // The toys you are not driving wait beside the grid.
   const parking = [];
   for (const s of [1, -1]) for (let d = -1; d > -19 && parking.length < 3; d -= 1.7) {
@@ -223,22 +233,30 @@ function makeMarkers(scene, course) {
   return course.corners.map((c, i) => {
     const g = model.group(), spin = i * 2.1;
     const halo = new T.Mesh(ringShape, new T.MeshBasicMaterial({color: 0xffd23c, transparent: true, depthWrite: false}));
-    halo.rotation.x = -PI / 2; halo.position.set(c.x, .05, c.z); halo.renderOrder = 2; scene.add(g, halo);
+    const y = course.ground(c.d); halo.rotation.x = -PI / 2; halo.position.set(c.x, y + .05, c.z); halo.renderOrder = 2; scene.add(g, halo);
     const cone = {g, halo, c, v: null};
-    cone.reset = () => { g.position.set(c.x, 0, c.z); g.rotation.set(0, spin, 0); g.visible = true; cone.v = null; };
+    cone.reset = () => { g.position.set(c.x, y, c.z); g.rotation.set(0, spin, 0); g.visible = true; cone.v = null; };
     cone.reset(); return cone;
   });
 }
 
-// One place with its track: everything that differs between today's course and the practice course.
+// One place with its track: everything that differs between today's course and the maps in the pack.
 function buildStage(renderer, course) {
   const look = ROOMS[course.setting.id], scene = new T.Scene(), sun = new T.DirectionalLight(...look.sun); sun.castShadow = true;
   Object.assign(sun.shadow.camera, {left: -26, right: 26, top: 26, bottom: -26, near: .5, far: 90});
   sun.shadow.mapSize.setScalar(2048); sun.shadow.normalBias = .03; sun.shadow.bias = -.0004; sun.shadow.radius = 3;
   scene.add(sun, sun.target, new T.HemisphereLight(look.fill[0], look.fill[1], look.fill[2] * .5));
   scene.background = new T.Color(look.wall); scene.fog = new T.FogExp2(new T.Color(look.sky), look.outdoor ? .003 : .0022);
-  scene.environment = reflections(renderer, look.sky); scene.environmentIntensity = look.env * .6;
-  return {course, look, scene, sun, land: layOut(scene, course, look), cones: makeMarkers(scene, course), marks: new DriftMarks(scene, course.day)};
+  const mirror = reflections(renderer, look.sky); scene.environment = mirror.texture; scene.environmentIntensity = look.env * .6;
+  // With the lights out, the car needs headlights.
+  const beam = look.night && new T.SpotLight(0xffe9b8, 260, 34, .62, .7, 1.7);
+  if (beam) scene.add(beam, beam.target);
+  // Shared shapes come back by themselves if another stage still needs them.
+  const free = () => {
+    scene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isMesh) o.material.map?.dispose(); });
+    sun.dispose(); mirror.dispose(); scene.clear();
+  };
+  return {course, look, scene, sun, beam, free, land: layOut(scene, course, look), cones: makeMarkers(scene, course), marks: new DriftMarks(scene, course.day)};
 }
 
 export async function world(canvas, first) {
@@ -247,7 +265,7 @@ export async function world(canvas, first) {
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
   // The camera, cars, ghosts and particles move between stages.
   const actors = new T.Group(), cam = new T.PerspectiveCamera(40, 1, .1, 520), stages = new Map();
-  let course, look, scene, sun, land, cones, marks;
+  let course, look, scene, sun, beam, land, cones, marks;
   actors.add(cam);
   const fx = new Particles(actors);
 
@@ -272,6 +290,12 @@ export async function world(canvas, first) {
     actors.add(g); return {g, mat};
   }
   const ghosts = [makeGhost(0x6ff4ff), makeGhost(0xffd23c)];
+  // Under a bridge the car shows through as a flat shape. The offset keeps it from painting over itself in the open.
+  const hidden = new T.MeshBasicMaterial({color: 0x1d2340, transparent: true, depthFunc: T.GreaterDepth, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetUnits: -8000});
+  const outlines = cars.map(c => {
+    const g = c.container.clone(); g.traverse(o => { if (o.isMesh) { o.material = hidden; o.renderOrder = 5; o.castShadow = o.receiveShadow = false; } });
+    g.visible = false; actors.add(g); return g;
+  });
   const shadow = new T.Mesh(new T.PlaneGeometry(1.35, 2), new T.MeshBasicMaterial({map: tex(64, 64, ctx => {
     const g = ctx.createRadialGradient(32, 32, 5, 32, 32, 31); g.addColorStop(0, '#0a1023c8'); g.addColorStop(1, '#10152300'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
   }), transparent: true, depthWrite: false}));
@@ -293,12 +317,15 @@ export async function world(canvas, first) {
     Object.assign(box, {left: -size, right: size, top: size, bottom: -size}); box.updateProjectionMatrix(); sun.shadow.normalBias = .03 * wide;
   }
 
-  // Build a course's stage the first time it is needed, then switch to it.
+  // Build a course's stage the first time it is needed, then switch to it. Only today's stage and the last two maps are kept.
   function show(next) {
     if (next === course) return;
-    if (!stages.has(next)) stages.set(next, buildStage(renderer, next));
-    ({course, look, scene, sun, land, cones, marks} = stages.get(next));
+    const stage = stages.get(next) ?? buildStage(renderer, next);
+    stages.delete(next); stages.set(next, stage);
+    ({course, look, scene, sun, beam, land, cones, marks} = stage);
     scene.add(actors); chosen = -1;
+    const old = [...stages.keys()].filter(c => c !== first);
+    if (old.length > 2) { stages.get(old[0]).free(); stages.delete(old[0]); }
   }
   show(first);
 
@@ -322,6 +349,10 @@ export async function world(canvas, first) {
     if (chosen !== paint) { chosen = paint; car = cars[paint]; park(paint); }
     car.pose(Math.min(dt, .05), run);
     const pos = car.container.position;
+    outlines.forEach((g, i) => {
+      g.visible = racing && i === paint && course.bridges.some(b => Math.abs(run.d - b.under) < b.half + 3);
+      if (g.visible) { g.position.copy(pos); g.rotation.y = run.h; }
+    });
     ghosts.forEach(({g, mat}, i) => {
       const r = racing && rivals[i]; g.visible = false;
       if (!r) return;
@@ -378,6 +409,10 @@ export async function world(canvas, first) {
     fx.mat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(cam.fov * PI / 360));
     const eye = racing ? focus : pos;
     sun.target.position.set(eye.x, 0, eye.z); sun.position.set(eye.x + 17, 30, eye.z - 9);
+    if (beam) {
+      const sin = Math.sin(run.h), cos = Math.cos(run.h);
+      beam.position.set(pos.x + sin * .5, pos.y + 1.5, pos.z + cos * .5); beam.target.position.set(pos.x + sin * 9, pos.y, pos.z + cos * 9);
+    }
     shadow.position.set(pos.x, course.ground(run.d) + .035, pos.z); shadow.rotation.y = run.h;
     shadow.material.opacity = clamp(1 - (run.y - course.ground(run.d)) * .6, .25, 1);
     land.cheer(t, pos.x, pos.z);

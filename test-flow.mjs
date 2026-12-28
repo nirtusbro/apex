@@ -6,7 +6,11 @@ import * as course from './dist/js/course.js';
 import * as physics from './dist/js/physics.js';
 import * as bot from './dist/js/bot.js';
 import * as settings from './dist/js/settings.js';
+import {mapPack} from './dist/js/maps.js';
 let saved = new Map(), clipboard, drawn = null, now = Date.UTC(2026, 11, 28, 12);
+// Each launch looks for the same fast laps, so find them once.
+const laps = new Map();
+function* search(c) { if (!laps.has(c.day)) laps.set(c.day, yield* bot.search(c, {tries: 24})); return laps.get(c.day); }
 const settle = () => new Promise(r => setImmediate(r));
 async function launch() {
   const dom = {}, events = {}, timers = [];
@@ -16,7 +20,7 @@ async function launch() {
   const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {}};
   const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); this.fov = o.fov; this.racing = o.racing; }, event() {}, reset() {}, show(c) { this.course = c; }, project: () => [0, 0]};
   let frame, t = 0;
-  const context = vm.createContext({...course, ...physics, ...bot, ...settings, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
+  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
     localStorage: {removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
     URLSearchParams, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), requestAnimationFrame: fn => frame = fn,
@@ -42,11 +46,18 @@ function drive(a) {
 
 let a = await launch();
 assert.equal(a.dom['#start'].disabled, false); assert.ok(a.get('tracks.race.pace.length') === 4);
-// Practice is free, does not touch the ranked runs and has its own track.
-const practise = () => { a.dom['#practice'].onclick(); a.pump(); };
-practise(); assert.equal(a.get('state'), 'grid');
-assert.equal(a.get('course===tracks.practice.course&&game.course===course&&run.course===course'), true);
-assert.ok(a.get('tracks.practice.pace.length') === 4); assert.ok(a.get('course.length') > a.get('daily.length') * 1.4);
+// Every map opens from the menu, on its own track, with medal times and a ghost to race.
+const openMap = id => { a.dom['#pack'].onclick(); assert.ok(a.get('modal.open')); a.dom['#map-' + id].onclick(); a.pump(); };
+for (const id of a.get('maps.map(m=>m.id)')) {
+  openMap(id); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('modal.open'), false); assert.equal(a.get('mode'), id);
+  assert.equal(a.get('course.id===mode&&course===tracks[mode].course&&game.course===course&&run.course===course'), true);
+  assert.ok(a.get('track.pace.length===4&&track.pace[0].frames.length>200&&rivals[1].label==="Bronze"'));
+  assert.equal(a.get('Math.abs(track.pace[0].ms-course.pace*1040)<=100'), true);
+  a.key('Escape'); assert.equal(a.get('state'), 'home'); assert.ok(a.get('modal.open'), 'Escape on the grid goes back to the map menu');
+}
+assert.equal(new Set(a.get('maps.map(m=>tracks[m.id].ghostKey)')).size, 6);
+const practise = () => openMap('attic');
+practise();
 a.key('KeyW'); assert.equal(a.get('state'), 'lights'); assert.equal(a.get('runs.length'), 0);
 a.up('KeyW');
 
@@ -68,7 +79,14 @@ a.key('KeyR'); drive(a);
 assert.equal(a.get('state'), 'finished'); assert.ok(a.get('modal.open')); assert.equal(a.get('runs.length'), 0);
 assert.ok(a.get('readGhost().splits.length') > 6);
 const practised = a.get('readGhost().ms');
-assert.match(a.dom['#content'].innerHTML, /Practice · Attic/);
+assert.match(a.dom['#content'].innerHTML, /Attic · The long way round/);
+// A lap stays with its map, and shows up in the menu.
+assert.ok(saved.has('apex.v3.practice')); assert.equal(a.get('readGhost(tracks.kitchen)'), null);
+a.dom['#others'].onclick(); assert.equal(a.get('state'), 'home'); assert.ok(a.dom['#content'].innerHTML.includes(course.fmt(practised)));
+practise(); assert.equal(a.get('rivals[0].ms'), practised); a.key('KeyW'); a.advance(3); a.up('KeyW');
+// A map can be left from the pause menu too.
+a.key('Escape'); assert.equal(a.get('state'), 'paused'); a.dom['#others'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(a.get('mode'), 'attic'); assert.equal(a.get('course===daily'), true);
+practise(); a.key('KeyW'); a.advance(3); a.up('KeyW');
 
 // The car must move evenly from frame to frame at any refresh rate, or it judders against the camera and looks blurred.
 for (const fps of [60, 75, 120, 144, 165, 240]) {
@@ -80,8 +98,8 @@ for (const fps of [60, 75, 120, 144, 165, 240]) {
 a.key('KeyR'); a.up('KeyW');
 
 // Ranked run, pause, finish.
-a.dom['#ranked'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'race'); assert.equal(a.get('course===daily&&game.course===daily&&run.course===daily'), true);
-assert.ok(!a.get('rivals[0]'), 'a practice lap must not become the ghost on the daily track');
+a.key('Escape'); a.dom['#dismiss'].onclick(); a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'race'); assert.equal(a.get('course===daily&&game.course===daily&&run.course===daily'), true);
+assert.ok(!a.get('rivals[0]'), 'a lap on a map must not become the ghost on the daily track');
 a.key('ArrowUp'); assert.equal(a.get('runs.length'), 1); a.advance(3); assert.equal(a.get('state'), 'driving');
 a.key('KeyR'); assert.equal(a.get('state'), 'driving', 'R must not restart a ranked run');
 a.key('Escape'); const old = a.get('run.time'); a.advance(2); assert.equal(a.get('run.time'), old);
@@ -94,7 +112,7 @@ a.dom['#start'].onclick(); drive(a); assert.equal(a.get('runs.length'), 3);
 await a.dom['#share'].onclick();
 assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard.includes('beat=' + a.get('bestOf(runs)'))); assert.ok(clipboard.includes(course.fmt(a.get('bestOf(runs)')))); assert.equal(clipboard.split('\n').length, 2);
 a.dom['#dismiss'].onclick(); a.dom['#start'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(a.get('runs.length'), 3);
-a.dom['#dismiss'].onclick(); practise(); assert.equal(a.get('state'), 'grid', 'practice stays open after the ranked runs');
+a.dom['#dismiss'].onclick(); practise(); assert.equal(a.get('state'), 'grid', 'maps stay open after the ranked runs');
 a.key('Escape'); assert.equal(a.get('state'), 'home'); assert.equal(a.get('course===daily'), true);
 // Field of view: previews on the title screen, survives a reload, and junk in storage falls back to the default.
 a.advance(.1); assert.equal(a.get('game.fov'), 38); assert.equal(a.get('game.racing'), false);
@@ -107,9 +125,9 @@ saved.delete('apex.fov');
 // The map keeps its size, and junk in storage falls back to the usual one.
 for (const [stored, want] of [['1.5', 1.5], ['"big"', 1], ['99', 3], ['0', .6]]) { saved.set('apex.map', stored); a = await launch(); assert.equal(a.get('mapScale'), want); }
 saved.delete('apex.map');
-const before = a.get('course.length'), drill = a.get('tracks.practice.course.length');
+const before = a.get('course.length'), drill = a.get('tracks.attic.course.length');
 now += 86400000; a = await launch();
 assert.equal(a.get('runs.length'), 0); assert.equal(a.get('readGhost()'), null); assert.notEqual(a.get('course.length'), before);
-// The next day has a new daily track, but the same practice track and the same best lap to chase.
+// The next day has a new daily track, but the same maps and the same best laps to chase.
 practise(); assert.equal(a.get('course.length'), drill); assert.equal(a.get('rivals[0].ms'), practised);
-console.log('Passed separate practice track, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share, field of view, map size and daily reset.');
+console.log('Passed map menu, all six maps, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share, field of view, map size and daily reset.');

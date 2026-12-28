@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {availableParallelism} from 'node:os';
-import {generate, practiceCourse, DAILY, LONG, dayKey, fmt, gapText, reserve, bestOf, shareText, medalFor, WALL} from './dist/js/course.js';
-import {SETTINGS, ATTIC, settingOf} from './dist/js/settings.js';
+import {generate, DAILY, LONG, dayKey, fmt, gapText, reserve, bestOf, shareText, medalFor, KERB, WALL} from './dist/js/course.js';
+import {mapPack} from './dist/js/maps.js';
+import {SETTINGS, settingOf} from './dist/js/settings.js';
 import {Run, tick} from './dist/js/physics.js';
 import {bestLap, medalsFrom, human} from './dist/js/bot.js';
 
@@ -11,10 +12,10 @@ const day = dayKey(Date.UTC(2026, 11, 28)), DAYS = 366;
 const coneCount = run => run.cones.reduce((a, b) => a + b);
 
 function checkCourse(course, size) {
-  const {day: d, path, corners, length, step} = course;
+  const {day: d, path, corners, length, step, crests, bridges, wall} = course;
   assert.ok(length >= size.length[0] && length <= size.length[1], 'length ' + d);
   assert.ok(corners.length >= size.turns[0] && corners.length <= size.turns[1]);
-  assert.ok(course.jump !== null && course.ground(course.jump) > .9 && course.ground(0) === 0);
+  assert.ok(crests.length && course.ground(crests[0].d) > .75 && course.ground(0) === 0);
   assert.ok(corners.every((c, i) => c.from < c.d && c.d < c.to && (!i || corners[i - 1].to <= c.from + 1e-6)));
   // The loop closes in position and heading, with no kinks.
   for (let i = 0; i < path.length; i++) {
@@ -22,9 +23,10 @@ function checkCourse(course, size) {
     assert.ok(gap > step * .9 && gap < step * 1.1, 'gap ' + d + ' at ' + i);
     assert.ok(Math.cos(p.a - q.a) > .99, 'kink ' + d + ' at ' + i);
   }
-  // Barriers of separate sections never overlap.
+  // Barriers of separate sections never overlap, unless one goes over the other on a bridge.
+  const crossing = (i, j) => bridges.some(b => [[i, j], [j, i]].some(([p, q]) => Math.abs(p * step - b.d) < 16 && Math.abs(q * step - b.under) < 16));
   for (let i = 0; i < path.length; i += 4) for (let j = i + Math.round(23 / step); j < Math.min(path.length, path.length + i - 23 / step); j += 4)
-    assert.ok((path[i].x - path[j].x) ** 2 + (path[i].z - path[j].z) ** 2 > (2 * WALL) ** 2, 'overlap ' + d);
+    assert.ok(crossing(i, j) || (path[i].x - path[j].x) ** 2 + (path[i].z - path[j].z) ** 2 > (2 * wall + 1) ** 2, 'overlap ' + d);
 
   // Nobody can finish by holding the gas.
   const idle = new Run(course);
@@ -35,7 +37,7 @@ function checkCourse(course, size) {
   while (mash.time < 25 && !mash.finished) {
     if (mash.ticks % 30 === 0) { seed = Math.imul(seed, 1103515245) + 12345 | 0; input = {x: (seed >> 8 & 3) - 1.5 > 0 ? 1 : -1, z: seed >> 12 & 7 ? 1 : -1, slide: !!(seed >> 16 & 1)}; }
     mash.step(input); mash.events.length = 0;
-    assert.ok(Math.abs(mash.side) < WALL && mash.y >= -1e-6 && mash.y < 4 && mash.speed < 40 && Number.isFinite(mash.h), 'escaped ' + d);
+    assert.ok(Math.abs(mash.side) < wall && mash.y >= -1e-6 && mash.y < 5 && mash.speed < 40 && Number.isFinite(mash.h), 'escaped ' + d);
   }
   return {idle: idle.finished ? idle.time : null, key: length.toFixed(6)};
 }
@@ -49,8 +51,23 @@ function checkPace(course) {
   return {best: best.time, bronze: pace[3].ms / 1000, human: Math.min(...players.map(p => p.time)), cones: coneCount(best) / best.cones.length};
 }
 
+// Each map is a different kind of track, so the size limits are loose.
+function checkMap(map) {
+  assert.equal(checkCourse(map, {length: [330, 640], turns: [8, 17]}).idle, null, map.name + ' needs steering');
+  const pace = checkPace(map);
+  // Medal times are written down in maps.js. After changing a track or the physics, copy the new lap from here.
+  assert.ok(Math.abs(pace.best - map.pace) < .001, map.name + ' pace should be ' + pace.best.toFixed(3));
+  assert.ok(pace.human < pace.bronze, map.name + ' bronze is within reach: ' + pace.human + ' of ' + pace.bronze);
+  // Landmarks stand clear of the barriers.
+  for (const t of map.things) for (const p of map.path) assert.ok(Math.hypot(p.x - t.x, p.z - t.z) > map.wall + t.r, map.name + ' ' + t.key + ' is on the track');
+  // A bridge is high and long enough for the road underneath, which is flat.
+  for (const b of map.bridges) for (let u = -b.half; u <= b.half; u += .5) { assert.ok(map.ground(b.d + u) > 2.2); assert.equal(map.ground(b.under + u), 0); }
+  return pace;
+}
+
 if (!isMainThread) {
-  const {from, to, pace} = workerData, out = {days: [], pace: []};
+  const {from, to, pace, maps} = workerData, out = {days: [], pace: [], maps: []}, pack = mapPack();
+  for (const i of maps) out.maps.push({i, ...checkMap(pack[i])});
   for (let d = from; d < to; d++) out.days.push(checkDay(d));
   for (const d of pace) out.pace.push(checkPace(generate(d)));
   parentPort.postMessage(out);
@@ -76,18 +93,18 @@ if (!isMainThread) {
   // Pins one track, so an engine that builds a different one is caught.
   assert.equal(generate(20815).length.toFixed(6), '331.585362');
 
-  // Practice is one fixed track, longer than any daily one, in a place no day is given.
-  const drill = practiceCourse();
-  assert.deepEqual(drill.path, practiceCourse().path);
-  assert.equal(drill.length.toFixed(6), '562.128059');
-  assert.ok(LONG.length[0] > DAILY.length[1] * 1.4, 'no daily track can be as long as the practice track');
-  assert.equal(drill.setting, ATTIC); assert.ok(!SETTINGS.includes(ATTIC));
-  assert.equal(checkCourse(drill, LONG).idle, null, 'practice needs steering');
-  const drillPace = checkPace(drill);
-  assert.ok(drillPace.human < drillPace.bronze * 1.15, 'practice bronze is within reach');
+  // The map pack: six fixed tracks, one per room, none of them a daily track.
+  const pack = mapPack();
+  assert.deepEqual(pack.map(m => m.name), ['Bathroom', 'Kitchen', 'Living Room', 'Garage', 'Bedroom', 'Attic']);
+  pack.forEach((m, i) => assert.deepEqual(m.path, mapPack()[i].path));
+  for (const key of ['id', 'day', 'idea', 'tip', 'tint', 'setting']) assert.equal(new Set(pack.map(m => m[key])).size, pack.length, 'maps share a ' + key);
+  assert.ok(pack.every(m => m.day < 0), 'a real day must not share its seed with a map');
+  assert.equal(pack.filter(m => m.bridges.length).length, 1);
+  // Laps set on the attic when it was the practice track still count.
+  assert.equal(pack[5].day, -23); assert.equal(pack[5].length.toFixed(6), '562.128059');
 
   // Drift boost needs a real slide: tapping it in a straight line gives nothing.
-  const flat = {path: Array.from({length: 2000}, (_, i) => ({x: 0, z: i * .5, a: 0, k: 0})), step: .5, length: 1000, corners: [], ground: () => 0, at: (d, o = 0) => ({x: -o, z: d, a: 0, k: 0})};
+  const flat = {path: Array.from({length: 2000}, (_, i) => ({x: 0, z: i * .5, a: 0, k: 0})), step: .5, length: 1000, kerb: KERB, wall: WALL, corners: [], ground: () => 0, at: (d, o = 0) => ({x: -o, z: d, a: 0, k: 0})};
   const plain = new Run(flat), tapping = new Run(flat);
   while (plain.time < 10) { plain.step({x: 0, z: 1}); tapping.step({x: 0, z: 1, slide: tapping.time % 1 < .7}); }
   assert.ok(tapping.d <= plain.d + .01);
@@ -100,11 +117,14 @@ if (!isMainThread) {
 
   const n = Math.min(8, Math.max(1, availableParallelism() - 2)), size = Math.ceil(DAYS / n), sample = Array.from({length: 24}, (_, i) => day + i * 15);
   const parts = await Promise.all(Array.from({length: n}, (_, i) => new Promise((resolve, reject) => {
-    const w = new Worker(new URL(import.meta.url), {workerData: {from: day + i * size, to: day + Math.min(DAYS, (i + 1) * size), pace: sample.filter((_, j) => j % n === i)}});
+    const w = new Worker(new URL(import.meta.url), {workerData: {from: day + i * size, to: day + Math.min(DAYS, (i + 1) * size), pace: sample.filter((_, j) => j % n === i), maps: pack.map((_, j) => j).filter(j => j % n === i)}});
     w.on('message', resolve); w.on('error', reject);
   })));
   const days = parts.flatMap(p => p.days), pace = parts.flatMap(p => p.pace), mean = k => (pace.reduce((a, p) => a + p[k], 0) / pace.length).toFixed(2);
   assert.equal(days.length, DAYS); assert.equal(new Set(days.map(d => d.key)).size, DAYS);
+  const mapped = parts.flatMap(p => p.maps).sort((a, b) => a.i - b.i);
+  assert.equal(mapped.length, pack.length);
+  console.log(mapped.map(m => pack[m.i].name + ': best ' + m.best.toFixed(1) + ' s, bronze ' + m.bronze.toFixed(1) + ' s, clumsy driver ' + m.human.toFixed(1) + ' s').join('\n'));
   const lucky = days.filter(d => d.idle !== null).length;
   assert.ok(lucky < DAYS * .05, lucky + ' circuits can be finished without steering');
   console.log(DAYS + ' unique circuits. Finishable without steering: ' + lucky + '. Over ' + pace.length + ' days: best ' + mean('best') + ' s, bronze ' + mean('bronze') + ' s, clumsy keyboard driver ' + mean('human') + ' s, cones on the fast line ' + mean('cones') + '.');

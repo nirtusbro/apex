@@ -1,6 +1,6 @@
 # Apex Daily
 
-A daily time trial with wind-up toy cars. Each day's track is laid out somewhere different around the house: bathroom floor, kitchen floor, dining table, study desk, playroom carpet, garage workbench or garden patio. All seven come up every seven days, in a shuffled order. Track and place are both generated from the date.
+Wind-up toy car racing around the house: a daily time trial, and a map pack that is always open. Each day's track is laid out somewhere different around the house: bathroom floor, kitchen floor, dining table, study desk, playroom carpet, garage workbench or garden patio. All seven come up every seven days, in a shuffled order. Track and place are both generated from the date.
 
 It is built on [mrdoob/Starter-Kit-Racing](https://github.com/mrdoob/Starter-Kit-Racing), version 40942fb. It uses the kit's vehicle rig, skid marks and collision audio, and an overhead three-quarter camera like the kit's. Driving is a fixed-step version of the kit's sliding truck, so ghosts and medal times are repeatable.
 
@@ -10,7 +10,16 @@ The included standalone HTML runs offline in a current desktop browser with WebG
 
 Set your fastest lap in three ranked runs. A ranked run counts once the start lights begin. Closing the tab, refreshing or retiring after that records a DNF.
 
-**Practice** has a track of its own, set up in the attic. It is the same every day, nearly twice as long as a typical daily track, and never comes up as one. Practise as much as you like. Your best practice lap is kept from day to day and races you as a ghost.
+**The map pack** has six maps that never change, one for each room. Drive them as often as you like. Your best lap on each is kept and races you as a ghost, and each has its own medals.
+
+| Map | What it is about |
+| --- | --- |
+| Bathroom | A wide double spiral, down to the plughole and back out. Long slides. |
+| Kitchen | Three hops in a row, a jump straight into a corner, and one big leap. |
+| Living Room | A figure of eight that crosses itself on a bridge of books. |
+| Garage | Round a car tyre, then down a stack of hairpins. |
+| Bedroom | Lights out. A fast slalom by headlight and fairy lights. |
+| Attic | The long one, nearly twice a typical daily track. It used to be the practice track, and laps set then still count. |
 
 | Action | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
@@ -18,7 +27,7 @@ Set your fastest lap in three ranked runs. A ranked run counts once the start li
 | Brake, reverse | S / Down | Left trigger | Brake |
 | Steer | A D / Left Right | Left stick | Arrows |
 | Drift | Hold Space | A or right bumper | Drift |
-| Restart practice | R | | |
+| Restart a map | R | | |
 | Pause | Esc | | |
 
 Where the time is:
@@ -34,7 +43,7 @@ The place never affects the handling.
 
 Drag the top left corner of the course map to resize it, or double-click the corner to reset it. The browser remembers the size.
 
-Bronze, silver, gold and the hidden Apex medal come from a bot that drives the day's circuit through the same physics while the title screen is open. The practice track gets its own medal times the same way. You race the bot's ghost for the next medal, plus your own best lap in cyan.
+Bronze, silver, gold and the hidden Apex medal come from a bot that drives the day's circuit through the same physics while the title screen is open. The maps get their medal times the same way. You race the bot's ghost for the next medal, plus your own best lap in cyan.
 
 ## Host
 
@@ -46,12 +55,13 @@ The clock and runs are browser-local. This is a casual challenge. Clearing site 
 
 ## Development
 
-Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, driving and medal checks, and `node test-flow.mjs` for launch timing and the race lifecycle using a simulated DOM. The latter does not render WebGL.
+Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the map pack, driving and medal checks, and `node test-flow.mjs` for launch timing and the race lifecycle using a simulated DOM. The latter does not render WebGL.
 
 To regenerate the optional portable HTML run `npm install --no-save rolldown`, then `node bundle.mjs`. The single file embeds Three.js and the audio.
 
-- `dist/js/settings.js` lists the seven daily places, the practice attic, their wording and the daily rotation. Add `?room=kitchen` to the URL to see today's track in another place (`bathroom`, `kitchen`, `dining`, `desk`, `playroom`, `workbench`, `patio`).
-- `dist/js/course.js` generates the seeded circuit, apex markers and jump, and the fixed practice circuit (`PRACTICE_SEED`), plus formatting and sharing helpers. One world unit is 4.5 cm.
+- `dist/js/settings.js` lists the seven daily places, the places only the map pack uses, their wording and the daily rotation. Add `?room=kitchen` to the URL to see today's track in another place (`bathroom`, `kitchen`, `dining`, `desk`, `playroom`, `workbench`, `patio`).
+- `dist/js/course.js` generates the seeded circuit, apex markers and jump, plus formatting and sharing helpers. One world unit is 4.5 cm.
+- `dist/js/maps.js` is the map pack. Each map is a short list of corners, crests and landmarks, so a new one is a few lines there plus, if it needs one, a new room. After changing a map, give it a new `seed` and copy the `pace` that `node test.mjs` reports.
 - `dist/js/physics.js` is the driving model, stepped at 120 Hz. All handling constants are at the top.
 - `dist/js/bot.js` searches for a fast lap and derives the medal times and ghosts.
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js`.

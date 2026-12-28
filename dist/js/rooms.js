@@ -147,7 +147,65 @@ export const ROOMS = {
     post: m => m.add('matte', lathe([[0, 0], [.6, 0], [.8, 1.1], [.92, 1.1], [.92, 1.4], [0, 1.4]], 24), 0xc8663c).add('satin', cyl(.1, .1, 3.4, 10), 0xd9b25a, [0, 2.9, 0]).add('satin', ball(.2, 12), 0xe8402f, [0, 4.6, 0]),
     sky: '#cdeaf7', sun: [0xfff0cf, 3.1], fill: [0xdff1ff, 0x8f9a6a, 1.25], env: .5, dust: ['#a9b978', '#c4b9a8'], accent: '#2f7d43', wall: '#7cc4ea',
   },
-  // Practice only
+  // Map pack only
+  living: {
+    size: 13, rough: .5, floor: (ctx, w, h, r) => {
+      // Basket-weave parquet
+      const n = 4, s = w / n, tones = ['#8d5d3b', '#7f5233', '#996844', '#865737'];
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < 4; k++) {
+        const across = (i + j) % 2, x = i * s + (across ? 0 : k * s / 4), y = j * s + (across ? k * s / 4 : 0), a = across ? s : s / 4, b = across ? s / 4 : s;
+        ctx.fillStyle = tones[Math.floor(r() * 4)]; ctx.fillRect(x, y, a, b); ctx.strokeStyle = 'rgba(40,18,8,.45)'; ctx.lineWidth = 2; ctx.strokeRect(x, y, a, b);
+        ctx.lineWidth = 1.5; for (let q = 0; q < 7; q++) { ctx.strokeStyle = q % 2 ? 'rgba(50,22,8,.14)' : 'rgba(255,220,180,.1)'; const t = r(); ctx.beginPath(); if (across) { ctx.moveTo(x + 3, y + t * b); ctx.lineTo(x + a - 3, y + t * b); } else { ctx.moveTo(x + t * a, y + 3); ctx.lineTo(x + t * a, y + b - 3); } ctx.stroke(); }
+      }
+    },
+    // The path of a board game, square after square
+    road: {rough: .6, edge: 0x7a2433, line: 0x7a2433, draw: (ctx, w, h, r) => {
+      ctx.fillStyle = '#d8c69c'; ctx.fillRect(0, 0, w, h);
+      ['#f4ead0', '#8fc4b7', '#f4ead0', '#eeb45f'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(w * .06, i * h / 4 + 7, w * .88, h / 4 - 14, 26); ctx.fill(); });
+      blotches(ctx, w, h, 30, 'rgba(120,80,30,.035)', r, 20, 80); grain(ctx, w, h, 9, r);
+    }},
+    kerb: [0xc23a45, 0xfff3d6], slow: 0xe8cf94, bits: ['matte', 0xfff4d2, .19, 1700], skirt: 0x8a2f3d,
+    barrier: {items: ['domino:1', 'domino:4', 'domino:2', 'domino:5', 'domino:3'], length: 1.14},
+    // Chess kings
+    post: m => m.add('gloss', lathe([[0, 0], [.72, 0], [.76, .16], [.6, .34], [.5, .5], [.3, 1], [.24, 2.3], [.46, 2.5], [.3, 2.66], [.42, 3.5], [.3, 3.75], [0, 3.9]], 26, .8), 0xf3e3c0).add('gloss', rbox(.14, .7, .14, .04), 0xf3e3c0, [0, 4.2, 0]).add('gloss', rbox(.46, .14, .14, .04), 0xf3e3c0, [0, 4.25, 0]),
+    sky: '#ecd3b0', sun: [0xffe0b4, 2.7], fill: [0xfff0dc, 0x8a6a58, 1.05], env: .5, dust: ['#fff4d2', '#e8cf94'], accent: '#7a2433', wall: '#8d5d3b',
+  },
+  garage: {
+    size: 26, rough: .8, floor: (ctx, w, h, r) => {
+      ctx.fillStyle = '#a7a9a8'; ctx.fillRect(0, 0, w, h); blotches(ctx, w, h, 90, 'rgba(255,255,255,.05)', r, 20, 120); blotches(ctx, w, h, 70, 'rgba(60,62,66,.045)', r, 20, 110);
+      // Old oil, hairline cracks and the joints between slabs
+      for (let i = 0; i < 7; i++) { const x = 60 + r() * (w - 120), y = 60 + r() * (h - 120), q = 18 + r() * 38, g = ctx.createRadialGradient(x, y, 2, x, y, q); g.addColorStop(0, 'rgba(38,34,34,.5)'); g.addColorStop(.7, 'rgba(48,44,42,.26)'); g.addColorStop(1, 'rgba(48,44,42,0)'); ctx.fillStyle = g; ctx.fillRect(x - q, y - q, 2 * q, 2 * q); }
+      ctx.strokeStyle = 'rgba(50,50,54,.4)'; ctx.lineWidth = 1.5; for (let i = 0; i < 5; i++) { let x = r() * w, y = r() * h; ctx.beginPath(); ctx.moveTo(x, y); for (let j = 0; j < 9; j++) ctx.lineTo(x += (r() - .3) * 34, y += (r() - .4) * 34); ctx.stroke(); }
+      grain(ctx, w, h, 22, r); ctx.fillStyle = 'rgba(58,60,64,.65)'; ctx.fillRect(0, 0, w, 5); ctx.fillRect(0, 0, 5, h);
+    },
+    // Ribbed rubber matting
+    road: {rough: .75, edge: 0xffffff, line: 0xffc51f, draw: (ctx, w, h, r) => {
+      ctx.fillStyle = '#2e323a'; ctx.fillRect(0, 0, w, h); ctx.lineCap = 'round'; ctx.lineWidth = 9;
+      for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { const x = (i + .5) * w / 16, y = (j + .5) * h / 16, q = (i + j) % 2 ? 13 : -13; ctx.strokeStyle = '#3e444e'; ctx.beginPath(); ctx.moveTo(x - 13, y - q); ctx.lineTo(x + 13, y + q); ctx.stroke(); }
+      grain(ctx, w, h, 12, r);
+    }},
+    kerb: [0xd9381e, 0xf6f4ee], slow: 0x94866f, bits: ['matte', 0xc7b08a, .1, 2500], skirt: 0x25282f,
+    // An extension lead
+    barrier: {loft: .25, draw: (ctx, w, h) => { ctx.fillStyle = '#ff7a12'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#e05e05'; ctx.fillRect(w * .1, 0, w * .14, h); ctx.fillStyle = '#ffa04a'; ctx.fillRect(w * .5, 0, w * .1, h); ctx.fillStyle = 'rgba(60,20,0,.55)'; ctx.fillRect(w * .3, h * .1, w * .05, h * .3); }, rough: .4, wobble: .05},
+    // Spark plugs
+    post: m => m.add('metal', cyl(.24, .24, 1.1, 16), 0xd6dae4, [0, .55, 0]).add('metal', cyl(.58, .58, .5, 6), 0xd6dae4, [0, 1.35, 0]).add('metal', cyl(.42, .46, .3, 20), 0xd6dae4, [0, 1.75, 0]).add('gloss', lathe([[.36, 0], [.36, .7], [.3, .75], [.33, .95], [.27, 1], [.3, 1.2], [.24, 1.25], [.24, 1.8], [0, 1.8]], 22), 0xfbfaf5, [0, 1.9, 0]).add('metal', cyl(.14, .14, .5, 14), 0xf0c25a, [0, 3.95, 0]),
+    sky: '#d9dee2', sun: [0xfff6e6, 2.6], fill: [0xf0f5fa, 0x7d7c7a, 1.1], env: .6, dust: ['#c7b08a', '#94866f'], accent: '#d9381e', wall: '#a7a9a8',
+  },
+  // Lights out: moonlight, fairy lights and whatever the headlights find
+  bedroom: {
+    night: true, size: 24, rough: .7, floor: (ctx, w, h, r) => { boards(ctx, w, h, 6, ['#59608f', '#525987', '#606797', '#565d8b'], r, 4); },
+    // A strip of starry duvet
+    road: {rough: .9, edge: 0x9fe8ff, line: 0xffe08a, glow: true, draw: (ctx, w, h, r) => {
+      ctx.fillStyle = '#4a4f94'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 26; i++) { const x = 60 + r() * (w - 120), y = 40 + r() * (h - 80), q = 9 + r() * 17, t = r(); ctx.fillStyle = i % 3 ? '#7d84cf' : '#c3c8f4'; ctx.beginPath(); for (let k = 0; k < 10; k++) { const a = t + k / 10 * TAU, e = k % 2 ? q * .42 : q; ctx.lineTo(x + Math.cos(a) * e, y + Math.sin(a) * e); } ctx.fill(); }
+      ctx.strokeStyle = 'rgba(20,22,60,.3)'; ctx.lineWidth = 5; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, i * h / 4 + 2); ctx.lineTo(w, i * h / 4 + 2); ctx.stroke(); }
+    }},
+    kerb: [0x8a5cf0, 0xbcd4ff], slow: 0x6b6fa8, bits: ['matte', 0xb9bee8, .16, 1900], skirt: 0x3c4180,
+    barrier: {items: ['bulb:0xffce5c', 'bulb:0xff7ab8', 'bulb:0x62dcff', 'bulb:0x9dff8a'], length: 1.12},
+    // Night lights on turned posts
+    post: m => m.add('satin', lathe([[0, 0], [.7, 0], [.72, .2], [.4, .4], [.24, .9], [.34, 1.5], [.22, 2.2], [.3, 3.2], [.5, 3.5], [0, 3.6]], 22, .8), 0xe6e2f4).add('glow', ball(.62, 22), 0xffe6a0, [0, 4.1, 0]),
+    sky: '#20264e', sun: [0x9db4ff, 1.5], fill: [0x93a5ff, 0x3a3370, 1.5], env: .35, dust: ['#b9bee8', '#8f95cc'], accent: '#6a45d8', wall: '#20264e',
+  },
   attic: {
     size: 26, rough: .85, floor: (ctx, w, h, r) => { boards(ctx, w, h, 5, ['#8f877c', '#867d72', '#989084', '#8a8277'], r, 7); blotches(ctx, w, h, 60, 'rgba(235,230,220,.05)', r, 20, 90); },
     // Flattened cardboard boxes, with the ridges showing through
@@ -272,6 +330,41 @@ const BACKDROPS = {
     for (let x = x0 - 30; x < x1 + 30; x += 11) bush(x, z0 - 34 + rand() * 6); for (let z = z0 - 20; z < z1 + 30; z += 11) bush(x0 - 34 + rand() * 6, z);
     for (let i = 0; i < 900; i++) { const near = rand() < .5, x = near ? x0 - rand() * 14 : x0 + rand() * (x1 - x0), z = near ? z0 + rand() * (z1 - z0) : z0 - rand() * 14; m.add('matte', new T.ConeGeometry(.16, 1.6 + rand() * 1.4, 4), [0x7dbd4e, 0x5f9c3a, 0x8fcb5c][i % 3], [x, 1.2, z], [(rand() - .5) * .5, rand() * 6, (rand() - .5) * .5]); }
     const g = m.group(); g.traverse(o => o.castShadow = false); scene.add(g);
+  },
+  // These are only ever seen from the race camera, which looks down and towards the south-east corner.
+  living(scene, b) {
+    const r = walls(scene, b, 30, 0, wallpaper(128, (ctx, w) => { ctx.fillStyle = '#cbb794'; ctx.fillRect(0, 0, w, w); ctx.fillStyle = '#c1ab85'; ctx.fillRect(0, 0, w / 2, w); }), 12), m = new Model();
+    // A patterned rug under the middle of the track
+    const rug = tex(1024, 1024, (ctx, w) => {
+      ctx.fillStyle = '#7d2b38'; ctx.fillRect(0, 0, w, w);
+      [[24, '#24405c'], [34, '#a9804f'], [40, '#24405c'], [98, '#a9804f'], [104, '#7d2b38']].forEach(([q, c]) => { ctx.fillStyle = c; ctx.fillRect(q, q, w - 2 * q, w - 2 * q); });
+      ctx.save(); ctx.beginPath(); ctx.rect(108, 108, w - 216, w - 216); ctx.clip();
+      for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const x = i * 128, y = j * 128; [[56, '#8d3443'], [36, '#24405c'], [20, '#a9804f'], [11, '#7d2b38']].forEach(([q, c]) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y - q); ctx.lineTo(x + q, y); ctx.lineTo(x, y + q); ctx.lineTo(x - q, y); ctx.fill(); }); }
+      ctx.restore(); for (let i = 0; i < 40; i++) { ctx.fillStyle = i % 2 ? '#a9804f' : '#8d3443'; const t = 60 + i * (w - 132) / 39; for (const [x, y] of [[t, 60], [t, w - 84], [60, t], [w - 84, t]]) ctx.fillRect(x, y, 12, 24); }
+      grain(ctx, w, w, 20, random(4));
+    });
+    const w = (b.x1 - b.x0) * .78, d = (b.z1 - b.z0) * .62, mat = new T.Mesh(plane(w, d), new T.MeshStandardMaterial({map: rug, roughness: 1})); rug.anisotropy = 16;
+    mat.rotation.x = -PI / 2; mat.position.set(r.cx, -.03, r.cz); mat.receiveShadow = true; scene.add(mat);
+    for (const s of [-1, 1]) for (let i = 0; i < d / .7; i++) m.add('matte', rbox(1.5, .06, .16, .03, 1), 0xe0c088, [r.cx + s * (w / 2 + .7), 0, r.cz - d / 2 + .35 + i * .7], [0, Math.sin(i * 7) * .16, 0]);
+    // The sofa, and a television stand
+    m.add('matte', rbox(20, 9, 62, 2.4, 3), 0x3f6f78, [b.x1 + 25, 7.5, r.cz]); for (const z of [-26, 26]) m.add('satin', cyl(1, .7, 3.4, 16), 0x5a3826, [b.x1 + 17, 1.7, r.cz + z]);
+    m.add('satin', rbox(56, 9, 14, .5), 0xe9dfca, [r.cx, 5.5, b.z1 + 23]); scene.add(m.group());
+  },
+  garage(scene, b) {
+    const r = walls(scene, b, 30, 0, wallpaper(128, (ctx, w) => { ctx.fillStyle = '#dfe2e2'; ctx.fillRect(0, 0, w, w); ctx.fillStyle = '#c3c7c8'; ctx.fillRect(0, 0, w, 8); }), 9), m = new Model();
+    // The family car, parked just past the track
+    const x = b.x1 + 22; m.add('gloss', rbox(34, 14, 92, 5, 3), 0x2c5f8a, [x + 6, 14, r.cz]).add('satin', rbox(30, 3, 88, .6), 0x1b1d22, [x + 6, 6, r.cz]);
+    for (const z of [-28, 28]) m.add('satin', cyl(7, 7, 5, 40), 0x1b1c22, [x - 7, 7, r.cz + z], [0, 0, PI / 2]).add('metal', cyl(4.2, 4.2, 5.2, 30), 0xd6dae4, [x - 7, 7, r.cz + z], [0, 0, PI / 2]);
+    m.add('metal', rbox(70, 34, 12, .6), 0xc8553a, [r.cx, 17, b.z1 + 25]); scene.add(m.group());
+  },
+  bedroom(scene, b) {
+    const r = walls(scene, b, 30, 0, wallpaper(128, (ctx, w) => { ctx.fillStyle = '#3a4278'; ctx.fillRect(0, 0, w, w); }), 12), m = new Model();
+    // The bed, with the duvet hanging over the side
+    m.add('matte', rbox(40, 12, 86, 4, 3), 0x5b66c4, [b.x1 + 32, 13, r.cz]); for (const z of [-34, 34]) m.add('satin', rbox(3, 9, 3, .5), 0xe6e2f4, [b.x1 + 15, 4.5, r.cz + z]);
+    // Moonlight through the window falls across the boards
+    const shine = tex(256, 256, (ctx, w) => { ctx.filter = 'blur(7px)'; ctx.fillStyle = '#fff'; for (const x of [38, 134]) for (const y of [38, 134]) ctx.fillRect(x, y, 84, 84); });
+    const moon = new T.Mesh(plane(46, 46), new T.MeshBasicMaterial({map: shine, color: 0x9db8ff, transparent: true, opacity: .2, depthWrite: false, blending: T.AdditiveBlending}));
+    moon.rotation.set(-PI / 2, 0, .5); moon.position.set(r.cx, -.02, r.cz); scene.add(moon, m.group());
   },
   attic(scene, b) {
     const r = walls(scene, b, 32, 0, wallpaper(256, (ctx, w) => { boards(ctx, w, w, 4, ['#a8845a', '#9f7b52', '#b08c62', '#a5815a'], random(3), 5); }), 18), m = new Model();

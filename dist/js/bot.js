@@ -17,12 +17,13 @@ export function decide(run, plan, i, memo) {
   const {course} = run, c = course.corners[i], prev = course.corners[i - 1];
   const from = prev ? prev.to : run.d < 0 ? run.d : 0;
   if (memo.i !== i) Object.assign(memo, {i, d: run.d, side: run.side, slid: false, on: false});
+  const {wide, exit} = plan, apex = plan.apex + course.extra;
   const target = d => {
     if (!c) return 0;
     const turnIn = Math.max(memo.d + .5, c.from - 1);
-    if (d < turnIn) return memo.side + (-c.side * plan.wide - memo.side) * ease(clamp((d - memo.d) / Math.max(1, turnIn - memo.d), 0, 1));
-    if (d < c.d) return -c.side * plan.wide + c.side * (plan.wide + plan.apex) * ease(clamp((d - turnIn) / Math.max(.5, c.d - turnIn), 0, 1));
-    return c.side * plan.apex - c.side * (plan.apex + plan.exit) * ease(clamp((d - c.d) / (c.to - c.d + 3), 0, 1));
+    if (d < turnIn) return memo.side + (-c.side * wide - memo.side) * ease(clamp((d - memo.d) / Math.max(1, turnIn - memo.d), 0, 1));
+    if (d < c.d) return -c.side * wide + c.side * (wide + apex) * ease(clamp((d - turnIn) / Math.max(.5, c.d - turnIn), 0, 1));
+    return c.side * apex - c.side * (apex + exit) * ease(clamp((d - c.d) / (c.to - c.d + 3), 0, 1));
   };
   const d = run.d + plan.look * Math.max(run.speed, 5) + 1.2, p = course.at(d, target(d));
   const aim = Math.atan2(p.x - run.x, p.z - run.z), travel = run.speed > 2 ? Math.atan2(run.vx, run.vz) : run.h;
@@ -78,8 +79,9 @@ export function bestLap(course, options) {
 }
 
 const PACE = [1.04, 1.14, 1.26, 1.42];
-export function medalsFrom(run) {
-  const base = run.time * 1000;
+// `seconds` is the bot's time, given when it is known beforehand.
+export function medalsFrom(run, seconds = run.time) {
+  const base = seconds * 1000;
   return MEDALS.map((m, i) => {
     const ms = Math.ceil(base * PACE[i] / 100) * 100, rate = ms / base;
     return {...m, ms, rate, frames: run.frames, splits: run.splits.map(s => Math.round(s * rate))};

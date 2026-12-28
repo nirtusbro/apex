@@ -168,6 +168,13 @@ export function cottonReel(color = 0xe0318c, m = new Model()) {
   return m.add('matte', cyl(.12, .12, .02, 14), 0x4a3220, [0, .94, 0]);
 }
 const MARKERS = {
+  living: () => new Model().add('gloss', lathe([[0, 0], [.4, 0], [.43, .09], [.34, .2], [.26, .27], [.15, .5], [.13, .64], [.26, .7], [.2, .76], [0, .78]], 26, .8), 0x23252d).add('gloss', ball(.23, 20), 0x23252d, [0, .92, 0]),
+  garage: () => new Model().add('satin', rbox(.86, .09, .86, .04), 0xff5a1a, [0, .045, 0]).add('satin', lathe([[.33, .08], [.25, .38]], 26), 0xff5a1a).add('gloss', lathe([[.25, .38], [.185, .62]], 26), 0xffffff).add('satin', lathe([[.185, .62], [.09, .98], [0, 1]], 26), 0xff5a1a),
+  bedroom: () => {
+    const points = Array.from({length: 10}, (_, i) => { const a = PI / 2 + i / 10 * TAU, q = i % 2 ? .24 : .52; return [Math.cos(a) * q, .52 + Math.sin(a) * q, .05]; });
+    const m = new Model(); for (const turn of [0, PI / 2]) m.add('glow', extrude(outline(points), .2, .06), turn ? 0xd9f26a : 0xf0ff9a, [0, 0, 0], [0, turn, 0]);
+    return m;
+  },
   attic: () => cottonReel(),
   bathroom: () => rubberDuck(),
   kitchen: () => {

@@ -20,6 +20,16 @@ function label(word, back, ink, {w = 256, h = 256, size = 58, stripe, sub = '', 
 const wrap = (r, h) => new T.CylinderGeometry(r, r, h, 30, 1, true);
 const bottle = (m, points, color, mat = 'gloss') => m.add(mat, lathe(points, 28), color);
 
+// A stuffed square: fat in the middle, with corners pinched out.
+function puff(w, h, d) {
+  const g = new T.SphereGeometry(1, 40, 20), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z), square = r ? ((Math.abs(x) / r) ** 5 + (Math.abs(z) / r) ** 5) ** -.2 : 1, corner = 1 + .1 * (square - 1) / .23;
+    p.setXYZ(i, x * square * corner * w / 2, p.getY(i) * h / 2 * (1 - .25 * r ** 6), z * square * corner * d / 2);
+  }
+  g.computeVertexNormals(); return g;
+}
+
 const KINDS = {
   // Bathroom
   duck: () => rubberDuck(),
@@ -147,6 +157,49 @@ const KINDS = {
   carton: () => { const m = M().add('matte', rbox(4.6, 3.6, 3.8, .04, 1), 0xc08c4c, [0, 1.8, 0]).add('satin', rbox(.7, .02, 3.84, .01, 1), 0xe6cf9c, [0, 3.61, 0]); for (const s of [-1, 1]) m.add('satin', rbox(.7, 1, .02, .01, 1), 0xe6cf9c, [0, 3.12, s * 1.91]); return m.add(label('FRAGILE', '#c08c4c', '#b3261c', {w: 512, h: 160, size: 100}), plane(3, .94), 0xffffff, [0, 1.5, 1.92]); },
   reel: c => cottonReel(+c),
   button: c => { const m = M().add('gloss', lathe([[0, .05], [.3, .05], [.34, .13], [.42, .12], [.44, .05], [.4, 0], [0, 0]], 22), +c); for (const [x, z] of [[-.09, -.09], [.09, -.09], [-.09, .09], [.09, .09]]) m.add('matte', cyl(.045, .045, .02, 8), DARK, [x, .06, z]); return m; },
+  // Landmarks of the map pack
+  drain: () => {
+    const m = M().add('metal', lathe([[2.7, 0], [3.5, 0], [3.5, .12], [3.2, .24], [2.7, .2], [2.6, .05]], 44), 0xf2f5f8).add('matte', disc(2.7, 40), 0x14181c, [0, .06, 0], up).add('metal', cyl(.42, .42, .16, 20), 0xf2f5f8, [0, .14, 0]);
+    for (let i = 0; i < 8; i++) m.add('metal', rbox(.26, .12, 2.6, .05), 0xe3e8ee, [Math.sin(i * TAU / 8) * 1.5, .14, Math.cos(i * TAU / 8) * 1.5], [0, i * TAU / 8, 0]);
+    return m.add('metal', ring(1.5, .1, 36), 0xe3e8ee, [0, .15, 0], along);
+  },
+  plug: () => {
+    const m = M().add('satin', lathe([[0, 0], [1.7, 0], [2, .2], [2.15, .9], [2.3, 1], [2.3, 1.2], [0, 1.25]], 34), 0x24262e).add('metal', ring(.4, .09, 20), STEEL, [0, 1.55, 0]);
+    for (let i = 0; i < 9; i++) m.add('metal', ball(.15, 10), STEEL, [.4 + Math.sin(i * .5) * 1.4, 1.5 - Math.min(1.35, i * .09), .3 + i * .27]);
+    return m;
+  },
+  pier: () => { const m = M(); [0x2f6fc0, 0xe9b52f, 0x3c8f63, 0xd8482f].forEach((c, i) => { const w = 10.9 + i % 2 * .5, y = i * .56; for (const e of [.04, .52]) m.add('satin', rbox(w, .08, 1.9, .03, 1), c, [0, y + e, 0]); m.add('matte', rbox(w - .24, .42, 1.72, .02, 1), 0xf6f0df, [0, y + .28, 0]).add('satin', rbox(w, .5, .08, .03, 1), c, [0, y + .28, i % 2 ? .92 : -.92]); }); return m; },
+  toaster: () => { const m = M().add('metal', rbox(4.6, 3.7, 7, 1.1, 3), 0xdfe4ea, [0, 2.1, 0]).add('satin', rbox(4.7, .5, 7.1, .2), DARK, [0, .3, 0]); for (const x of [-.85, .85]) m.add('matte', rbox(.95, .1, 5, .04, 1), 0x15161a, [x, 3.93, 0]).add('satin', rbox(.62, 2, 4, .3), 0xc98242, [x, 4.2, x > 0 ? .3 : -.2]).add('matte', rbox(.66, 1.5, 3.3, .2), 0xf0cf98, [x, 4.2, x > 0 ? .3 : -.2]); return m.add('satin', rbox(1.1, .35, .6, .12), DARK, [0, 2.6, 3.7]).add('gloss', cyl(.42, .42, .3, 22), RED, [1.2, 1.3, 3.6], along); },
+  tyre: () => {
+    const m = M().add('satin', lathe([[3.9, .1], [4.4, 0], [6.4, 0], [7.1, .5], [7.2, 1.7], [7.1, 2.9], [6.4, 3.4], [4.4, 3.4], [3.9, 3.3]], 56), 0x26282e).add('metal', lathe([[3.95, .4], [3.95, 3.1], [3.7, 3.2], [3.5, 2.6], [3.4, .5]], 48), STEEL).add('metal', cyl(1.2, 1.4, .8, 28), STEEL, [0, 2.2, 0]).add('satin', ring(5.4, .09, 56), 0xf4f4f0, [0, 3.4, 0], along);
+    for (let i = 0; i < 5; i++) m.add('metal', rbox(1.1, .5, 2.7, .16), 0xd3d8e2, [Math.sin(i * TAU / 5) * 2.3, 2.1, Math.cos(i * TAU / 5) * 2.3], [0, i * TAU / 5, 0]).add('metal', cyl(.16, .16, .3, 6), 0xf0c25a, [Math.sin((i + .5) * TAU / 5) * .8, 2.7, Math.cos((i + .5) * TAU / 5) * .8]);
+    for (let i = 0; i < 44; i++) for (const y of [.95, 2.45]) m.add('satin', rbox(.5, 1.1, .34, .05, 1), 0x1c1e23, [Math.sin((i + y * .3) * TAU / 44) * 7.15, y, Math.cos((i + y * .3) * TAU / 44) * 7.15], [0, (i + y * .3) * TAU / 44 + PI / 2, 0]);
+    return m;
+  },
+  // Living room
+  domino: n => { const m = M().add('gloss', rbox(.2, .56, 1.1, .04), 0x20222b, [0, .28, 0]).add('satin', rbox(.215, .4, .035, .005, 1), 0xf3e3c0, [0, .28, 0]); for (let i = 0; i < +n; i++) for (const s of [-1, 1]) for (const h of [-1, 1]) m.add('satin', disc(.045, 8), 0xffffff, [s * .104, .28 + [0, .13, -.13, .13, -.13][i], h * .28 + [0, .13, -.13, -.13, .13][i]], [0, s * PI / 2, 0]); return m; },
+  popcorn: () => { const m = M(); for (let i = 0; i < 6; i++) m.add('matte', ball(.17 + i % 3 * .03, 8), i % 4 ? 0xfff6dc : 0xf3cf7a, [Math.sin(i * 2.1) * .17, .19 + i % 2 * .13, Math.cos(i * 2.1) * .17]); return m; },
+  popBowl: () => { const m = M().add('gloss', lathe([[0, 0], [1.4, 0], [1.6, .2], [2.6, 2], [2.7, 2.1], [2.5, 2.1], [1.5, .4], [0, .3]], 38), RED); for (let i = 0; i < 60; i++) { const q = Math.sqrt(i) * .3; m.add('matte', ball(.32, 7), i % 5 ? 0xfff6dc : 0xf3cf7a, [Math.sin(i * 2.4) * q, 2.5 - q * .28, Math.cos(i * 2.4) * q]); } return m; },
+  remote: () => { const m = M().add('satin', rbox(1.2, .42, 4.4, .18), 0x24262e, [0, .22, 0]).add('gloss', cyl(.13, .13, .06, 14), RED, [-.32, .44, -1.8]).add('gloss', cyl(.36, .36, .06, 24), 0x5b6070, [0, .44, -.9]); for (let r = 0; r < 5; r++) for (let i = 0; i < 3; i++) m.add('satin', rbox(.22, .06, .2, .03, 1), r === 4 ? [RED, GREEN, BLUE][i] : 0xd8dbe2, [-.34 + i * .34, .44, r * .42]); return m; },
+  gamepad: () => { const m = M().add('gloss', rbox(3.4, .7, 1.7, .33, 3), 0xf2f3f7, [0, .5, 0]); for (const s of [-1, 1]) m.add('gloss', ball(.75, 18), 0xf2f3f7, [s * 1.45, .45, -.65], [0, s * .4, 0], [.8, .6, 1.25]).add('satin', cyl(.26, .3, .3, 18), DARK, [s * .62, .95, -.35]).add('satin', ball(.27, 14), DARK, [s * .62, 1.12, -.35], [0, 0, 0], [1, .4, 1]); [RED, BLUE, GREEN, YELLOW].forEach((c, i) => m.add('gloss', cyl(.12, .12, .1, 14), c, [-1.15 + Math.sin(i * PI / 2) * .27, .88, .3 + Math.cos(i * PI / 2) * .27])); return m.add('satin', rbox(.22, .1, .66, .03, 1), DARK, [1.15, .88, .3]).add('satin', rbox(.66, .1, .22, .03, 1), DARK, [1.15, .88, .3]); },
+  cushion: c => M().add('matte', puff(6, 1.9, 6), +c, [0, .92, 0]).add('gloss', ball(.26, 12), 0xf0c25a, [0, 1.86, 0], [0, 0, 0], [1, .5, 1]),
+  vinyl: c => { const m = M().add('gloss', cyl(3.3, 3.3, .07, 48), 0x17181d, [0, .05, 0]).add('satin', disc(1.05, 30), +c, [0, .095, 0], up).add('matte', disc(.1, 12), 0xffffff, [0, .1, 0], up); for (let i = 0; i < 7; i++) m.add('gloss', ring(1.35 + i * .28, .012, 48), 0x3a3d47, [0, .09, 0], along); return m; },
+  cards: () => { const m = M(); [['A', 0xffffff], ['K', 0xffffff], ['Q', 0xffffff], ['J', 0xffffff]].forEach(([ch], i) => { const red = i % 2, face = labels['card' + ch] ??= printed(180, 256, ctx => { ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, 180, 256); ctx.fillStyle = red ? '#c8202e' : '#1c1f28'; ctx.font = '900 60px Arial'; ctx.fillText(ch, 14, 62); ctx.font = '130px Arial'; ctx.textAlign = 'center'; ctx.fillText(red ? '♥' : '♠', 90, 190); }); m.add(face, plane(1.4, 2), 0xffffff, [-1.1 + i * .75, .03 + i * .02, Math.abs(i - 1.5) * .16], [-PI / 2, 0, .3 - i * .2]); }); return m; },
+  chess: c => M().add('gloss', lathe([[0, 0], [.52, 0], [.55, .12], [.42, .28], [.3, .4], [.2, .9], [.3, 1.35], [.44, 1.45], [.44, 1.9], [.3, 1.9], [.3, 1.6], [0, 1.6]], 26, .8), +c),
+  // Garage
+  toolbox: () => M().add('gloss', rbox(6.4, 2.8, 3, .2), RED, [0, 1.45, 0]).add('gloss', rbox(6.5, .5, 3.1, .15), 0xb72a1c, [0, 2.9, 0]).add('satin', tube([[-1.5, 3.1, 0], [-1.3, 4, 0], [1.3, 4, 0], [1.5, 3.1, 0]], .2, 20, 8), DARK).add('metal', rbox(.7, .8, .14, .05), STEEL, [-1.9, 2.6, 1.55]).add('metal', rbox(.7, .8, .14, .05), STEEL, [1.9, 2.6, 1.55]),
+  jerrycan: () => { const m = M().add('satin', rbox(4, 5.2, 1.9, .4), 0x4d6b45, [0, 2.6, 0]).add('satin', cyl(.42, .42, .6, 18), DARK, [1.3, 5.4, 0], [0, 0, -.5]); for (const s of [-1, 1]) for (const r of [-1, 1]) m.add('satin', rbox(3.8, .22, .1, .05, 1), 0x40593a, [0, 2.6, s * .96], [0, 0, r * .85]); for (const x of [-.9, -.4]) m.add('satin', rbox(.2, .5, 1.4, .1), 0x40593a, [x, 5.4, 0]); return m; },
+  oilcan: () => bottle(M(), [[0, 0], [1.3, 0], [1.36, .08], [1.36, 3.2], [1.3, 3.3], [0, 3.35]], 0x1f7a5c, 'metal').add(label('OIL', '#f2b632', '#1c2430', {w: 512, h: 200, size: 110, stripe: '#1f7a5c'}), wrap(1.375, 1.7), 0xffffff, [0, 1.7, 0]).add('gloss', cyl(.34, .38, .4, 18), YELLOW, [.6, 3.5, 0]),
+  oil: () => M().add('glass', disc(1.5), 0x0b0b12, [0, .015, 0], up, [1.25, .85, 1]).add('glass', disc(1.1), 0x2a1a4a, [.15, .02, 0], up, [1.2, .8, 1]).add('glass', disc(.55), 0x0b0b12, [1.8, .02, .7], up),
+  sparkplug: () => M().add('metal', cyl(.12, .12, .5, 12), STEEL, [0, .3, 1.05], along).add('metal', cyl(.3, .3, .3, 6), STEEL, [0, .3, .65], along).add('gloss', cyl(.15, .2, 1.1, 16), WHITE, [0, .3, -.05], along).add('metal', cyl(.08, .08, .3, 10), 0xf0c25a, [0, .3, -.7], along),
+  // Bedroom
+  bulb: c => M().add('satin', cyl(.035, .035, 1.16, 6), 0x2c3158, [0, .06, 0], along).add('satin', cyl(.09, .11, .16, 10), 0x2c3158, [0, .12, 0]).add('glow', ball(.19, 12), +c, [0, .34, 0], [0, 0, 0], [1, 1.25, 1]),
+  pillow: c => M().add('matte', puff(8.4, 2.4, 5.6), +c, [0, 1.15, 0]),
+  sock: c => { const m = M().add('matte', tube([[0, .36, -2], [0, .36, .3], [.3, .36, 1.1], [1.5, .36, 1.5]], .62, 24, 12), +c, [0, 0, 0], [0, 0, 0], [1, .6, 1]).add('matte', ball(.62, 14), WHITE, [1.55, .22, 1.52], [0, 0, 0], [1, .6, 1]).add('matte', cyl(.68, .68, .8, 18), WHITE, [0, .22, -2.2], along, [1, 1, .6]); for (const z of [-1.3, -.6, .1]) m.add('matte', cyl(.645, .645, .28, 18), WHITE, [0, .22, z], along, [1, 1, .6]); return m; },
+  slipper: c => { const sole = outline([[-.8, -2.2, .7], [.8, -2.2, .7], [1.1, .8, .8], [.7, 2.3, .8], [-.7, 2.3, .8], [-1, .8, .8]]); return M().add('satin', slab(sole, .36, .06), 0xf0e6d2).add('matte', new T.SphereGeometry(1, 24, 14, 0, TAU, 0, PI / 2), +c, [0, .3, -1], [0, 0, 0], [1.05, 1.2, 1.35]).add('matte', ball(.3, 12), WHITE, [0, 1.45, -1.3]); },
+  alarm: () => { const face = labels.alarm ??= printed(128, 128, ctx => { ctx.fillStyle = '#fbfff0'; ctx.fillRect(0, 0, 128, 128); ctx.strokeStyle = '#1c2140'; ctx.lineCap = 'round'; ctx.lineWidth = 7; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; ctx.beginPath(); ctx.moveTo(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50); ctx.lineTo(64 + Math.cos(a) * 55, 64 + Math.sin(a) * 55); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(64, 28); ctx.lineTo(64, 64); ctx.lineTo(90, 76); ctx.stroke(); }), m = M().add('gloss', cyl(1.6, 1.6, 1.2, 34), 0xff5a7a, [0, 1.95, 0], along).add(face, disc(1.35, 30), 0xffffff, [0, 1.95, .62]).add(face, disc(1.35, 30), 0xffffff, [0, 1.95, -.62], [0, PI, 0]); for (const s of [-1, 1]) m.add('metal', new T.SphereGeometry(.7, 18, 10, 0, TAU, 0, PI / 2), STEEL, [s * .95, 3.35, 0], [0, 0, -s * .5]).add('metal', cyl(.12, .16, .8, 10), STEEL, [s * .9, .35, 0], [0, 0, s * .4]); return m; },
+  moon: () => { const m = M().add('satin', cyl(1.5, 1.7, .5, 30), 0xe6e2f4, [0, .25, 0]).add('glow', ball(2, 30), 0xffe9ae, [0, 2.3, 0]); for (const [a, h, r] of [[.4, .5, .45], [2.2, -.2, .6], [3.9, .7, .35], [5.2, .1, .5], [1.2, 1.3, .3]]) m.add('glow', ball(r, 14), 0xf0cf83, [Math.sin(a) * Math.sqrt(4 - h * h) * .84, 2.3 + h * .9, Math.cos(a) * Math.sqrt(4 - h * h) * .84]); return m; },
+  sticker: c => M().add('glow', new T.ShapeGeometry(outline(Array.from({length: 10}, (_, i) => { const a = i / 10 * TAU, q = i % 2 ? .13 : .3; return [Math.cos(a) * q, Math.sin(a) * q]; }))), +c, [0, .06, 0], up),
   // Workbench
   nut: () => M().add('metal', extrude(hexRing(.42, .22), .32, .03, .5), STEEL, [0, .16, 0], along),
   bolt: () => { const m = M().add('metal', cyl(.42, .42, .28, 6), STEEL, [0, .37, -.9], along).add('metal', cyl(.2, .2, 1.7, 16), STEEL, [0, .37, 0], along); for (let i = 0; i < 9; i++) m.add('metal', ring(.2, .026, 16), 0xffffff, [0, .37, .82 - i * .13]); return m; },
@@ -230,6 +283,16 @@ export const CLUTTER = {
   patio: {
     big: [[['can'], 4, 3.6, 4.8], [['pot:flower', 'pot:bush'], 15, 2, 3.9], [['gnome'], 5, 1.3, 5.2], [['potEmpty'], 11, 1.4, 2], [['potTipped'], 8, 2.4, 2.3], [['trowel'], 8, 2.8, .7], [['snail'], 15, 1.2, 1.4], [['mushroom'], 26, .8, 1.5], [['leaf:0xd98a2f', 'leaf:0xb9502a', 'leaf:0x7fa63c', 'leaf:0xe0b23a'], 60, 1.2, .3], [['pebble:0x9aa0a8', 'pebble:0xc4b8a4', 'pebble:0x7d8590'], 60, .8, .5]],
     bits: [['daisy', 'acorn', 'daisy'], 130, .5]},
+  living: {
+    big: [[['cushion:0x3f8f8a', 'cushion:0xe0a03a', 'cushion:0xb8475a'], 7, 3.6, 2], [['popBowl'], 4, 2.8, 2.8], [['books'], 5, 3.7, 3.7], [['book:0x2f6fc0|TRAVEL', 'book:0x3c8f63|BIRDS'], 6, 3.7, .95], [['vinyl:' + O, 'vinyl:' + R, 'vinyl:' + B], 9, 3.4, .1], [['gamepad'], 6, 2.2, 1.2], [['remote'], 8, 2.4, .5], [['mug:' + W, 'mug:0x2b8c8c'], 7, 1.5, 2.1], [['cards'], 12, 1.9, .1],
+      [['chess:0x23252d', 'chess:0xf3e3c0'], 26, .6, 1.9], [['die:' + R, 'die:' + B], 16, .55, .8]],
+    bits: [['popcorn'], 170, .35]},
+  garage: {
+    big: [[['toolbox'], 5, 3.7, 4], [['jerrycan'], 5, 2.3, 5.6], [['oilcan'], 9, 1.5, 3.7], [['hammer'], 5, 3.7, 1.1], [['paint:0x3a86e0', 'paint:0xe8402f'], 8, 1.8, 3.2], [['spanner'], 14, 3.1, .4], [['screwdriver:' + Y, 'screwdriver:' + B], 12, 3, .9], [['pliers:' + R, 'pliers:' + G], 7, 2.8, .6], [['oil'], 15, 2.4, .1], [['tapeRoll:0x9aa0a8', 'tapeRoll:0x2c2f3a'], 10, 1.1, .5], [['sparkplug'], 24, 1.2, .5], [['bolt'], 22, 1.1, .8], [['battery'], 10, .9, .7]],
+    bits: [['nut', 'washer', 'nut'], 150, .45]},
+  bedroom: {
+    big: [[['pillow:0xe9ecff', 'pillow:0xff9fc0'], 5, 4.8, 2.4], [['moon'], 5, 2.2, 4.3], [['teddy'], 5, 2.6, 4.8], [['alarm'], 4, 1.8, 4], [['books'], 4, 3.7, 3.7], [['book:0x6b4a8f|DREAMS', 'book:0x2b8c8c|OWLS'], 6, 3.7, .95], [['slipper:0xff8fa8', 'slipper:0x7fd6c2'], 11, 2.4, 1.8], [['sock:' + R, 'sock:' + B, 'sock:' + O, 'sock:' + G], 20, 2.6, .8], [['block:Z|#8a4df0', 'block:A|#2a78c4'], 12, 1.1, 1.6], [['train'], 4, 1.7, 2.2]],
+    bits: [['sticker:0xd9f26a', 'sticker:0x8fe8ff', 'sticker:0xd9f26a'], 190, .4]},
   attic: {
     big: [[['carton'], 7, 3.3, 3.7], [['teddy'], 3, 2.6, 4.8], [['ball'], 3, 2.2, 4.2], [['books'], 6, 3.7, 3.7], [['book:0x6b4a8f|ALBUM', 'book:0x8c3b2e|TALES'], 7, 3.7, .95], [['train'], 5, 1.7, 2.2], [['dominoes'], 5, 3.4, 1.2], [['paint:0x3a86e0', 'paint:0x43a85f'], 6, 1.8, 3.2], [['scissors'], 5, 2.5, .3], [['tapeRoll:0xe9d9a8', 'tapeRoll:0xbfe0f0'], 11, 1.1, .5],
       [['reel:' + B, 'reel:' + Y, 'reel:' + G, 'reel:' + P, 'reel:' + O], 34, .7, 1]],

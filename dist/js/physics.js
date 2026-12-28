@@ -1,7 +1,7 @@
 // Fixed-step driving model. Same behaviour as the starter kit's rolling-sphere truck:
 // the engine pushes along the heading and momentum catches up later, so every corner is a slide.
 // Constants were measured from the kit's Crashcat setup, then given a grip / drift split.
-import {angle, clamp, KERB, WALL, START_D} from './course.js';
+import {angle, clamp, START_D} from './course.js';
 
 export const tick = 1 / 120;
 export const TOP_SPEED = 16.6;
@@ -98,10 +98,10 @@ export class Run {
     this.side = -(this.x - p.x) * Math.cos(p.a) + (this.z - p.z) * Math.sin(p.a);
     const before = this.d, raw = index * step + along / Math.max(.2, 1 + p.k * this.side);
     this.d += ((raw - this.d + length / 2) % length + length) % length - length / 2;
-    this.grass = Math.abs(this.side) > KERB;
+    this.grass = Math.abs(this.side) > course.kerb;
 
     // Barriers take the speed you carry into them and drop any stored boost.
-    const limit = WALL - BODY;
+    const limit = course.wall - BODY;
     if (Math.abs(this.side) > limit) {
       const dir = Math.sign(this.side), a = p.a + p.k * along;
       const nx = -Math.cos(a) * dir, nz = Math.sin(a) * dir, over = Math.abs(this.side) - limit;

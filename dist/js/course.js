@@ -1,6 +1,6 @@
 // The daily circuit: generated from the UTC day alone, so everyone races the same track.
-// The practice circuit is one fixed, longer track that no day can produce.
-import {settingOf, ATTIC} from './settings.js';
+// The map pack in maps.js builds its fixed tracks from the same parts.
+import {settingOf} from './settings.js';
 export const dayKey = (now = Date.now()) => Math.floor(now / 86400000);
 export const roundNumber = day => day - dayKey(Date.UTC(2026,0,1)) + 1;
 export function random(seed) {
@@ -57,6 +57,18 @@ function outline(r, target) {
   return loop.length === next.size ? loop : null;
 }
 
+// Headings, turn angles and leg lengths for a closed loop of corner points.
+export function measure(corners) {
+  const n = corners.length;
+  corners.forEach((p, i) => {
+    const a = corners[(i + n - 1) % n], b = corners[(i + 1) % n];
+    p.in = Math.atan2(p.x - a.x, p.z - a.z); p.out = Math.atan2(b.x - p.x, b.z - p.z);
+    p.turn = angle(p.out - p.in); p.leg = Math.hypot(b.x - p.x, b.z - p.z);
+    p.tan = Math.tan(Math.abs(p.turn) / 2);
+  });
+  return corners;
+}
+
 function layout(r, size) {
   let loop = outline(r, size.grow + 2 * Math.floor(r() * 4));
   if (!loop) return null;
@@ -76,13 +88,8 @@ function layout(r, size) {
     corners.push({x, z});
   });
   const n = corners.length, at = i => corners[(i + n) % n];
-  corners.forEach((p, i) => {
-    const a = at(i - 1), b = at(i + 1);
-    p.in = Math.atan2(p.x - a.x, p.z - a.z); p.out = Math.atan2(b.x - p.x, b.z - p.z);
-    p.turn = angle(p.out - p.in); p.leg = Math.hypot(b.x - p.x, b.z - p.z);
-    p.tan = Math.tan(Math.abs(p.turn) / 2);
-    p.r = Math.abs(p.turn) < .5 ? 11 : MIN_R;
-  });
+  measure(corners);
+  for (const p of corners) p.r = Math.abs(p.turn) < .5 ? 11 : MIN_R;
   const room = i => Math.min(at(i - 1).leg - at(i - 1).r * at(i - 1).tan, at(i).leg - at(i + 1).r * at(i + 1).tan) - .6;
   for (let i = 0; i < n; i++) if (corners[i].r * corners[i].tan > room(i)) return null;
   // Open some corners into sweepers and leave others tight.
@@ -96,7 +103,7 @@ function layout(r, size) {
   return corners;
 }
 
-function trace(corners) {
+export function trace(corners) {
   // Straights and exact arcs, resampled at an even step.
   const n = corners.length, parts = [];
   corners.forEach((p, i) => {
@@ -107,13 +114,60 @@ function trace(corners) {
   return parts;
 }
 
+// Begin `lead` along the straight at index `home`, heading +z from the origin. `place` moves other points along with the track.
+export function begin(parts, home, lead) {
+  const s = parts[home], c0 = Math.cos(s.a), s0 = Math.sin(s.a);
+  const ox = s.x + s0 * lead, oz = s.z + c0 * lead;
+  const place = (x, z) => { const dx = x - ox, dz = z - oz; return {x: dx * c0 - dz * s0, z: dx * s0 + dz * c0}; };
+  parts = [{...s, x: ox, z: oz, len: s.len - lead}, ...parts.slice(home + 1), ...parts.slice(0, home), {...s, len: lead}];
+  let length = 0;
+  for (const p of parts) { Object.assign(p, place(p.x, p.z)); p.a = angle(p.a - s.a); p.d = length; length += p.len; }
+  return {parts, length, place, spin: s.a};
+}
+
+export function sample(parts, length) {
+  const count = Math.round(length * 2 / 4) * 4, step = length / count, path = [];
+  for (let i = 0, j = 0; i < count; i++) {
+    const d = i * step;
+    while (j < parts.length - 1 && parts[j + 1].d <= d) j++;
+    const p = parts[j], t = d - p.d, a = p.a + p.k * t;
+    path.push(p.k
+      ? {x: p.x + (Math.cos(p.a) - Math.cos(a)) / p.k, z: p.z + (Math.sin(a) - Math.sin(p.a)) / p.k, a: angle(a), k: p.k}
+      : {x: p.x + Math.sin(a) * t, z: p.z + Math.cos(a) * t, a: angle(a), k: 0});
+  }
+  return {path, step};
+}
+
+// Turns a laid-out loop into a course. `crests` are humps in the road: {d, height, half, flat}, where `half` is the length of
+// each slope and `flat` half the length of the top. `extra` widens the road by that much on each side.
+// `bridges` are places where the road passes over itself: {d, under, half}.
+export function finish({day, name, setting, parts, length, path, step, crests = [], extra = 0, bridges = []}) {
+  const count = path.length, road = ROAD + extra, kerb = KERB + extra, wall = WALL + extra;
+  // Offsets are positive to the driver's right.
+  function at(d, offset = 0) {
+    const f = ((d / step) % count + count) % count, i = Math.floor(f), t = f - i;
+    const u = path[i], v = path[(i + 1) % count], a = u.a + angle(v.a - u.a) * t;
+    return {x: u.x + t * (v.x - u.x) - offset * Math.cos(a), z: u.z + t * (v.z - u.z) + offset * Math.sin(a), a, k: u.k + (v.k - u.k) * t};
+  }
+  const corners = parts.filter(p => p.k && Math.abs(p.corner.turn) > .55).map(p => {
+    const side = -Math.sign(p.k), d = p.d + p.len * .52, cone = at(d, side * (road - .3));
+    return {d, from: p.d, to: p.d + p.len, side, r: 1 / Math.abs(p.k), turn: Math.abs(p.corner.turn), x: cone.x, z: cone.z};
+  });
+  function ground(d) {
+    let y = 0;
+    for (const c of crests) {
+      const u = Math.max(0, Math.abs(d - c.d) - c.flat) / c.half;
+      if (u < 1) y += c.height * .5 * (1 + Math.cos(Math.PI * u));
+    }
+    return y;
+  }
+  return {day, name, setting, path, at, ground, crests, bridges, extra, road, kerb, wall, corners, turns: corners.length, step, length};
+}
+
 // How far the outline grows, the length range and the number of turns. The length ranges must not meet:
-// that is what keeps the practice track out of the daily rotation.
+// that is what keeps the attic track out of the daily rotation.
 export const DAILY = {grow: 14, length: [265, 360], turns: [7, 11]};
 export const LONG = {grow: 28, length: [520, 640], turns: [13, 17]};
-// Changing the seed gives a new practice track and forgets everyone's best lap on it. Real days are never negative.
-const PRACTICE_SEED = -23;
-export const practiceCourse = () => generate(PRACTICE_SEED, ATTIC, LONG);
 
 // `setting` only changes where the track is laid out, never its shape.
 export function generate(day, setting = settingOf(day), size = DAILY) {
@@ -122,59 +176,26 @@ export function generate(day, setting = settingOf(day), size = DAILY) {
   for (;;) {
     const shape = layout(r, size);
     if (!shape) continue;
-    let parts = trace(shape);
-    const straights = parts.filter(p => !p.k).sort((a, b) => b.len - a.len);
+    const loose = trace(shape), straights = loose.filter(p => !p.k).sort((a, b) => b.len - a.len);
     if (straights[0].len < 22 || straights[1].len < 17) continue;
     const turns = shape.filter(p => Math.abs(p.turn) > .55);
     if (turns.length < size.turns[0] || turns.length > size.turns[1]) continue;
     if (!turns.some(p => p.r > 9)) continue;
 
-    // Begin part way down the longest straight, heading +z from the origin.
-    const home = parts.indexOf(straights[0]), split = home, lead = Math.min(12, straights[0].len * .45);
-    const s = parts[split], c0 = Math.cos(s.a), s0 = Math.sin(s.a);
-    const ox = s.x + s0 * lead, oz = s.z + c0 * lead;
-    parts = [{...s, x: ox, z: oz, len: s.len - lead}, ...parts.slice(split + 1), ...parts.slice(0, split), {...s, len: lead}];
-    let length = 0;
-    for (const p of parts) {
-      const dx = p.x - ox, dz = p.z - oz;
-      p.x = dx * c0 - dz * s0; p.z = dx * s0 + dz * c0; p.a = angle(p.a - s.a); p.d = length; length += p.len;
-    }
+    // Begin part way down the longest straight.
+    const {parts, length} = begin(loose, loose.indexOf(straights[0]), Math.min(12, straights[0].len * .45));
     if (length < size.length[0] || length > size.length[1]) continue;
-    const count = Math.round(length * 2 / 4) * 4, step = length / count, path = [];
-    for (let i = 0, j = 0; i < count; i++) {
-      const d = i * step;
-      while (j < parts.length - 1 && parts[j + 1].d <= d) j++;
-      const p = parts[j], t = d - p.d, a = p.a + p.k * t;
-      path.push(p.k
-        ? {x: p.x + (Math.cos(p.a) - Math.cos(a)) / p.k, z: p.z + (Math.sin(a) - Math.sin(p.a)) / p.k, a: angle(a), k: p.k}
-        : {x: p.x + Math.sin(a) * t, z: p.z + Math.cos(a) * t, a: angle(a), k: 0});
-    }
+    const {path, step} = sample(parts, length), count = path.length;
     let clear = true;
     const gap = (2 * WALL + 1.6) ** 2, apart = Math.round(23 / step);
     for (let i = 0; clear && i < count; i += 3)
       for (let j = i + apart; j < Math.min(count, count + i - apart); j += 3)
         if ((path[i].x - path[j].x) ** 2 + (path[i].z - path[j].z) ** 2 < gap) { clear = false; break; }
     if (!clear) continue;
-
-    // Offsets are positive to the driver's right.
-    function at(d, offset = 0) {
-      const f = ((d / step) % count + count) % count, i = Math.floor(f), t = f - i;
-      const u = path[i], v = path[(i + 1) % count], a = u.a + angle(v.a - u.a) * t;
-      return {x: u.x + t * (v.x - u.x) - offset * Math.cos(a), z: u.z + t * (v.z - u.z) + offset * Math.sin(a), a, k: u.k + (v.k - u.k) * t};
-    }
-    const corners = parts.filter(p => p.k && Math.abs(p.corner.turn) > .55).map(p => {
-      const side = -Math.sign(p.k), d = p.d + p.len * .52, cone = at(d, side * (ROAD - .3));
-      return {d, from: p.d, to: p.d + p.len, side, r: 1 / Math.abs(p.k), turn: Math.abs(p.corner.turn), x: cone.x, z: cone.z};
-    });
     // One crest on the longest straight away from the grid, if there is room to land.
     const run = parts.slice(1, -1).filter(p => !p.k).sort((a, b) => b.len - a.len)[0];
-    const jump = run.len > 16.5 ? run.d + run.len * .42 : null;
-    function ground(d) {
-      if (jump === null) return 0;
-      const u = Math.abs(d - jump) / JUMP.half;
-      return u < 1 ? JUMP.height * .5 * (1 + Math.cos(Math.PI * u)) : 0;
-    }
-    return {day, name, setting, path, at, ground, jump, corners, turns: corners.length, step, length};
+    const crests = run.len > 16.5 ? [{d: run.d + run.len * .42, flat: 0, ...JUMP}] : [];
+    return finish({day, name, setting, parts, length, path, step, crests});
   }
 }
 
