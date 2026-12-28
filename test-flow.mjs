@@ -6,7 +6,7 @@ import * as course from './dist/js/course.js';
 import * as physics from './dist/js/physics.js';
 import * as bot from './dist/js/bot.js';
 import * as settings from './dist/js/settings.js';
-let saved = new Map(), clipboard, now = Date.UTC(2026, 11, 28, 12);
+let saved = new Map(), clipboard, drawn = null, now = Date.UTC(2026, 11, 28, 12);
 const settle = () => new Promise(r => setImmediate(r));
 async function launch() {
   const dom = {}, events = {}, timers = [];
@@ -14,7 +14,7 @@ async function launch() {
     setAttribute(k, v) { this[k] = v; }, append(item) { this.children.push(item); }, remove() {}, focus() {}, querySelector: () => null,
     showModal() { this.open = true; }, close() { this.open = false; }, scrollWidth: 510}; }
   const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {}};
-  const game = {draw() {}, event() {}, reset() {}, show(c) { this.course = c; }, project: () => [0, 0]};
+  const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); }, event() {}, reset() {}, show(c) { this.course = c; }, project: () => [0, 0]};
   let frame, t = 0;
   const context = vm.createContext({...course, ...physics, ...bot, ...settings, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
@@ -69,6 +69,15 @@ assert.equal(a.get('state'), 'finished'); assert.ok(a.get('modal.open')); assert
 assert.ok(a.get('readGhost().splits.length') > 6);
 const practised = a.get('readGhost().ms');
 assert.match(a.dom['#content'].innerHTML, /Practice · Attic/);
+
+// The car must move evenly from frame to frame at any refresh rate, or it judders against the camera and looks blurred.
+for (const fps of [60, 75, 120, 144, 165, 240]) {
+  a.key('KeyR'); a.up('KeyR'); a.key('KeyW'); a.up('KeyW'); a.key('KeyW'); a.advance(2.6, 1 / fps);
+  drawn = []; a.advance(.8, 1 / fps); const moves = drawn.map((p, i) => i ? Math.hypot(p.x - drawn[i - 1].x, p.z - drawn[i - 1].z) * fps / p.speed : 1); drawn = null;
+  assert.equal(a.get('state'), 'driving'); assert.ok(a.get('run.speed') > 5);
+  for (const m of moves) assert.ok(Math.abs(m - 1) < .1, fps + ' fps, a frame moved ' + m.toFixed(2) + 'x as far as it should');
+}
+a.key('KeyR'); a.up('KeyW');
 
 // Ranked run, pause, finish.
 a.dom['#ranked'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'race'); assert.equal(a.get('course===daily&&game.course===daily&&run.course===daily'), true);

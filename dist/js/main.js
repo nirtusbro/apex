@@ -1,4 +1,4 @@
-import {generate,practiceCourse,METRES,dayKey,fmt,gapText,bestOf,roundNumber,reserve,shareText,medalFor,MEDALS} from './course.js';
+import {generate,practiceCourse,METRES,dayKey,fmt,gapText,bestOf,roundNumber,reserve,shareText,medalFor,MEDALS,angle} from './course.js';
 import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
 import {search,medalsFrom} from './bot.js';
 import {settingById} from './settings.js';
@@ -31,7 +31,18 @@ const pips=$('#pips');
 // Switch between today's course and the practice course: map, markers and scene.
 function enter(kind){
   if(track!==tracks[kind]){track=tracks[kind];course=track.course;drawMap();pips.innerHTML='<i></i>'.repeat(course.corners.length)}
-  game?.show(course);run=new Run(course);
+  game?.show(course);run=shown=new Run(course);last=null;
+}
+// Physics advances in whole ticks but frames land between them. Drawing the latest tick makes the car
+// judder against the camera, which looks like blur at speed, so draw it part way from the tick before.
+const SMOOTH=['x','y','z','vx','vz','d','time'];
+let last=null,shown;
+function between(){
+  if(!last)return run;
+  const u=Math.min(1,accum/tick),view=Object.create(run);
+  for(const k of SMOOTH)view[k]=last[k]+(run[k]-last[k])*u;
+  view.h=last.h+angle(run.h-last.h)*u;
+  return view;
 }
 function drawMap(){
   const path=course.path, xs=path.map(p=>p.x), zs=path.map(p=>p.z);
@@ -172,7 +183,7 @@ function float(text,color){
 function chargeUI(){
   const el=$('#charge'),on=state==='driving'&&run.drifting;
   el.hidden=!on;if(!on||!game?.project)return;
-  const [x,y]=game.project(run.x,run.y,run.z);
+  const [x,y]=game.project(shown.x,shown.y,shown.z);
   el.style.transform='translate('+(x-32).toFixed(1)+'px,'+(y+34).toFixed(1)+'px)';
   [...el.children].forEach((bar,i)=>{const lo=i?CHARGE[i-1]:0;bar.style.setProperty('--f',Math.max(0,Math.min(100,(run.charge-lo)/(CHARGE[i]-lo)*100))+'%')});
 }
@@ -233,7 +244,7 @@ function gasPressed(){
   else if(state==='driving'&&pressedAt!=='used'&&run.time<.34)launch(run.time);
 }
 function finish(){
-  state='finished';keys.clear();finishHold=1.1;
+  state='finished';last=null;keys.clear();finishHold=1.1;
   const ms=Math.round(run.time*1000),cones=run.cones.join(''),own=readGhost(),{pace}=track;
   const better=!own||ms<own.ms,medal=pace?medalFor(ms,pace.map(m=>m.ms)):-1;
   game.event({type:'finish'},run);sfx?.medal(better||medal>=0&&medal<3);
@@ -415,6 +426,7 @@ function step(dt){
   if(run.time>.7){$('#prompt').textContent='';$('#lights').hidden=true}
   accum+=dt;
   while(accum>=tick&&!run.finished){
+    last={h:run.h};for(const k of SMOOTH)last[k]=run[k];
     run.step(input);accum-=tick;
     if(run.events.length)for(const e of run.events.splice(0))onEvent(e);
   }
@@ -424,8 +436,8 @@ function step(dt){
 }
 function render(t){
   const dt=Math.min(.25,Math.max(0,(t-prev)*.001));prev=t;
-  step(dt);
-  game.draw({run,racing:state!=='home',moving:state==='driving',t:motion?t*.001:0,dt:state==='paused'?0:dt,rivals:state==='driving'?rivals:[],paint});
+  step(dt);shown=between();
+  game.draw({run:shown,racing:state!=='home',moving:state==='driving',t:motion?t*.001:0,dt:state==='paused'?0:dt,rivals:state==='driving'?rivals:[],paint});
   chargeUI();
   requestAnimationFrame(render);
 }
