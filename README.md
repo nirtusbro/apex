@@ -50,7 +50,7 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 - `dist/js/course.js` generates the seeded circuit, apex markers and jump, and the fixed practice circuit (`PRACTICE_SEED`), plus formatting and sharing helpers. One world unit is 4.5 cm.
 - `dist/js/physics.js` is the driving model, stepped at 120 Hz. All handling constants are at the top.
 - `dist/js/bot.js` searches for a fast lap and derives the medal times and ghosts.
-- `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js` and `lens.js` (the title screen's shallow focus).
+- `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js`.
 - `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the cars, apex markers and audience. All are built in code from the shapes in `shapes.js`.
 - `dist/js/main.js` handles input, the race flow, scoring, persistence and sharing. `sfx.js` has the short sound cues.
 - `dist/index.html` and `dist/style.css` define the interface.

@@ -7,7 +7,6 @@ import {Model, MAT, PI, TAU, tex, rbox, reflections} from './shapes.js';
 import {CARS, makeCar, marker, pegBody, pegHead} from './toys.js';
 import {prop, CLUTTER} from './props.js';
 import {ROOMS, surroundings} from './rooms.js';
-import {Lens} from './lens.js';
 
 // Overhead three-quarter view with a fixed direction, as in the starter kit, but steeper so the next corner stays in sight.
 const VIEW = {turn: .62, tilt: .94};
@@ -250,7 +249,7 @@ export async function world(canvas, first) {
   const actors = new T.Group(), cam = new T.PerspectiveCamera(40, 1, .1, 520), stages = new Map();
   let course, look, scene, sun, land, cones, marks;
   actors.add(cam);
-  const fx = new Particles(actors), lens = new Lens(renderer);
+  const fx = new Particles(actors);
 
   const cars = CARS.map((_, i) => { const vehicle = new Vehicle(); actors.add(vehicle.init(makeCar(i))); return vehicle; });
   cars.forEach(c => c.container.children[0].scale.setScalar(.58));
@@ -377,8 +376,7 @@ export async function world(canvas, first) {
     land.cheer(t, pos.x, pos.z);
     car.container.updateMatrixWorld(true);
     if (racing) marks.update(dt, car);
-    // The title screen gets a macro lens. Racing stays sharp.
-    if (racing) renderer.render(scene, cam); else lens.render(scene, cam, cam.position.distanceTo(v3.set(run.x, .4, run.z)));
+    renderer.render(scene, cam);
   }
   function project(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; }
   return {draw, event, reset, show, project, cam, cars, info: renderer.info};
