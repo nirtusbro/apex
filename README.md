@@ -25,7 +25,7 @@ Set your fastest lap in three ranked runs. A ranked run counts once the start li
 | --- | --- | --- | --- |
 | Gas | W / Up | Right trigger | Automatic |
 | Brake, reverse | S / Down | Left trigger | Brake |
-| Steer | A D / Left Right | Left stick | Arrows |
+| Steer | A D / Left Right | Left stick | Arrows. Slide between them without lifting |
 | Drift | Hold Space | A or right bumper | Drift |
 | Restart a map | R | | |
 | Pause | Esc | | Pause button |

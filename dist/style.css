@@ -192,3 +192,8 @@ input[type=text]:focus-visible{outline:3px solid white;outline-offset:2px}input[
 .driving header{right:max(24px,env(safe-area-inset-right))}.driving #route{right:max(25px,env(safe-area-inset-right))}
 }
 @media(max-height:570px) and (orientation:landscape){#pips{max-width:175px}#hint{width:min(62vw,600px);font-size:.86rem}}
+/* The arrows, with room around them that counts as a press. The room stops short of Brake. */
+#touch{align-items:flex-end}#steer{position:relative;touch-action:none}#steer::before{content:"";position:absolute;inset:-30px -8px -40px -60px}
+#touch #steer button{width:min(104px,(92vw - 183px)/2);height:88px;font-size:1.6rem}
+@media(orientation:landscape){#steer::before{right:-40px}}
+@media(max-height:570px) and (orientation:landscape){#touch #steer button{width:104px;height:92px}#speed{bottom:26px;left:calc(max(4%,env(safe-area-inset-left)) + 240px)}}

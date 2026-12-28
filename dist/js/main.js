@@ -554,7 +554,21 @@ addEventListener('keydown',e=>{
   if(drivingKeys.includes(e.code)){e.preventDefault();if(!e.repeat){touch=false;press(e.code)}}
 });
 addEventListener('keyup',e=>keys.delete(e.code));
-for(const button of document.querySelectorAll('[data-key]')){
+// The two arrows are one pad, so a thumb can slide between them or land just beside them. The newest finger steers.
+const pad=$('#steer'),thumbs=new Map();
+function aim(){
+  const x=[...thumbs.values()].at(-1),{left,width}=pad.getBoundingClientRect(),way=x==null?null:x<left+width/2?'ArrowLeft':'ArrowRight';
+  for(const arrow of pad.children){
+    const k=arrow.dataset.key,on=k===way;
+    arrow.classList.toggle('active',on);
+    if(!on)keys.delete(k);else if(!keys.has(k))press(k,true);
+  }
+}
+pad.onpointerdown=e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);thumbs.set(e.pointerId,e.clientX);aim()};
+pad.onpointermove=e=>{if(thumbs.has(e.pointerId)){thumbs.set(e.pointerId,e.clientX);aim()}};
+pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>{if(thumbs.delete(e.pointerId))aim()};
+pad.oncontextmenu=e=>e.preventDefault();
+for(const button of document.querySelectorAll('#touch [data-key]:not(#steer *)')){
   const k=button.dataset.key;
   button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture(e.pointerId);button.classList.add('active');press(k,true)};
   button.onlostpointercapture=button.onpointerup=button.onpointercancel=()=>{keys.delete(k);button.classList.remove('active')};

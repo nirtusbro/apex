@@ -197,4 +197,15 @@ a.dom['#map-kitchen'].onclick(); a.pump(); assert.equal(await calls(), 'landscap
 a.key('KeyW'); a.advance(2.5); a.dom['#stop'].onclick(); assert.equal(a.get('state'), 'paused'); a.dom['#resume'].onclick(); assert.equal(await calls(), '');
 a.dom['#stop'].onclick(); a.dom['#others'].onclick(); assert.equal(await calls(), ''); a.dom['#dismiss'].onclick(); assert.equal(await calls(), 'exit');
 practise(); assert.equal(await calls(), 'full,landscape'); a.key('KeyW'); a.advance(2.5); a.dom['#stop'].onclick(); a.dom['#quit'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(await calls(), 'exit');
-console.log('Passed map menu, all six maps, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share, field of view, map size, daily reset, leaderboards and landscape on phones.');
+// The arrows on screen are one pad: slide between them, press beside them, and the newest finger wins.
+{
+  const pad = a.dom['#steer'], arrow = key => ({dataset: {key}, classList: {toggle(c, on) { this[c] = on; }}}), at = (pointerId, clientX) => ({pointerId, clientX, preventDefault() {}});
+  pad.children = [arrow('ArrowLeft'), arrow('ArrowRight')]; pad.setPointerCapture = () => {}; pad.getBoundingClientRect = () => ({left: 40, width: 216});
+  const x = () => a.get('readInput().x'), lit = () => pad.children.map(b => !!b.classList.active).join();
+  practise(); pad.onpointerdown(at(1, 60)); assert.equal(x(), -1); assert.equal(lit(), 'true,false'); assert.equal(a.get('state'), 'grid', 'steering does not start the race');
+  pad.onpointermove(at(1, 230)); assert.equal(x(), 1, 'slid across'); assert.equal(lit(), 'false,true'); pad.onpointermove(at(1, 5)); assert.equal(x(), -1, 'past the edge still counts');
+  pad.onpointerdown(at(2, 200)); assert.equal(x(), 1); pad.onpointerup(at(1, 5)); assert.equal(x(), 1); pad.onpointerup(at(2, 200)); assert.ok(x() === 0); assert.equal(lit(), 'false,false');
+  pad.onpointermove(at(1, 60)); assert.ok(x() === 0, 'a lifted finger does not steer');
+  a.key('Escape'); a.dom['#dismiss'].onclick();
+}
+console.log('Passed map menu, all six maps, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share, field of view, map size, daily reset, leaderboards, landscape on phones and the steering pad.');
