@@ -36,7 +36,7 @@
 <button id="stats" aria-label="Statistics" title="Statistics"><svg><use href="#chart"/></svg></button>
 <button id="options" aria-label="Settings" title="Settings"><svg><use href="#sliders"/></svg></button>
 <button id="how" aria-label="How to play" title="How to play"><svg><use href="#help"/></svg></button>
-<button id="stop" hidden aria-label="Pause"><svg><use href="#pause"/></svg></button>
+<button id="stop" aria-label="Pause" title="Pause"><svg><use href="#pause"/></svg></button>
 </nav>
 </header>
 <main id="home">
@@ -62,6 +62,8 @@
 <div id="floats" aria-hidden="true"></div>
 <div id="keys"><span><b>← →</b> Steer</span><span><b>↑</b> Gas</span><span><b>↓</b> Brake</span><span><b>Space</b> Hold to drift, release to boost</span><span id="retryKey"><b>R</b> Restart</span></div>
 <div id="touch"><div><button data-key="ArrowLeft" aria-label="Steer left">◀</button><button data-key="ArrowRight" aria-label="Steer right">▶</button></div><div><button data-key="ArrowDown">Brake</button><button data-key="Space">Drift</button></div></div>
+<div id="lean" class="lean" aria-hidden="true"><i></i></div>
+<div id="turn"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="7" width="22" height="40" rx="4"/><rect x="21" y="35" width="38" height="22" rx="4" fill="#ffda39" stroke="#ffda39"/><path d="M39 12q13 1 14 14m-5-5 5 5 5-5"/></svg><b>Turn your phone sideways</b><span>If the screen stays upright, switch off rotation lock.</span><button class="secondary" id="untilt">Use arrows instead</button></div>
 </div>
 <dialog id="dialog"><button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button><div id="content"></div></dialog>
 <div role="status" id="toast" hidden></div>
