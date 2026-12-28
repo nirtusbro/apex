@@ -1,0 +1,47 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Lets the first run finish by itself once Settings > Pages > Source is
+      # set to "GitHub Actions". After that it passes straight away.
+      - name: Wait for Pages to be switched on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 120); do
+            type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null) || type=
+            if [ "$type" = workflow ]; then exit 0; fi
+            echo "Waiting for Settings > Pages > Source: GitHub Actions"
+            sleep 30
+          done
+          echo "::error::Set Settings > Pages > Source to GitHub Actions, then re-run this workflow."
+          exit 1
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v5
