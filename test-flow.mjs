@@ -1,0 +1,85 @@
+// Drives the production game loop with deterministic input. No GPU or network.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import * as course from './dist/js/course.js';
+import * as physics from './dist/js/physics.js';
+import * as bot from './dist/js/bot.js';
+import * as settings from './dist/js/settings.js';
+let saved = new Map(), clipboard, now = Date.UTC(2026, 11, 28, 12);
+const settle = () => new Promise(r => setImmediate(r));
+async function launch() {
+  const dom = {}, events = {}, timers = [];
+  function element() { return {style: {setProperty() {}}, classList: {add() {}, remove() {}}, dataset: {}, children: [], offsetWidth: 0,
+    setAttribute(k, v) { this[k] = v; }, append(item) { this.children.push(item); }, remove() {}, focus() {}, querySelector: () => null,
+    showModal() { this.open = true; }, close() { this.open = false; }, scrollWidth: 510}; }
+  const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {}};
+  const game = {draw() {}, event() {}, reset() {}, project: () => [0, 0]};
+  let frame, t = 0;
+  const context = vm.createContext({...course, ...physics, ...bot, ...settings, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
+    navigator: {clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
+    localStorage: {removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
+    URLSearchParams, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), requestAnimationFrame: fn => frame = fn,
+    Date: class extends Date { static now() { return now; } }, dayKey: () => course.dayKey(now), world: () => Promise.resolve(game)});
+  vm.runInContext(readFileSync('dist/js/main.js', 'utf8').replace(/^import .*$/gm, ''), context);
+  await settle();
+  for (let i = 0; i < 5000 && timers.length; i++) { t += 8; timers.shift()(); }   // medal search
+  const get = expr => vm.runInContext(expr, context);
+  return {dom, get, key: (code, extra) => events.keydown({code, preventDefault() {}, ...extra}), up: code => events.keyup({code}),
+    advance(seconds, dt = 1 / 60, each) { for (let i = 0; i < Math.round(seconds / dt); i++) { each?.(); frame(t += dt * 1000); } }};
+}
+// Finish a lap by steering the live run with the pace bot.
+function drive(a) {
+  const memo = {}, plan = {wide: 1.4, apex: 2.8, exit: 1.4, look: .38, gain: 1.5, damp: .2, pace: 4.1, brake: .4, drift: false, early: 0, release: .4};
+  a.key('KeyW');
+  a.advance(60, 1 / 60, () => {
+    if (a.get('state') !== 'driving') return;
+    const run = a.get('run'), i = bot.decide(run, plan, run.next, memo);
+    for (const [on, code] of [[i.x < -.3, 'KeyA'], [i.x > .3, 'KeyD'], [i.z > 0, 'KeyW'], [i.z < 0, 'KeyS']]) if (on) a.key(code); else a.up(code);
+  });
+}
+
+let a = await launch();
+assert.equal(a.dom['#start'].disabled, false); assert.ok(a.get('pace.length') === 4);
+// Practice is free and does not touch the ranked runs.
+a.dom['#practice'].onclick(); assert.equal(a.get('state'), 'grid');
+a.key('KeyW'); assert.equal(a.get('state'), 'lights'); assert.equal(a.get('runs.length'), 0);
+a.up('KeyW');
+
+// Launch timing, at several frame rates: every offset must land in the right window, every time.
+for (const fps of [30, 60, 144]) for (let ms = -500; ms <= 500; ms += 20) {
+  a.key('KeyR'); a.up('KeyR'); a.key('KeyW'); a.up('KeyW');
+  const dt = 1 / fps, press = 1.8 + ms / 1000;
+  let elapsed = 0, pressed = null;
+  while (elapsed < 2.6) {
+    if (pressed === null && elapsed >= press) { pressed = elapsed - 1.8; a.key('KeyW'); }
+    a.advance(dt, dt); elapsed += dt;
+    if (a.get('state') === 'driving' && a.get("pressedAt==='used'") && pressed !== null) break;
+  }
+  const boost = a.get('run.boost'), miss = Math.abs(pressed), want = miss < .13 ? 'perfect' : miss > .19 && miss < .31 ? 'good' : miss > .37 ? 'none' : null;
+  const got = boost > .5 ? 'perfect' : boost > .15 ? 'good' : 'none';
+  if (want) assert.equal(got, want, fps + ' fps, press ' + pressed.toFixed(3));
+}
+a.key('KeyR'); drive(a);
+assert.equal(a.get('state'), 'finished'); assert.ok(a.get('modal.open')); assert.equal(a.get('runs.length'), 0);
+assert.ok(a.get('readGhost().splits.length') > 6);
+const practised = a.get('readGhost().ms');
+
+// Ranked run, pause, finish.
+a.dom['#ranked'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'race'); assert.equal(a.get('rivals[0].ms'), practised);
+a.key('ArrowUp'); assert.equal(a.get('runs.length'), 1); a.advance(3); assert.equal(a.get('state'), 'driving');
+a.key('KeyR'); assert.equal(a.get('state'), 'driving', 'R must not restart a ranked run');
+a.key('Escape'); const old = a.get('run.time'); a.advance(2); assert.equal(a.get('run.time'), old);
+a.dom['#resume'].onclick(); a.up('ArrowUp'); drive(a);
+assert.equal(a.get('state'), 'finished'); assert.ok(a.get('runs[0].ms') > 0); assert.match(a.get('runs[0].cones'), /^[01]+$/);
+// Reloading mid-run is a DNF.
+a.dom['#again'].onclick(); a.key('KeyW'); a.advance(3);
+a = await launch(); assert.equal(a.get('runs.length'), 2); assert.equal(a.get('runs[1].ms'), null);
+a.dom['#start'].onclick(); drive(a); assert.equal(a.get('runs.length'), 3);
+await a.dom['#share'].onclick();
+assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard.includes('beat=' + a.get('bestOf(runs)'))); assert.ok(clipboard.includes(settings.settingOf(20815).name));
+a.dom['#dismiss'].onclick(); a.dom['#start'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(a.get('runs.length'), 3);
+a.dom['#dismiss'].onclick(); a.dom['#practice'].onclick(); assert.equal(a.get('state'), 'grid', 'practice stays open after the ranked runs');
+now += 86400000; a = await launch();
+assert.equal(a.get('runs.length'), 0); assert.equal(a.get('readGhost()'), null);
+console.log('Passed practice, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share and daily reset.');

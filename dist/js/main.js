@@ -1,0 +1,432 @@
+import {generate,METRES,dayKey,fmt,gapText,bestOf,roundNumber,reserve,shareText,medalFor,MEDALS} from './course.js';
+import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
+import {search,medalsFrom} from './bot.js';
+import {settingById} from './settings.js';
+import {world} from './world.js';
+import {GameAudio} from './Audio.js';
+import {Sfx} from './sfx.js';
+
+const $=selector=>document.querySelector(selector);
+if(!document.fonts?.check('bold 14px Impact') || /Android|Linux|iPhone|iPad/.test(navigator.userAgent||'')){
+  document.body.style.setProperty('--font','"Arial Black", Arial, sans-serif');
+  for(const selector of ['#name','#prompt','#speed'])$(selector).style.fontWeight='1000';
+}
+// ?room=kitchen shows today's track in another place.
+const day=dayKey(),course=generate(day,settingById(new URLSearchParams(location.search).get('room')));
+const {marker:apex,name:placeName}=course.setting;
+// Same order as the cars in toys.js.
+const garage=[['Comet','#f0301f'],['Beetle','#ffc21a'],['Vintage racer','#1f9d57'],['Hot rod','#8a4df0']];
+// state: home, grid, starting, lights, driving, finished, paused
+let run=new Run(course),state='home',mode='race',paint=0,game,prev=0,clock=0;
+let pace=null,rivals=[],pressedAt=null,touch=false,finishHold=0;
+const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('#round').textContent='Daily #'+roundNumber(day);
+$('#date').textContent=new Date(day*86400000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
+$('#name').textContent=course.name;
+$('#details').innerHTML=placeName+'<i></i>'+(course.length*METRES).toFixed(1)+' m<i></i>'+course.turns+' turns';
+const path=course.path, xs=path.map(p=>p.x), zs=path.map(p=>p.z);
+const x0=Math.min(...xs),z0=Math.min(...zs),w=Math.max(...xs)-x0,h=Math.max(...zs)-z0,scale=Math.min(207/w,128/h);
+const point=({x,z})=>[120-(x-x0-w/2)*scale,78-(z-z0-h/2)*scale];
+const shape='M'+path.filter((_,i)=>!(i%3)).map(p=>point(p).map(x=>x.toFixed(1)).join(',')).join(' L')+' Z';
+const [sx,sy]=point(path[0]);
+$('#map').innerHTML='<path d="'+shape+'" stroke="#14243c88" stroke-width="10"/><path d="'+shape+'" stroke="white" stroke-width="5"/>'+course.corners.map(c=>{const [x,y]=point(c);return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="2.6" fill="#ff8a26"/>'}).join('')+'<circle cx="'+sx+'" cy="'+sy+'" r="6.4" fill="#ff452b" stroke="white" stroke-width="2.8"/><circle id="pin" r="6" fill="#ffda39" stroke="#14243c" visibility="hidden"/>';
+function fit(){
+  const title=$('#name'); title.style.transform='';
+  // A long title can stretch innerWidth on phones, so measure the page itself.
+  const width=document.documentElement?.clientWidth||innerWidth,portrait=width<900&&width<innerHeight;
+  const ratio=Math.min(1,(portrait?.84:.425)*width/title.scrollWidth);
+  title.style.transform='skew(-10deg) scaleX('+ratio+')';
+}
+addEventListener('resize',fit);fit();
+function countdown(){
+  const t=Math.max(0,Math.ceil((day+1)*86400-Date.now()/1000));
+  $('#reset b').textContent=new Date(t*1000).toISOString().slice(11,19);
+  if(!t&&state==='home'&&!$('#dialog').open)location.reload();
+}
+setInterval(countdown,1000);countdown();
+function choose(index){
+  paint=index;
+  [...$('#paint').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+}
+garage.forEach(([name,c],i)=>{
+  const b=document.createElement('button');b.style.setProperty('--paint',c);
+  b.title=name;b.setAttribute('aria-label',name);
+  b.onclick=()=>choose(i);$('#paint').append(b);
+});
+choose(0);
+const modal=$('#dialog'),content=$('#content'),keys=new Set();
+const storageKey='apex.v3.'+day,ghostKey='apex.v3.ghost',mutedKey='apex.muted';
+const memory={};
+let persistent=true;
+try{localStorage.setItem("apex.storageCheck","1");localStorage.removeItem("apex.storageCheck")}catch{persistent=false}
+function load(key,fallback){
+  if(!persistent&&key in memory)return memory[key];
+  try{return JSON.parse(localStorage.getItem(key))??memory[key]??fallback}
+  catch{return memory[key]??fallback}
+}
+function save(key,value){
+  memory[key]=value;
+  try{localStorage.setItem(key,JSON.stringify(value));return true}
+  catch{persistent=false;return false}
+}
+let runs=load(storageKey,[]),activeId,attempt=0,muted=load(mutedKey,false),sound,sfx,accum=0;
+let onClose=()=>{};
+function show(html,close=()=>{}){
+  keys.clear();content.innerHTML=html;onClose=close;
+  if(!modal.open)modal.showModal();
+  content.querySelector?.('.primary')?.focus();
+}
+function hide(){modal.close();const action=onClose;onClose=()=>{};action()}
+modal.oncancel=e=>{e.preventDefault();hide()};
+$('#dismiss').onclick=hide;
+const targetParams=new URLSearchParams(location.hash.slice(1));
+const rival=Number(targetParams.get('beat')),sameDay=Number(targetParams.get('day'))===day;
+if(Number.isSafeInteger(rival)&&rival>0&&rival<86400000){
+  $('#target').hidden=false;
+  $('#target').textContent=sameDay?'Time to beat  '+fmt(rival):'That challenge has ended. Try today’s track.';
+}
+function homeUI(){
+  runs=load(storageKey,[]);
+  const left=3-runs.length,b=bestOf(runs);
+  $('#attempts').innerHTML='<i></i>'.repeat(runs.length)+'<i class="left"></i>'.repeat(left)+'<span>'+(left===1?'1 run left':left+' runs left')+'</span>';
+  $('#start span').textContent=left?(left===3?'Start race':'Race again'):'Results';
+  $('#record').hidden=!runs.length||!left;
+  $('#record').textContent=(b==null?'View results':'Best '+fmt(b))+'  ·  Share';
+  $('#start').disabled=$('#practice').disabled=!game;
+  medalUI();
+  if(!persistent){$('#target').hidden=false;$('#target').textContent='Storage unavailable. Runs last only in this tab.'}
+}
+// Your fastest lap today, from practice or a ranked run.
+function readGhost(){
+  const data=load(ghostKey,null);
+  return data?.day===day&&Array.isArray(data.frames)?data:null;
+}
+function medalUI(){
+  const won=pace?medalFor(bestOf(runs),pace.map(m=>m.ms)):-1;
+  $('#medals').innerHTML=pace?[...pace].reverse().map((m,i)=>'<span class="'+(won>=0&&3-i>=won?'won':'')+'" style="--medal:'+m.color+'"><i></i>'+(won>=0&&3-i>=won||m.id!=='apex'?fmt(m.ms).slice(0,-2):'?')+'</span>').join(''):'<span>Setting medal times…</span>';
+}
+// The next medal you have not reached yet.
+function nextMedal(ms){
+  if(!pace)return null;
+  const have=medalFor(ms,pace.map(m=>m.ms));
+  return have<0?pace[3]:have>0?pace[have-1]:null;
+}
+function volume(){
+  const on=!muted&&['driving','lights','finished'].includes(state);
+  sound?.listener.setMasterVolume(on?.65:0);
+  $('#audio use').setAttribute('href',muted?'#mute':'#sound');
+  $('#audio').setAttribute('aria-label',muted?'Enable sound':'Mute sound');
+}
+function initSound(){
+  if(!sound&&(window.AudioContext||window.webkitAudioContext)){
+    try{
+      sound=new GameAudio();sound.init(game.cam,game.cars[paint].container);sfx=new Sfx(sound.listener);
+      sound.listener.context.resume();volume();
+    }catch{sound=sfx=null}
+  }
+  if(sound){
+    const player=game.cars[paint].container;
+    if(sound.target!==player){
+      for(const child of [...sound.target.children])if(child.isAudio||child.type==='Audio'||child.type==='PositionalAudio')player.add(child);
+      sound.target=player;
+    }
+    sound.listener.context.resume();
+  }
+}
+$('#audio').onclick=()=>{muted=!muted;save(mutedKey,muted);if(!muted&&game&&state!=='home')initSound();volume()};
+volume();
+function toHome(){
+  state='home';keys.clear();run=new Run(course);activeId=null;game?.reset();
+  document.body.classList.remove('driving');$('#race').hidden=true;
+  homeUI();volume();countdown();
+}
+const pips=$('#pips');
+pips.innerHTML='<i></i>'.repeat(course.corners.length);
+function setPip(i,name){if(pips.children[i])pips.children[i].className=name}
+function setHud(){
+  $('#time').textContent=fmt(Math.round(run.time*1000));
+  $('#speed b').textContent=Math.round(run.speed*10);
+  $('#progress i').style.width=Math.max(0,run.d/course.length*100)+'%';
+  const [x,y]=point(run);
+  const pin=$('#pin');pin.setAttribute('cx',x);pin.setAttribute('cy',y);
+  pin.setAttribute('visibility',state==='home'?'hidden':'visible');
+}
+function float(text,color){
+  if(!game?.project)return;
+  const [x,y]=game.project(run.x,run.y+1.5,run.z),b=document.createElement('b');
+  b.textContent=text;b.style.color=color;b.style.left=x+'px';b.style.top=y+'px';
+  b.onanimationend=()=>b.remove();$('#floats').append(b);
+}
+function chargeUI(){
+  const el=$('#charge'),on=state==='driving'&&run.drifting;
+  el.hidden=!on;if(!on||!game?.project)return;
+  const [x,y]=game.project(run.x,run.y,run.z);
+  el.style.transform='translate('+(x-32).toFixed(1)+'px,'+(y+34).toFixed(1)+'px)';
+  [...el.children].forEach((bar,i)=>{const lo=i?CHARGE[i-1]:0;bar.style.setProperty('--f',Math.max(0,Math.min(100,(run.charge-lo)/(CHARGE[i]-lo)*100))+'%')});
+}
+function grid(next=mode){
+  if(dayKey()!==day){location.reload();return}
+  mode=next;homeUI();
+  if(mode==='race'&&runs.length>=3)return results();
+  run=new Run(course);attempt=runs.length+1;state='grid';keys.clear();pressedAt=null;accum=0;game.reset();
+  $('#race').hidden=false;document.body.classList.add('driving');
+  $('#retryKey').hidden=mode!=='practice';
+  $('#trial').textContent=mode==='practice'?'Practice':'Ranked run '+attempt+' / 3';
+  const own=readGhost(),goal=nextMedal(own?.ms??null);
+  rivals=[own&&{...own,rate:1,color:0x6ff4ff,label:'your best'},goal&&{...goal,label:goal.label}];
+  $('#best').textContent=[own&&'Best '+fmt(own.ms),goal&&goal.label+' '+fmt(goal.ms).slice(0,-2)].filter(Boolean).join('   ')||course.name;
+  $('#prompt').textContent=touch||matchMedia('(pointer: coarse)').matches?'Tap Drift to start':'Press ↑ or W';
+  $('#prompt').classList.add('hint');
+  $('#hint').textContent=mode==='race'?'This run counts once the lights start.':'Practise as much as you like. Clip the '+apex.many+', drift the tight corners.';
+  $('#lights').hidden=true;$('#delta').className='';$('#floats').innerHTML='';
+  for(let i=0;i<course.corners.length;i++)setPip(i,'');
+  setHud();initSound();
+}
+function locked(callback){
+  return navigator.locks?.request?navigator.locks.request(storageKey,callback):callback();
+}
+const LIGHTS=1.8;
+function lights(){
+  state='lights';clock=LIGHTS;accum=0;pressedAt=null;prev=performance.now();
+  $('#prompt').classList.remove('hint');$('#prompt').textContent='';
+  $('#hint').textContent=touch?'Tap Drift as the lights go green for a perfect launch':'Let go, then hit the gas as the lights go green';
+  $('#lights').hidden=false;$('#lights').className='';[...$('#lights').children].forEach(l=>l.className='');
+  volume();
+}
+function start(){
+  if(state!=='grid')return;
+  if(mode==='practice'){lights();return}
+  state='starting';
+  locked(()=>{
+    if(state!=='starting')return;
+    if(dayKey()!==day){location.reload();return}
+    activeId=Date.now()+'-'+Math.random().toString(36).slice(2);
+    const next=reserve(load(storageKey,[]),activeId);
+    if(!next){toHome();results();return}
+    runs=next;save(storageKey,runs);
+    attempt=runs.length;$('#trial').textContent='Ranked run '+attempt+' / 3';
+    lights();
+  });
+}
+// Press the gas within a sixth of a second of green for a perfect launch.
+function launch(offset){
+  const miss=Math.abs(offset),grade=miss<=.16?2:miss<=.34?1:0;
+  pressedAt='used';
+  if(!grade)return;
+  run.launch(grade);sfx?.boost(grade);game.event({type:'boost',tier:grade===2?2:1},run);
+  float(grade===2?'Perfect launch!':'Good launch',grade===2?'#ff9d2e':'#4cc3ff');
+}
+function gasPressed(){
+  if(state==='lights')pressedAt=clock;
+  else if(state==='driving'&&pressedAt!=='used'&&run.time<.34)launch(run.time);
+}
+function finish(){
+  state='finished';keys.clear();finishHold=1.1;
+  const ms=Math.round(run.time*1000),cones=run.cones.join(''),own=readGhost();
+  const better=!own||ms<own.ms,medal=pace?medalFor(ms,pace.map(m=>m.ms)):-1;
+  game.event({type:'finish'},run);sfx?.medal(better||medal>=0&&medal<3);
+  $('#prompt').textContent=fmt(ms);$('#prompt').classList.add('hint');$('#hint').textContent='';
+  if(better&&run.frames.length<4000)save(ghostKey,{day,ms,cones,frames:run.frames,splits:run.splits});
+  const done=()=>{volume();results(ms,own?.ms??null,cones)};
+  if(mode==='practice'){pending=done;return}
+  locked(()=>{
+    runs=load(storageKey,[]);
+    const item=runs.find(r=>r.id===activeId);
+    if(item){item.ms=ms;item.cones=cones;save(storageKey,runs)}
+    pending=done;
+  });
+}
+let pending=null;
+const coneRow=cones=>'<div class="cones">'+[...cones].map(c=>'<i class="'+(c==='1'?'hit':'')+'"></i>').join('')+'<span>'+[...cones].filter(c=>c==='1').length+' / '+cones.length+' apexes</span></div>';
+// score is set right after a lap. Without it this is the day's summary.
+function results(score,previous,cones){
+  runs=load(storageKey,[]);
+  const practised=score!=null&&mode==='practice',best=bestOf(runs),left=3-runs.length,shown=score??best;
+  const medal=pace?medalFor(shown,pace.map(m=>m.ms)):-1,goal=nextMedal(shown);
+  const headline=score!=null?(previous==null||score<previous?(previous==null?'Lap complete':'New best!'):'Lap complete'):left?'Your laps':'Daily results';
+  const notes=[];
+  if(score!=null&&previous!=null)notes.push(score===previous?'You matched your best.':(Math.abs(previous-score)/1000).toFixed(3)+' s '+(score<previous?'faster than':'behind')+' your best.');
+  if(goal&&shown!=null)notes.push(((shown-goal.ms)/1000).toFixed(2)+' s to '+goal.label+'.');
+  if(!practised&&sameDay&&rival>0&&best!=null)notes.push(best<rival?'You beat your friend by '+((rival-best)/1000).toFixed(3)+' s.':best===rival?'You tied your friend.':'Your friend is '+((best-rival)/1000).toFixed(3)+' s ahead.');
+  const row=cones??runs.find(r=>r.ms!=null&&r.ms===best)?.cones;
+  show('<h2>'+headline+'</h2><div>'+(practised?'Practice · ':'')+course.name+' · #'+roundNumber(day)+'</div><div id="score">'+(shown==null?'No time':fmt(shown))+'</div>'+
+    (medal>=0?'<div class="medal-line" style="--medal:'+pace[medal].color+'"><i class="disc"></i>'+pace[medal].label+' medal</div>':'')+
+    (row?coneRow(row):'')+
+    (notes.length?'<p>'+notes.join(' ')+'</p>':'')+
+    (practised?'':[0,1,2].map(i=>'<div class="row '+(best!=null&&runs[i]?.ms===best?'winner':'')+'"><span>Run '+(i+1)+'</span><b>'+(runs[i]?fmt(runs[i].ms):'—')+'</b></div>').join(''))+
+    (practised?'<button class="primary" id="again">Again (R)</button>'+(left?'<button class="secondary" id="ranked">Start ranked run '+(runs.length+1)+'</button>':''):
+      (left?'<button class="primary" id="again">Start run '+(runs.length+1)+'</button>':'<p>All three runs used. The next track opens somewhere else in the house at midnight UTC. Practice stays open.</p>')+
+      '<button class="'+(left?'secondary':'primary')+'" id="share">Share result</button><div id="copy"></div>'),()=>{toHome();setHud()});
+  const go=next=>()=>{onClose=()=>{};modal.close();grid(next)};
+  if($('#again'))$('#again').onclick=go(practised?'practice':'race');
+  if($('#ranked'))$('#ranked').onclick=go('race');
+  if($('#share'))$('#share').onclick=share;
+}
+async function share(){
+  const best=bestOf(runs);
+  const url=/^https?:$/.test(location.protocol)&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+    ?location.origin+location.pathname+'#day='+day+(best!=null?'&beat='+best:''):'';
+  const text=shareText(course,runs,pace?pace.map(m=>m.ms):[],url);
+  if(navigator.share){
+    try{await navigator.share({title:'Apex Daily',text});return}
+    catch(err){if(err.name==='AbortError')return}
+  }
+  try{await navigator.clipboard.writeText(text);$('#share').textContent='Copied to clipboard'}
+  catch{
+    $('#copy').innerHTML='<textarea readonly aria-label="Copy your result"></textarea>';
+    const area=$('#copy textarea');area.value=text;area.select();
+  }
+}
+function pause(){
+  if(state==='grid'||state==='starting'){toHome();setHud();return}
+  if(!['driving','lights'].includes(state))return;
+  const before=state;state='paused';volume();
+  const ranked=mode==='race';
+  show('<h2>Paused</h2><p>'+(ranked?'Ranked run '+attempt+' of 3':'Practice')+' · '+fmt(Math.round(run.time*1000))+'</p><button class="primary" id="resume">Resume</button>'+(ranked?'':'<button class="secondary" id="restart">Restart (R)</button>')+'<button class="text" id="quit">'+(ranked?'Retire this run':'Leave practice')+'</button>',()=>{
+    prev=performance.now();state=before;volume();
+  });
+  $('#resume').onclick=hide;
+  const leave=action=>{onClose=()=>{};modal.close();action()};
+  if(!ranked)$('#restart').onclick=()=>leave(()=>grid('practice'));
+  $('#quit').onclick=()=>{
+    if(!ranked)return leave(()=>{toHome();setHud()});
+    $('#quit').textContent='Confirm retirement · counts as DNF';
+    $('#quit').onclick=()=>leave(()=>{state='finished';results()});
+  };
+}
+$('#stop').onclick=pause;
+$('#record').onclick=()=>results();
+$('#start').onclick=()=>grid('race');
+$('#practice').onclick=()=>grid('practice');
+$('#how').onclick=()=>{
+  show('<h2>How to play</h2><p>Toy cars, one new track a day, laid out somewhere different around the house. Everyone gets the same one. Practise freely, then set your fastest lap in three ranked runs.</p><div class="row">Accelerate <b>↑ / W</b></div><div class="row">Steer <b>← → / A D</b></div><div class="row">Brake <b>↓ / S</b></div><div class="row">Drift <b>Hold Space</b></div><div class="row">Restart practice <b>R</b></div><div class="row">Pause <b>Esc</b></div>'+
+  '<p><b>Launch.</b> Hit the gas just as the lights go green.</p><p><b>Clip the '+apex.many+'.</b> Each one marks an apex and gives you a nudge of speed.</p><p><b>Drift the tight corners.</b> The longer you hold a slide, the bigger the boost: blue, orange, purple. Let go when your nose points at the exit.</p><p><b>Stay out of the '+course.setting.slow+'.</b> It slows you down, and hitting the '+course.setting.barrier+' hard loses your boost.</p><p>On touchscreens the gas is automatic. Gamepads work too: right trigger, left trigger, and A to drift.</p><p>A ranked run counts once the lights start. Quitting or reloading then is a DNF. Runs are stored in this browser.</p><button class="primary" id="ok">Got it</button>');
+  $('#ok').onclick=hide;
+};
+$('#stats').onclick=()=>{
+  let played=0,finished=0,streak=0,keep=true,total=0;
+  for(let i=0;i<30;i++){
+    const entries=load('apex.v3.'+(day-i),i?load('apex.v2.'+(day-i),[]):[]);
+    if(entries.length)played++;
+    total+=entries.filter(e=>e.ms!=null).length;
+    if(bestOf(entries)!=null){finished++;if(keep)streak++}
+    else if(i>0)keep=false;
+  }
+  show('<h2>Last 30 days</h2>'+[['Days raced',played],['Tracks finished',finished],['Current streak',streak+' days'],['Laps finished',total],['Today’s best',bestOf(runs)==null?'—':fmt(bestOf(runs))]].map(([a,b])=>'<div class="row">'+a+'<b>'+b+'</b></div>').join('')+'<p>Saved in this browser.</p>'+(runs.length?'<button class="secondary" id="view">Today’s results</button>':''));
+  if(runs.length)$('#view').onclick=()=>results();
+};
+function press(k,button=false){
+  if(modal.open)return;
+  const fresh=!keys.has(k);keys.add(k);
+  if(button)touch=true;
+  const gas=k==='ArrowUp'||k==='KeyW'||button&&(k==='Space'||k==='ArrowDown');
+  if(!gas||!fresh)return;
+  if(state==='grid')start();else gasPressed();
+}
+const drivingKeys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space'];
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.code==='KeyR'&&!e.repeat&&mode==='practice'&&(modal.open?$('#again')||$('#restart'):['driving','lights','finished'].includes(state))){
+    onClose=()=>{};if(modal.open)modal.close();pending=null;grid('practice');return;
+  }
+  // A key still held from driving must not press the button that just took focus.
+  if(modal.open){if(e.repeat&&(e.code==='Space'||e.code==='Enter'))e.preventDefault();return}
+  if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat)pause();return}
+  if(state==='home')return;
+  if(drivingKeys.includes(e.code)){e.preventDefault();if(!e.repeat){touch=false;press(e.code)}}
+});
+addEventListener('keyup',e=>keys.delete(e.code));
+for(const button of document.querySelectorAll('[data-key]')){
+  const k=button.dataset.key;
+  button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture(e.pointerId);button.classList.add('active');press(k,true)};
+  button.onlostpointercapture=button.onpointerup=button.onpointercancel=()=>{keys.delete(k);button.classList.remove('active')};
+  button.oncontextmenu=e=>e.preventDefault();
+}
+addEventListener('blur',()=>{keys.clear();if(state==='driving'||state==='lights')pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(state==='driving'||state==='lights'))pause()});
+addEventListener('storage',e=>{if(state==='home'&&e.key===storageKey)homeUI()});
+let padHeld=false;
+function readInput(){
+  const has=(...k)=>k.some(x=>keys.has(x));
+  let x=Number(has('ArrowRight','KeyD'))-Number(has('ArrowLeft','KeyA')),brake=Number(has('ArrowDown','KeyS')),gas=Number(has('ArrowUp','KeyW')),slide=has('Space');
+  const pad=navigator.getGamepads?.()?.find?.(Boolean);
+  if(pad){
+    const axis=pad.axes[0]||0,rt=pad.buttons[7]?.value||0,lt=pad.buttons[6]?.value||0;
+    if(Math.abs(axis)>.12)x=axis;
+    if(rt>.1)gas=rt;if(lt>.1)brake=lt;
+    slide||=!!(pad.buttons[0]?.pressed||pad.buttons[5]?.pressed);
+    if(rt>.3&&!padHeld&&!modal.open){padHeld=true;touch=false;if(state==='grid')start();else gasPressed()}
+    if(rt<.15)padHeld=false;
+  }
+  if(touch&&!brake)gas=1;
+  return {x,z:brake?-brake:gas,slide};
+}
+function onEvent(e){
+  game.event(e,run);
+  if(e.type==='cone'){setPip(e.index,'hit');sfx?.cone(e.streak);float(e.streak>1?'Apex ×'+e.streak:'Apex','#ffd23c')}
+  else if(e.type==='miss')setPip(e.index,'miss');
+  else if(e.type==='charge')sfx?.charge(e.tier);
+  else if(e.type==='boost'){sfx?.boost(e.tier);float(['Boost','Big boost','Mega boost'][e.tier-1],['#4cc3ff','#ff9d2e','#d993ff'][e.tier-1])}
+  else if(e.type==='wall')sound?.playImpact(Math.min(6,e.force*.6));
+  else if(e.type==='land')sfx?.land();
+  else if(e.type==='split'){
+    const rival=rivals.find(Boolean),theirs=rival?.splits?.[e.index];
+    if(theirs==null||e.index%2===0&&course.corners.length>7)return;
+    const gap=run.splits[e.index]-theirs,el=$('#delta');
+    el.innerHTML=gapText(gap)+'<small>vs '+rival.label+'</small>';
+    el.className='';void el.offsetWidth;el.className='show '+(gap<=0?'ahead':'behind');
+  }
+}
+function step(dt){
+  const input=readInput();
+  if(state==='lights'){
+    const before=clock,gap=LIGHTS/3,lit=Math.min(3,Math.floor((LIGHTS-clock)/gap)+1);
+    clock-=dt;
+    [...$('#lights').children].forEach((l,i)=>{if(i<lit&&l.className!=='on'){l.className='on';sfx?.light()}});
+    if(clock>0)return;
+    state='driving';dt=-clock;clock=0;
+    $('#lights').className='go';$('#prompt').textContent='Go!';$('#hint').textContent='';sfx?.go();
+    if(typeof pressedAt==='number'&&(input.z>0||touch))launch(pressedAt);
+  }
+  if(state==='finished'&&pending){
+    // Let the car roll through the line before the results appear.
+    const ease=Math.exp(-dt*2.4);
+    run.x+=run.vx*dt;run.z+=run.vz*dt;run.vx*=ease;run.vz*=ease;run.speed*=ease;
+    sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,0,0);
+    finishHold-=dt;if(finishHold<=0){const done=pending;pending=null;done()}
+    return;
+  }
+  if(state!=='driving')return;
+  if(run.time>.7){$('#prompt').textContent='';$('#lights').hidden=true}
+  accum+=dt;
+  while(accum>=tick&&!run.finished){
+    run.step(input);accum-=tick;
+    if(run.events.length)for(const e of run.events.splice(0))onEvent(e);
+  }
+  sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,input.z,run.air?0:game.cars?.[paint]?.driftIntensity??0);
+  setHud();
+  if(run.finished)finish();
+}
+function render(t){
+  const dt=Math.min(.25,Math.max(0,(t-prev)*.001));prev=t;
+  step(dt);
+  game.draw({run,racing:state!=='home',moving:state==='driving',t:motion?t*.001:0,dt:state==='paused'?0:dt,rivals:state==='driving'?rivals:[],paint});
+  chargeUI();
+  requestAnimationFrame(render);
+}
+// Work out medal times in small slices so the title screen stays smooth.
+function setPace(){
+  const job=search(course);
+  (function slice(){
+    if(state==='driving'||state==='lights')return setTimeout(slice,400);
+    const until=performance.now()+7;let step;
+    do step=job.next();while(!step.done&&performance.now()<until);
+    if(!step.done)return setTimeout(slice,4);
+    if(step.value){pace=medalsFrom(step.value);medalUI()}
+  })();
+}
+world($('#scene'),course).then(value=>{
+  game=value;homeUI();requestAnimationFrame(render);setPace();
+}).catch(err=>{console.error(err);$('#start span').textContent='3D unavailable';$('#target').hidden=false;$('#target').textContent='Open in a browser with WebGL 2 enabled.'});
+
+
