@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "apex-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    // Put the id that `npx wrangler d1 create apex` prints here before the first deploy. `wrangler dev` does not need it.
+    {
+      "binding": "DB",
+      "database_name": "apex",
+      "database_id": "79628faf-d6a9-42f3-bd59-be0da173f263",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "vars": {
+    // "on": the server drives every tape through the game's physics and times the lap itself. Needs the Workers Paid plan,
+    //       because a lap takes more than the 10 ms of CPU that the free plan allows.
+    // "off": the browser's time is taken as it is. For trying things out on the free plan only.
+    "VERIFY": "off",
+  },
+  // Each address may post 20 times a minute.
+  "ratelimits": [
+    {
+      "name": "LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 20, "period": 60 },
+    },
+  ],
+}

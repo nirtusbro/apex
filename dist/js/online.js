@@ -1,0 +1,31 @@
+// Talks to the leaderboard server in server/. All of it is optional: with no address the game plays as it always has.
+import {RULES} from './replay.js';
+
+// The address of the Worker once it is deployed, such as https://apex-api.example.workers.dev. Empty means no leaderboards.
+const LIVE = 'https://apex-api.vojinp13.workers.dev';
+// A copy of the game served from this computer talks to `npm run dev` in server/.
+const API = ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname) ? 'http://localhost:8787' : LIVE;
+export const online = !!API;
+
+async function call(path, body) {
+  const reply = await fetch(API + path, {signal: AbortSignal.timeout(10000),
+    ...body && {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}});
+  const data = await reply.json();
+  // 409: this copy of the game and the server disagree about the track or the rules. 422: the lap was refused.
+  if (!reply.ok) throw Object.assign(Error(data.error), {status: reply.status});
+  return data;
+}
+
+// A board comes back as {total, top: [{rank, name, ms, you}], me: {rank, ms} or null}. `me` is the id the server gave this player.
+export const board = (course, me) => call('/v1/boards/' + course.id + '?seed=' + course.day + '&rules=' + RULES + (me ? '&me=' + me : ''));
+// Post a lap. The answer is the board, with `id` and whether this lap `improved` the player's time on it.
+export const submit = (course, {key, name}, {ms, log}) => call('/v1/laps', {map: course.id, seed: course.day, rules: RULES, key, name, ms, log});
+export const rename = ({key, name}) => call('/v1/players', {key, name});
+
+// A name as it will be shown, or null if it will not do. The server applies the same rule.
+export function nameOf(text) {
+  const name = typeof text === 'string' ? text.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
+  return /^[\p{L}\p{N} _.-]{2,16}$/u.test(name) ? name : null;
+}
+// Whoever holds this is the player. It never leaves the browser except to the server.
+export const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');

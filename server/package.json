@@ -1,0 +1,13 @@
+{
+  "name": "apex-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply apex --local && wrangler dev",
+    "deploy": "wrangler d1 migrations apply apex --remote && wrangler deploy",
+    "test": "node test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.172.1"
+  }
+}

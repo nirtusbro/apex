@@ -1,0 +1,113 @@
+// The leaderboard server: a Cloudflare Worker with a D1 database. It shares the game's own track and physics code,
+// so it can drive a posted lap again and time it itself.
+//
+//   GET  /v1/boards/:map?seed=&rules=&me=   the fastest laps on a map, and where `me` stands
+//   POST /v1/laps      {map, seed, rules, key, name, ms, log}   post a lap, get the board back
+//   POST /v1/players   {key, name}                              change a name
+import {mapById} from '../../dist/js/maps.js';
+import {RULES, check, replay} from '../../dist/js/replay.js';
+import {nameOf} from '../../dist/js/online.js';
+
+const TOP = 20, MOST = 400000;   // rows on a board, and the most characters in a post
+// The game is a static page that anyone may host, and nothing here uses cookies, so every origin is welcome.
+const CORS = {'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400'};
+const json = (data, status = 200) => new Response(JSON.stringify(data), {status, headers: {...CORS, 'content-type': 'application/json', 'cache-control': 'no-store'}});
+class Refusal extends Error { constructor(status, message) { super(message); this.status = status; } }
+const refuse = (status, message) => { throw new Refusal(status, message); };
+
+// Tracks are laid out the first time someone posts a lap on them, then kept for as long as this instance lives.
+const courses = new Map();
+const courseOf = id => { if (!courses.has(id)) courses.set(id, mapById(id)); return courses.get(id); };
+
+// A changed track or a changed driving model gets a board of its own.
+function boardOf(map, seed, rules) {
+  if (typeof map !== 'string' || !/^[a-z]{1,24}$/.test(map) || !Number.isSafeInteger(seed) || !Number.isSafeInteger(rules)) refuse(400, 'No such board');
+  return map + '/' + seed + '/' + rules;
+}
+// Players are known by a hash of their key, so the database never holds anything that could post as them.
+async function idOf(key) {
+  if (typeof key !== 'string' || !/^[\w-]{16,64}$/.test(key)) refuse(400, 'No key');
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  return [...new Uint8Array(hash)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function posted(request, env) {
+  if (env.LIMIT && !(await env.LIMIT.limit({key: request.headers.get('cf-connecting-ip') ?? 'local'})).success) refuse(429, 'Too many posts. Try again in a minute.');
+  if (Number(request.headers.get('content-length')) > MOST) refuse(413, 'Too long');
+  const text = await request.text();
+  if (text.length > MOST) refuse(413, 'Too long');
+  let body;
+  try { body = JSON.parse(text); } catch { refuse(400, 'Not JSON'); }
+  if (!body || typeof body !== 'object') refuse(400, 'Not JSON');
+  return body;
+}
+const enrol = (db, id, name) => db.prepare('INSERT INTO players (id, name, joined) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name')
+  .bind(id, name ?? refuse(400, 'Names are 2 to 16 letters, digits or spaces'), Date.now()).run();
+
+// Laps set earlier come first among equal times.
+async function standing(db, board, me) {
+  const [top, total, mine] = await db.batch([
+    db.prepare('SELECT l.player, p.name, l.ms FROM laps l JOIN players p ON p.id = l.player WHERE l.board = ? ORDER BY l.ms, l.at LIMIT ?').bind(board, TOP),
+    db.prepare('SELECT COUNT(*) AS n FROM laps WHERE board = ?').bind(board),
+    db.prepare('SELECT l.ms, 1 + (SELECT COUNT(*) FROM laps o WHERE o.board = l.board AND (o.ms < l.ms OR o.ms = l.ms AND o.at < l.at)) AS rank FROM laps l WHERE l.board = ? AND l.player = ?').bind(board, me),
+  ]);
+  return {total: total.results[0].n, top: top.results.map((r, i) => ({rank: i + 1, name: r.name, ms: r.ms, you: r.player === me})), me: mine.results[0] ?? null};
+}
+
+async function postLap(request, env) {
+  const {map, seed, rules, key, name, ms, log} = await posted(request, env), board = boardOf(map, seed, rules);
+  if (!Number.isSafeInteger(ms) || ms < 1) refuse(400, 'No time');
+  let ticks;
+  try { ticks = check(log); } catch { refuse(422, 'That is not a lap'); }
+  const driven = env.VERIFY !== 'off', course = driven ? courseOf(map) : null;
+  // The game and this server have to agree on the track and the rules, or the tape means something else here.
+  if (rules !== RULES || driven && course?.day !== seed) refuse(409, 'The game has been updated. Reload it to post times.');
+  const db = env.DB, id = await idOf(key);
+  await enrol(db, id, nameOf(name));
+  const old = await db.prepare('SELECT ms FROM laps WHERE board = ? AND player = ?').bind(board, id).first();
+  let improved = false;
+  // A lap that claims no improvement is not worth driving.
+  if (!old || ms < old.ms) {
+    let time = ms, cones = '';
+    if (driven) {
+      let run;
+      try { run = replay(course, log); } catch { refuse(422, 'That lap does not finish here'); }
+      time = Math.round(run.time * 1000); cones = run.cones.join('');
+    } else if (ms > Math.ceil(ticks * 1000 / 120) || ms < (ticks - 1) * 1000 / 120 - 1) refuse(422, 'That is not a lap');   // the line is crossed during the last tick
+    if (!old || time < old.ms) {
+      await db.prepare('INSERT INTO laps (board, player, ms, cones, checked, log, at) VALUES (?, ?, ?, ?, ?, ?, ?) ' +
+        'ON CONFLICT (board, player) DO UPDATE SET ms = excluded.ms, cones = excluded.cones, checked = excluded.checked, log = excluded.log, at = excluded.at WHERE excluded.ms < laps.ms')
+        .bind(board, id, time, cones, driven ? 1 : 0, JSON.stringify(log), Date.now()).run();
+      improved = true;
+    }
+  }
+  return json({id, improved, ...await standing(db, board, id)});
+}
+
+async function route(request, env) {
+  const url = new URL(request.url), {pathname} = url, post = request.method === 'POST', get = request.method === 'GET';
+  if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
+  if (get && pathname === '/') return json({game: 'Apex Daily', rules: RULES, checks: env.VERIFY !== 'off'});
+  const map = pathname.match(/^\/v1\/boards\/([^/]+)$/)?.[1];
+  if (get && map) {
+    const number = k => url.searchParams.get(k) === null ? NaN : Number(url.searchParams.get(k)), me = url.searchParams.get('me');
+    return json(await standing(env.DB, boardOf(map, number('seed'), number('rules')), /^[0-9a-f]{32}$/.test(me) ? me : ''));
+  }
+  if (post && pathname === '/v1/laps') return postLap(request, env);
+  if (post && pathname === '/v1/players') {
+    const {key, name} = await posted(request, env), id = await idOf(key);
+    await enrol(env.DB, id, nameOf(name));
+    return json({id, name: nameOf(name)});
+  }
+  refuse(404, 'Nothing here');
+}
+
+export default {
+  async fetch(request, env) {
+    try { return await route(request, env); }
+    catch (e) {
+      if (e instanceof Refusal) return json({error: e.message}, e.status);
+      console.error(e);
+      return json({error: 'The leaderboard tripped over. Try again.'}, 500);
+    }
+  },
+};

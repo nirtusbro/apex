@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {availableParallelism} from 'node:os';
 import {generate, DAILY, LONG, dayKey, fmt, gapText, reserve, bestOf, shareText, medalFor, KERB, WALL} from './dist/js/course.js';
-import {mapPack} from './dist/js/maps.js';
+import {mapPack, mapById} from './dist/js/maps.js';
 import {SETTINGS, settingOf} from './dist/js/settings.js';
 import {Run, tick} from './dist/js/physics.js';
-import {bestLap, medalsFrom, human} from './dist/js/bot.js';
+import {bestLap, medalsFrom, human, decide} from './dist/js/bot.js';
+import {Tape, snap, replay} from './dist/js/replay.js';
 
 const day = dayKey(Date.UTC(2026, 11, 28)), DAYS = 366;
 const coneCount = run => run.cones.reduce((a, b) => a + b);
@@ -102,6 +103,22 @@ if (!isMainThread) {
   assert.equal(pack.filter(m => m.bridges.length).length, 1);
   // Laps set on the attic when it was the practice track still count.
   assert.equal(pack[5].day, -23); assert.equal(pack[5].length.toFixed(6), '562.128059');
+
+  // The leaderboard server lays out one map at a time, and must get the same track.
+  for (const m of pack) assert.deepEqual(mapById(m.id).path, m.path);
+  assert.equal(mapById('cellar'), null);
+  // A tape of a lap drives the same lap again. This driver steers by degrees, as a gamepad does, and launches late.
+  const taped = new Run(pack[5]), tape = new Tape(), memo = {};
+  while (!taped.finished && taped.time < 120) {
+    if (taped.ticks === 12) { taped.launch(2); tape.launch(12, 2); }
+    const a = decide(taped, {wide: 1.2, apex: 2.3, exit: 1.2, look: .42, gain: 1.4, damp: .2, pace: 4.2, brake: .4, drift: true, early: .2, release: .4}, taped.next, memo);
+    const input = {x: snap(a.x), z: snap(a.z), slide: a.slide};
+    tape.add(input); taped.step(input); taped.events.length = 0;
+  }
+  const again = replay(pack[5], JSON.parse(JSON.stringify(tape.log)));
+  assert.ok(taped.finished && tape.steps.length > 4000); assert.equal(again.time, taped.time); assert.deepEqual(again.cones, taped.cones);
+  // Pins that lap. If the time moves, the driving model changed: raise RULES in replay.js, then put the new time here.
+  assert.equal(Math.round(taped.time * 1000), 46218, 'The driving model changed. Raise RULES in replay.js.');
 
   // Drift boost needs a real slide: tapping it in a straight line gives nothing.
   const flat = {path: Array.from({length: 2000}, (_, i) => ({x: 0, z: i * .5, a: 0, k: 0})), step: .5, length: 1000, kerb: KERB, wall: WALL, corners: [], ground: () => 0, at: (d, o = 0) => ({x: -o, z: d, a: 0, k: 0})};

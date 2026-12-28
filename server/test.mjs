@@ -1,0 +1,112 @@
+// Runs the Worker in Node against a real SQLite database. No Cloudflare account, no network.
+import assert from 'node:assert/strict';
+import {database} from './d1.mjs';
+import worker from './src/index.js';
+import {mapPack} from '../dist/js/maps.js';
+import {Run} from '../dist/js/physics.js';
+import {decide} from '../dist/js/bot.js';
+import {Tape, snap, RULES, check, replay} from '../dist/js/replay.js';
+
+// A lap by a keyboard driver, taped the way main.js tapes one. `pace` sets how hard it pushes.
+function lap(course, pace = 4.2) {
+  const run = new Run(course), tape = new Tape(), memo = {};
+  const plan = {wide: 1.2, apex: 2.3, exit: 1.2, look: .42, gain: 1.4, damp: .2, pace, brake: .4, drift: false, early: .2, release: .4};
+  run.launch(2); tape.launch(0, 2);
+  while (!run.finished && run.time < 120) {
+    const a = decide(run, plan, run.next, memo), input = {x: snap(Math.abs(a.x) > .3 ? Math.sign(a.x) : 0), z: a.z, slide: a.slide};
+    tape.add(input); run.step(input); run.events.length = 0;
+  }
+  assert.ok(run.finished, course.name + ' was not finished');
+  return {ms: Math.round(run.time * 1000), log: JSON.parse(JSON.stringify(tape.log))};
+}
+
+const env = {DB: database(), VERIFY: 'on'};
+const call = async (path, body, e = env) => {
+  const reply = await worker.fetch(new Request('https://api.test' + path, body && {method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body)}), e);
+  assert.equal(reply.headers.get('access-control-allow-origin'), '*');
+  return {status: reply.status, ...await reply.json()};
+};
+const pack = mapPack(), [bathroom, kitchen] = pack;
+const keys = {ada: 'a'.repeat(32), ben: 'b'.repeat(32), cy: 'c'.repeat(32)};
+const post = (course, who, {ms, log}, more = {}) => call('/v1/laps', {map: course.id, seed: course.day, rules: RULES, key: keys[who], name: who, ms, log, ...more});
+const boardOf = (course, me = '') => call('/v1/boards/' + course.id + '?seed=' + course.day + '&rules=' + RULES + '&me=' + me);
+
+// A tape drives the same lap again, on every map.
+const laps = pack.map(c => lap(c));
+pack.forEach((c, i) => assert.equal(Math.round(replay(c, laps[i].log).time * 1000), laps[i].ms, c.name));
+
+assert.deepEqual(await boardOf(bathroom), {status: 200, total: 0, top: [], me: null});
+const quick = laps[0], slow = lap(bathroom, 3.4);
+assert.ok(slow.ms > quick.ms + 500);
+
+// First lap goes on the board, timed by the server.
+let r = await post(bathroom, 'ada', slow);
+assert.equal(r.status, 200); assert.equal(r.improved, true); assert.match(r.id, /^[0-9a-f]{32}$/);
+assert.deepEqual(r.top, [{rank: 1, name: 'ada', ms: slow.ms, you: true}]); assert.deepEqual(r.me, {ms: slow.ms, rank: 1});
+const ada = r.id;
+// The key is never stored, only what it hashes to.
+assert.ok(!JSON.stringify(env.DB.raw.prepare('SELECT * FROM players').all()).includes(keys.ada));
+
+// A faster driver goes ahead. Each player sees their own row marked.
+r = await post(bathroom, 'ben', quick);
+assert.deepEqual(r.top.map(t => [t.rank, t.name, t.you]), [[1, 'ben', true], [2, 'ada', false]]); assert.equal(r.total, 2);
+r = await boardOf(bathroom, ada);
+assert.deepEqual(r.me, {ms: slow.ms, rank: 2}); assert.deepEqual(r.top.map(t => t.you), [false, true]);
+// Equal times: whoever set it first stays ahead.
+r = await post(bathroom, 'cy', quick);
+assert.deepEqual(r.top.map(t => t.name), ['ben', 'cy', 'ada']); assert.deepEqual(r.me, {ms: quick.ms, rank: 2});
+
+// The time on the board is the one the server drove, whatever the browser says.
+r = await post(kitchen, 'ada', {ms: 5000, log: laps[1].log});
+assert.equal(r.improved, true); assert.equal(r.top[0].ms, laps[1].ms);
+assert.equal(env.DB.raw.prepare('SELECT checked FROM laps WHERE board = ?').get('kitchen/' + kitchen.day + '/' + RULES).checked, 1);
+// A slower lap changes nothing, and neither does a faster claim on a tape that is not faster.
+r = await post(bathroom, 'ben', slow); assert.equal(r.improved, false); assert.equal(r.me.ms, quick.ms);
+r = await post(bathroom, 'ben', {ms: 1000, log: slow.log}); assert.equal(r.improved, false); assert.equal(r.me.ms, quick.ms);
+// Improving replaces the old lap: one row a player on a board.
+r = await post(bathroom, 'ada', quick); assert.equal(r.improved, true); assert.equal(r.total, 3); assert.equal(r.me.ms, quick.ms);
+assert.equal(r.me.rank, 3, 'a lap set later goes behind the same time set earlier');
+
+// A tape from another track does not finish here.
+r = await post(bathroom, 'ada', {ms: 20000, log: laps[1].log}); assert.equal(r.status, 422);
+// Tapes that are not tapes never reach the physics.
+const steps = quick.log.steps;
+for (const log of [null, {}, {steps: []}, {steps: [1, 0, 0]}, {steps: [1, 0, 101, 0]}, {steps: [1, .5, 0, 0]}, {steps: [0, 0, 0, 0]}, {steps: [1, 0, 0, 2]}, {steps: [1e9, 0, 100, 0]},
+  {steps, launch: [0, 3]}, {steps, launch: [10, 1]}, {steps, launch: [30, 2]}, {steps, launch: [41, 1]}, {steps, launch: 'now'}])
+  assert.equal((await post(bathroom, 'ada', {ms: 20000, log})).status, 422, JSON.stringify(log).slice(0, 60));
+// A late launch that fits its window is fine.
+for (const launch of [null, [0, 1], [19, 2], [20, 1], [40, 1]]) assert.equal(check({steps, launch}), check(quick.log));
+
+// A copy of the game with another track or other rules is told to reload.
+assert.equal((await post(bathroom, 'ada', quick, {seed: -999})).status, 409);
+assert.equal((await post(bathroom, 'ada', quick, {rules: RULES + 1})).status, 409);
+assert.equal((await post(bathroom, 'ada', quick, {map: 'cellar'})).status, 409);
+// Bad posts.
+assert.equal((await post(bathroom, 'ada', quick, {key: 'short'})).status, 400);
+assert.equal((await post(bathroom, 'ada', quick, {ms: 'fast'})).status, 400);
+for (const name of ['', 'x', '<b>bold</b>', 'seventeen letters', 7, null]) assert.equal((await post(bathroom, 'ada', quick, {name})).status, 400, String(name));
+assert.equal((await call('/v1/laps', '{')).status, 400);
+assert.equal((await call('/v1/laps', JSON.stringify({pad: 'x'.repeat(400000)}))).status, 413);
+assert.equal((await call('/v1/boards/bathroom')).status, 400);
+assert.equal((await call('/v1/nothing')).status, 404);
+assert.equal((await worker.fetch(new Request('https://api.test/v1/laps', {method: 'OPTIONS'}), env)).status, 204);
+
+// Names: tidied, changed by the holder of the key, shown on every board.
+r = await call('/v1/players', {key: keys.ada, name: '  Ada   L. '}); assert.equal(r.name, 'Ada L.'); assert.equal(r.id, ada);
+assert.ok((await boardOf(bathroom)).top.some(t => t.name === 'Ada L.')); assert.equal((await boardOf(kitchen)).top[0].name, 'Ada L.');
+assert.equal((await call('/v1/players', {key: keys.ada, name: '!'})).status, 400);
+
+// The rate limiter turns posts away, not readers.
+const full = {...env, LIMIT: {limit: async () => ({success: false})}};
+assert.equal((await call('/v1/laps', {}, full)).status, 429); assert.equal((await call('/v1/boards/bathroom?seed=1&rules=1', null, full)).status, 200);
+
+// With checking off, the browser's time is taken, as long as it fits the length of the tape. The row says it was not checked.
+const trusting = {DB: database(), VERIFY: 'off'};
+r = await call('/v1/laps', {map: 'bathroom', seed: bathroom.day, rules: RULES, key: keys.ada, name: 'ada', ...quick}, trusting);
+assert.equal(r.improved, true); assert.equal(r.top[0].ms, quick.ms);
+assert.equal(trusting.DB.raw.prepare('SELECT checked FROM laps').get().checked, 0);
+assert.equal((await call('/v1/laps', {map: 'bathroom', seed: bathroom.day, rules: RULES, key: keys.ben, name: 'ben', ms: 9000, log: quick.log}, trusting)).status, 422);
+
+r = await call('/');
+assert.deepEqual([r.rules, r.checks], [RULES, true]);
+console.log('Passed boards, ranks, ties, server timing, refused tapes, outdated games, names, rate limit and unchecked mode. Laps: ' + laps.map((l, i) => pack[i].name + ' ' + (l.ms / 1000).toFixed(1) + ' s, ' + l.log.steps.length / 4 + ' steps').join('; ') + '.');

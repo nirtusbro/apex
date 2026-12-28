@@ -51,11 +51,34 @@ Publish the contents of `dist/` at the root of any static HTTPS site. No build s
 
 Share result copies your best ranked time of the day and a link to the game. The link carries the UTC day and time in the fragment, so opening it sets a time to beat without altering the visitor’s attempts. On file and loopback URLs the link points to `GAME_URL` in `dist/js/main.js`. If the clipboard is blocked, a selectable text field appears instead.
 
-The clock and runs are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results are unsigned. There are no accounts or global leaderboard.
+The clock and the daily runs are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results are unsigned. There are no accounts, and the daily track has no leaderboard.
+
+## Leaderboards
+
+Each map in the map pack has a leaderboard: every player's fastest lap. It needs the server in `server/`, a Cloudflare Worker with a D1 database. Without a server the game plays as it always has.
+
+The game tapes what the driver does on every physics tick. The server drives that tape through the same `physics.js` and times the lap itself, so a time cannot simply be made up. It can still come from a bot. The time on the board is the server's.
+
+A player is a random key kept in the browser, and a name picked when posting the first lap. Settings changes the name. Clearing site data makes a new player. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one.
+
+To try it, run `npm install` and then `npm run dev` in `server/`. That starts the Worker on http://localhost:8787 with a database on disk. A copy of the game served from localhost finds it there.
+
+To deploy, with a Cloudflare account, in `server/`:
+
+1. `npx wrangler login`
+2. `npx wrangler d1 create apex`, then put the id it prints into `wrangler.jsonc`.
+3. `npm run deploy`. It sets up the tables and prints the address of the Worker.
+4. Put that address in `LIVE` at the top of `dist/js/online.js` and publish the game.
+
+Driving a tape takes about 20 ms of CPU for a 40 second lap. The Workers free plan allows 10 ms a request, so checked laps need the paid plan. To try things out on the free plan set `VERIFY` to `"off"` in `wrangler.jsonc`. The browser's time is then taken on trust, and the lap is stored as unchecked.
+
+The server carries its own copy of the tracks and the physics. After changing either, deploy the server and publish the game together. A board belongs to a map's `seed` and to `RULES` in `dist/js/replay.js`, so a changed track or driving model starts a fresh board. A game that disagrees with the server about either is told to reload. Raise `RULES` whenever the driving model changes. `node test.mjs` fails until that is done.
+
+Browsers may differ in the last digit of their arithmetic. The server allows for a lap that ends a few ticks apart, but this has only been tried in Chrome so far.
 
 ## Development
 
-Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the map pack, driving and medal checks, and `node test-flow.mjs` for launch timing and the race lifecycle using a simulated DOM. The latter does not render WebGL.
+Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the map pack, driving and medal checks, and `node test-flow.mjs` for launch timing, the race lifecycle and the leaderboards using a simulated DOM. The latter does not render WebGL, and runs the leaderboard server inside the test. `node server/test.mjs` checks the server by itself. None of them needs `npm install` or a Cloudflare account.
 
 To regenerate the optional portable HTML run `npm install --no-save rolldown`, then `node bundle.mjs`. The single file embeds Three.js and the audio.
 
@@ -67,6 +90,8 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js`.
 - `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the cars, apex markers and audience. All are built in code from the shapes in `shapes.js`.
 - `dist/js/main.js` handles input, the race flow, scoring, persistence and sharing. `sfx.js` has the short sound cues.
+- `dist/js/replay.js` tapes a lap and drives a tape again. `dist/js/online.js` talks to the leaderboard server and holds its address.
+- `server/src/index.js` is the leaderboard server. Its tables are in `server/migrations`.
 - `dist/index.html` and `dist/style.css` define the interface.
 
 ## Credits
