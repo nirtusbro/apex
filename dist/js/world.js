@@ -286,6 +286,13 @@ export async function world(canvas, first) {
   }
   addEventListener('resize', resize); resize();
 
+  // Shadows cover what the default view shows. A wider one needs them to reach further.
+  function reach(fov) {
+    const wide = Math.max(1, Math.tan(fov * PI / 360) / Math.tan(38 * PI / 360)), size = 26 * wide, box = sun.shadow.camera;
+    if (box.right === size) return;
+    Object.assign(box, {left: -size, right: size, top: size, bottom: -size}); box.updateProjectionMatrix(); sun.shadow.normalBias = .03 * wide;
+  }
+
   // Build a course's stage the first time it is needed, then switch to it.
   function show(next) {
     if (next === course) return;
@@ -309,7 +316,7 @@ export async function world(canvas, first) {
     else if (e.type === 'finish') fx.burst(run.x, .6, run.z, 90, 8, {color: '#fff', life: 1.7, from: .26, to: .16, gravity: 7, vy: 8, drag: 1.2}, ['#ffd23c', '#ff5a43', '#4cc3ff', '#ffffff', '#d26bff']);
   }
 
-  function draw({run, racing, moving, t, dt, rivals = [], paint = 0}) {
+  function draw({run, racing, moving, t, dt, fov, rivals = [], paint = 0}) {
     const portrait = innerWidth < 900 && innerHeight > innerWidth;
     if (cam.view?.enabled) cam.clearViewOffset();
     if (chosen !== paint) { chosen = paint; car = cars[paint]; park(paint); }
@@ -355,7 +362,7 @@ export async function world(canvas, first) {
       v3.set(run.x + run.vx * lead, 0, run.z + run.vz * lead);
       if (!wasRacing) { focus.copy(v3); zoom = 0; }
       focus.lerp(v3, 1 - Math.exp(-dt * 3.2)); zoom += (run.speed / 17 - zoom) * (1 - Math.exp(-dt * 1.8));
-      cam.fov = 38 + kick * 3;
+      cam.fov = fov + kick * 3; reach(fov);
       const dist = (portrait ? 30 : 17.6) + zoom * 4.6, flat = dist * Math.cos(VIEW.tilt), j = () => (Math.random() - .5) * shake;
       const low = portrait ? 1.6 : .4;   // keep thumbs and HUD off the action
       cam.position.set(focus.x + BACK.x * (flat + low) + j(), dist * Math.sin(VIEW.tilt), focus.z + BACK.z * (flat + low) + j());

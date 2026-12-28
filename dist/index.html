@@ -18,6 +18,7 @@
 <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m16 10 5 5m0-5-5 5"/></symbol>
 <symbol id="chart" viewBox="0 0 24 24"><path d="M5 19v-6m7 6V5m7 14V9" stroke-width="3.5"/></symbol>
 <symbol id="help" viewBox="0 0 24 24"><path d="M8 8c0-5 8-5 8 0 0 3-4 3-4 6m0 4v.5" stroke-width="2.8"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><g fill="currentColor" stroke="none"><circle cx="15" cy="8" r="3.2"/><circle cx="9" cy="16" r="3.2"/></g></symbol>
 <symbol id="pause" viewBox="0 0 24 24"><path d="M8 6v12m8-12v12" stroke-width="4"/></symbol>
 <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
@@ -33,6 +34,7 @@
 <nav>
 <button id="audio" aria-label="Mute sound" title="Sound"><svg><use href="#sound"/></svg></button>
 <button id="stats" aria-label="Statistics" title="Statistics"><svg><use href="#chart"/></svg></button>
+<button id="options" aria-label="Settings" title="Settings"><svg><use href="#sliders"/></svg></button>
 <button id="how" aria-label="How to play" title="How to play"><svg><use href="#help"/></svg></button>
 <button id="stop" hidden aria-label="Pause"><svg><use href="#pause"/></svg></button>
 </nav>
@@ -47,7 +49,7 @@
 <button class="ghost" id="practice" disabled>Practice</button><div id="attempts"></div></div>
 <button id="record" hidden></button>
 </main>
-<aside id="route"><svg id="map" viewBox="0 0 240 156" aria-label="Course map"></svg><div id="reset"><svg><use href="#clock"/></svg>Next track in <b></b></div></aside>
+<aside id="route"><div id="frame"><svg id="map" viewBox="0 0 240 156" aria-label="Course map"></svg><button id="resize" aria-label="Resize map" title="Drag to resize. Double-click to reset."><svg viewBox="0 0 24 24"><path d="M4 13V4h9M4 4l8 8"/></svg></button></div><div id="reset"><svg><use href="#clock"/></svg>Next track in <b></b></div></aside>
 <div id="paint" aria-label="Choose your car"></div>
 <div id="race" hidden>
 <div id="timing"><small id="trial"></small><strong id="time"></strong><div id="best"></div><div id="pips" aria-label="Apex markers"></div></div>

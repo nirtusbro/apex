@@ -14,7 +14,7 @@ async function launch() {
     setAttribute(k, v) { this[k] = v; }, append(item) { this.children.push(item); }, remove() {}, focus() {}, querySelector: () => null,
     showModal() { this.open = true; }, close() { this.open = false; }, scrollWidth: 510}; }
   const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {}};
-  const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); }, event() {}, reset() {}, show(c) { this.course = c; }, project: () => [0, 0]};
+  const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); this.fov = o.fov; this.racing = o.racing; }, event() {}, reset() {}, show(c) { this.course = c; }, project: () => [0, 0]};
   let frame, t = 0;
   const context = vm.createContext({...course, ...physics, ...bot, ...settings, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
@@ -96,9 +96,20 @@ assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard
 a.dom['#dismiss'].onclick(); a.dom['#start'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(a.get('runs.length'), 3);
 a.dom['#dismiss'].onclick(); practise(); assert.equal(a.get('state'), 'grid', 'practice stays open after the ranked runs');
 a.key('Escape'); assert.equal(a.get('state'), 'home'); assert.equal(a.get('course===daily'), true);
+// Field of view: previews on the title screen, survives a reload, and junk in storage falls back to the default.
+a.advance(.1); assert.equal(a.get('game.fov'), 38); assert.equal(a.get('game.racing'), false);
+a.dom['#options'].onclick(); a.dom['#fov'].value = '52'; a.dom['#fov'].oninput(); a.dom['#fov'].onchange(); a.advance(.1);
+assert.equal(a.get('game.fov'), 52); assert.equal(a.get('game.racing'), true); assert.match(a.dom['#fovValue'].textContent, /^52°$/);
+a.dom['#ok'].onclick(); a.advance(.1); assert.equal(a.get('game.racing'), false);
+a = await launch(); assert.equal(a.get('fov'), 52);
+for (const [junk, want] of [['"wide"', 38], ['500', 60], ['-4', 30], ['{', 38]]) { saved.set('apex.fov', junk); a = await launch(); assert.equal(a.get('fov'), want); }
+saved.delete('apex.fov');
+// The map keeps its size, and junk in storage falls back to the usual one.
+for (const [stored, want] of [['1.5', 1.5], ['"big"', 1], ['99', 3], ['0', .6]]) { saved.set('apex.map', stored); a = await launch(); assert.equal(a.get('mapScale'), want); }
+saved.delete('apex.map');
 const before = a.get('course.length'), drill = a.get('tracks.practice.course.length');
 now += 86400000; a = await launch();
 assert.equal(a.get('runs.length'), 0); assert.equal(a.get('readGhost()'), null); assert.notEqual(a.get('course.length'), before);
 // The next day has a new daily track, but the same practice track and the same best lap to chase.
 practise(); assert.equal(a.get('course.length'), drill); assert.equal(a.get('rivals[0].ms'), practised);
-console.log('Passed separate practice track, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share and daily reset.');
+console.log('Passed separate practice track, launch windows, ranked runs, pause, finish, ghosts, DNF on reload, lockout, share, field of view, map size and daily reset.');

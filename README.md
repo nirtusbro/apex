@@ -30,6 +30,10 @@ Where the time is:
 
 The place never affects the handling.
 
+**Settings** has a field of view slider, 30° to 60° with 38° as the default. It is in the pause menu too, and the browser remembers it. It only changes the camera, never the driving or the medal times.
+
+Drag the top left corner of the course map to resize it, or double-click the corner to reset it. The browser remembers the size.
+
 Bronze, silver, gold and the hidden Apex medal come from a bot that drives the day's circuit through the same physics while the title screen is open. The practice track gets its own medal times the same way. You race the bot's ghost for the next medal, plus your own best lap in cyan.
 
 ## Host

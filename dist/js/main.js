@@ -78,7 +78,7 @@ garage.forEach(([name,c],i)=>{
 });
 choose(0);
 const modal=$('#dialog'),content=$('#content'),keys=new Set();
-const storageKey='apex.v3.'+day,mutedKey='apex.muted';
+const storageKey='apex.v3.'+day,mutedKey='apex.muted',fovKey='apex.fov',mapKey='apex.map';
 const memory={};
 let persistent=true;
 try{localStorage.setItem("apex.storageCheck","1");localStorage.removeItem("apex.storageCheck")}catch{persistent=false}
@@ -93,6 +93,47 @@ function save(key,value){
   catch{persistent=false;return false}
 }
 let runs=load(storageKey,[]),activeId,attempt=0,muted=load(mutedKey,false),sound,sfx,accum=0;
+// Vertical field of view of the racing camera, in degrees. The title screen keeps its own.
+const FOV={min:30,max:60,usual:38};
+const within=(value,{min,max,usual})=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):usual;
+let fov=within(load(fovKey,FOV.usual),FOV),preview=false;
+const fovText=()=>fov+'°'+(fov===FOV.usual?' (default)':'');
+const fovSlider=()=>'<label class="slider"><span>Field of view<output id="fovValue">'+fovText()+'</output></span><input type="range" id="fov" min="'+FOV.min+'" max="'+FOV.max+'" value="'+fov+'"><small>Wider shows more of the track. Narrower is closer to the car.</small></label>';
+function bindFov(){
+  const slider=$('#fov');
+  slider.oninput=()=>{fov=Number(slider.value);$('#fovValue').textContent=fovText()};
+  slider.onchange=()=>save(fovKey,fov);
+}
+// The map's size, as a multiple of its usual width on this screen.
+const MAP={min:.6,max:3,usual:1};
+let mapScale;
+function sizeMap(scale){mapScale=within(scale,MAP);$('#route').style.setProperty('--map',mapScale)}
+sizeMap(load(mapKey,MAP.usual));
+// The stylesheet has the last word on width, so ask it what a scale comes to and never store more than fits.
+function mapWidth(scale){sizeMap(scale);return $('#map').getBoundingClientRect().width}
+function fitMap(scale){const usual=mapWidth(1),width=mapWidth(scale);sizeMap(Math.min(mapScale,width/usual))}
+const grip=$('#resize');
+let drag=null;
+grip.onmousedown=e=>e.preventDefault();   // no focus, or Space would press it while driving
+grip.onpointerdown=e=>{
+  if(e.button)return;
+  const scale=mapScale,usual=mapWidth(1);
+  drag={x:e.clientX,y:e.clientY,usual,width:mapWidth(scale)};
+  grip.setPointerCapture(e.pointerId);document.body.classList.add('sizing');
+};
+grip.onpointermove=e=>{
+  if(!drag)return;
+  // The bottom right corner stays put. The map is 240 by 156.
+  const grow=(drag.x-e.clientX+(drag.y-e.clientY)*240/156)/2;
+  fitMap((drag.width+grow)/drag.usual);
+};
+grip.onlostpointercapture=()=>{if(!drag)return;drag=null;document.body.classList.remove('sizing');save(mapKey,mapScale)};
+grip.ondblclick=()=>{sizeMap(MAP.usual);save(mapKey,mapScale)};
+grip.onkeydown=e=>{
+  const way={ArrowUp:1,ArrowLeft:1,ArrowDown:-1,ArrowRight:-1}[e.code];
+  if(!way||state!=='home')return;
+  e.preventDefault();fitMap(mapScale+way*.1);save(mapKey,mapScale);
+};
 let onClose=()=>{};
 function show(html,close=()=>{}){
   keys.clear();content.innerHTML=html;onClose=close;
@@ -304,9 +345,10 @@ function pause(){
   if(!['driving','lights'].includes(state))return;
   const before=state;state='paused';volume();
   const ranked=mode==='race';
-  show('<h2>Paused</h2><p>'+(ranked?'Ranked run '+attempt+' of 3':'Practice')+' · '+fmt(Math.round(run.time*1000))+'</p><button class="primary" id="resume">Resume</button>'+(ranked?'':'<button class="secondary" id="restart">Restart (R)</button>')+'<button class="text" id="quit">'+(ranked?'Retire this run':'Leave practice')+'</button>',()=>{
+  show('<h2>Paused</h2><p>'+(ranked?'Ranked run '+attempt+' of 3':'Practice')+' · '+fmt(Math.round(run.time*1000))+'</p><button class="primary" id="resume">Resume</button>'+(ranked?'':'<button class="secondary" id="restart">Restart (R)</button>')+'<button class="text" id="quit">'+(ranked?'Retire this run':'Leave practice')+'</button>'+fovSlider(),()=>{
     prev=performance.now();state=before;volume();
   });
+  bindFov();
   $('#resume').onclick=hide;
   const leave=action=>{onClose=()=>{};modal.close();action()};
   if(!ranked)$('#restart').onclick=()=>leave(()=>grid('practice'));
@@ -328,6 +370,12 @@ $('#how').onclick=()=>{
   show('<h2>How to play</h2><p>Toy cars, one new track a day, laid out somewhere different around the house. Everyone gets the same one. Set your fastest lap in three ranked runs.</p><p><b>Practice</b> has its own longer track in the attic. It never changes and never comes up as a daily, so learn it and chase your own best lap.</p><div class="row">Accelerate <b>↑ / W</b></div><div class="row">Steer <b>← → / A D</b></div><div class="row">Brake <b>↓ / S</b></div><div class="row">Drift <b>Hold Space</b></div><div class="row">Restart practice <b>R</b></div><div class="row">Pause <b>Esc</b></div>'+
   '<p><b>Launch.</b> Hit the gas just as the lights go green.</p><p><b>Clip the '+apex.many+'.</b> Each one marks an apex and gives you a nudge of speed.</p><p><b>Drift the tight corners.</b> The longer you hold a slide, the bigger the boost: blue, orange, purple. Let go when your nose points at the exit.</p><p><b>Stay out of the '+daily.setting.slow+'.</b> It slows you down, and hitting the '+daily.setting.barrier+' hard loses your boost.</p><p>On touchscreens the gas is automatic. Gamepads work too: right trigger, left trigger, and A to drift.</p><p>A ranked run counts once the lights start. Quitting or reloading then is a DNF. Runs are stored in this browser.</p><button class="primary" id="ok">Got it</button>');
   $('#ok').onclick=hide;
+};
+// Shows the grid through the racing camera, so the slider has something to change.
+$('#options').onclick=()=>{
+  preview=true;document.body.classList.add('preview');
+  show('<h2>Settings</h2>'+fovSlider()+'<button class="primary" id="ok">Done</button>',()=>{preview=false;document.body.classList.remove('preview')});
+  bindFov();$('#ok').onclick=hide;
 };
 $('#stats').onclick=()=>{
   let played=0,finished=0,streak=0,keep=true,total=0;
@@ -357,7 +405,8 @@ addEventListener('keydown',e=>{
   }
   // A key still held from driving must not press the button that just took focus.
   if(modal.open){if(e.repeat&&(e.code==='Space'||e.code==='Enter'))e.preventDefault();return}
-  if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat)pause();return}
+  // Without preventDefault the same Escape press goes on to close the menu it just opened.
+  if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(!e.repeat)pause();return}
   if(state==='home')return;
   if(drivingKeys.includes(e.code)){e.preventDefault();if(!e.repeat){touch=false;press(e.code)}}
 });
@@ -437,7 +486,7 @@ function step(dt){
 function render(t){
   const dt=Math.min(.25,Math.max(0,(t-prev)*.001));prev=t;
   step(dt);shown=between();
-  game.draw({run:shown,racing:state!=='home',moving:state==='driving',t:motion?t*.001:0,dt:state==='paused'?0:dt,rivals:state==='driving'?rivals:[],paint});
+  game.draw({run:shown,racing:state!=='home'||preview,fov,moving:state==='driving',t:motion?t*.001:0,dt:state==='paused'?0:dt,rivals:state==='driving'?rivals:[],paint});
   chargeUI();
   requestAnimationFrame(render);
 }
