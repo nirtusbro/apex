@@ -169,11 +169,11 @@ if (!isMainThread) {
   assert.ok(lucky < DAYS * .05, lucky + ' circuits can be finished without steering');
   // Music: every bar is full, every place has a tune, and each one loops without a click or clipping.
   {
-    const {TUNES, melody, compose, tuneFor} = await import('./dist/js/music.js');
+    const {TUNES, BREAKS, melody, compose, tuneFor} = await import('./dist/js/music.js');
     for (const place of [...SETTINGS, ...mapPack().map(m => m.setting)]) assert.ok(TUNES[tuneFor(place.id)], place.id);
     for (const [name, tune] of Object.entries(TUNES)) {
       for (const part of ['A', 'B']) { assert.equal(tune[part][0].split(' ').length, 8); assert.equal(tune[part][1].length, 8); for (const bar of tune[part][1]) assert.equal(melody(bar).reduce((n, x) => n + x.length, 0), 16, name + ': ' + bar); }
-      for (const row of ['keys', 'kick', 'snare', 'hat']) assert.equal(tune[row].length, 16);
+      for (const row of [...tune.keys, ...tune.breaks.flatMap(b => Object.values(BREAKS[b]).flat())]) assert.equal(row.length, 16);
       const {bed, drums: [beat]} = await compose(name);
       for (const side of bed) {
         assert.equal(side.length, beat.length);

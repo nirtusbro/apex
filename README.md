@@ -76,7 +76,7 @@ The place never affects the handling.
 **Settings** has these controls, which are in the pause menu too. The browser remembers them, and none of them changes the driving or the medal times.
 
 - **Volume.** All the way down is the same as the mute button. Letting go of the slider plays a sound at the new volume.
-- **Music.** How loud the music is next to the rest, with 60% as the default. All the way down turns it off. There are three tunes, and the place decides which one plays. The menus have it without the drums.
+- **Music.** How loud the music is next to the rest, with 60% as the default. All the way down turns it off. It is jungle, with three tunes, and the place decides which one plays. The menus have it without the breaks.
 - **Map size.** 100% is the default. How large it can get depends on the screen. You can also drag the top left corner of the course map at any time, or double-click the corner to reset it.
 - **Field of view.** 30° to 60°, with 38° as the default.
 - **Ghosts.** Your best lap, the next medal, both or none. The gap shown at each split is to your best lap, or to the medal if only that ghost is on.
@@ -192,7 +192,7 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js`.
 - `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the cars, apex markers and audience. All are built in code from the shapes in `shapes.js`.
 - `dist/js/main.js` handles input, the race flow, the archive, scoring, persistence and sharing. `sfx.js` has the short sound cues.
-- `dist/js/music.js` has the music: the three tunes as notes, the instruments, which place has which tune, and the player. It is all made in code, in about half a second when a tune is first needed. Everything is in C major or A minor, to go with the chimes of the apex markers.
+- `dist/js/music.js` has the music: the three jungle tunes as notes, the breaks, the instruments, which place has which tune, and the player. It is all made in code when a tune is needed, in a worker, which takes about a second. Everything is in C major or A minor, to go with the chimes of the apex markers.
 - `dist/js/replay.js` tapes a lap, drives a tape again and plays back a saved lap. `dist/js/online.js` talks to the leaderboard server and holds its address. `dist/js/challenge.js` writes and reads challenge links.
 - `dist/js/lobby.js` has the limits and settings of a room, `dist/js/race.js` the cars in one and how they bump, and `dist/js/party.js` the connection to it.
 - `server/src/index.js` is the leaderboard server. Its tables are in `server/migrations`.
