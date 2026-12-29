@@ -57,6 +57,8 @@ Publish the contents of `dist/` at the root of any static HTTPS site. No build s
 
 Share result copies your best ranked time of the day and a link to the game. The link carries the UTC day and time in the fragment, so opening it sets a time to beat without altering the visitor’s attempts. On file and loopback URLs the link points to `GAME_URL` in `dist/js/main.js`. If the clipboard is blocked, a selectable text field appears instead.
 
+Links to the game show `dist/previews/share.jpg` on social sites. The `og:` tags at the top of `dist/index.html` name it by its full address, so change that along with `GAME_URL` if the game moves.
+
 The clock and the five minutes are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results are unsigned. There are no accounts.
 
 ## Leaderboards
