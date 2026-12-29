@@ -100,6 +100,12 @@ Links to the game show `dist/previews/share.jpg` on social sites. The `og:` tags
 
 The clock and the five minutes are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results and challenges are unsigned. There are no accounts.
 
+## The move to apexdrifters.io
+
+The game was at `nirtusbro.github.io/apex/` first. Browsers keep saved laps and the player's key under the address of a site, so at the new one everyone was a stranger. On the first visit `dist/js/move.js` goes by `move/index.html`, a page still on the old address, which hands over what the game stored there. Whoever had already begun again gets their first player back, with the better lap on each track. The laps their second player posted stay on the leaderboards until someone removes them from the database.
+
+That page has to be at `https://nirtusbro.github.io/apex-move/`: a public repository `apex-move` with `move/index.html` as its `index.html`, published by GitHub Pages from its main branch, without a custom domain. While it is not there the game starts as usual, and looks again on the next visit. This only works in the browser someone played in, and Safari may clear what a site stored after a week without a visit to it. The trips end on 30 June 2027. After that the page, `move.js` and its import in `main.js` can go.
+
 ## Leaderboards
 
 Each map in the map pack has a leaderboard: every player's fastest lap. The map menu shows the record on each map and where you stand. It needs the server in `server/`, a Cloudflare Worker with a D1 database. Without a server the game plays as it always has.

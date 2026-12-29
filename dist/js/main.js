@@ -1,3 +1,4 @@
+import './move.js';
 import {generate,METRES,dayKey,LAUNCH,fmt,gapText,bestOf,roundNumber,reserve,SESSION,usedOf,leftOf,clockText,shareText,medalFor,MEDALS,angle} from './course.js';
 import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
 import {search,medalsFrom} from './bot.js';

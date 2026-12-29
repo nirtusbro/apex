@@ -167,5 +167,16 @@ if (!isMainThread) {
   console.log(mapped.map(m => pack[m.i].name + ': best ' + m.best.toFixed(1) + ' s, bronze ' + m.bronze.toFixed(1) + ' s, clumsy driver ' + m.human.toFixed(1) + ' s').join('\n'));
   const lucky = days.filter(d => d.idle !== null).length;
   assert.ok(lucky < DAYS * .05, lucky + ' circuits can be finished without steering');
+  // The move from the old address: the first player comes back, and the better lap on a track stays.
+  {
+    const {merged} = await import('./dist/js/move.js'), both = (key, a, b) => JSON.parse(merged(key, JSON.stringify(a), JSON.stringify(b)));
+    assert.equal(both('apex.player', {key: 'old'}, {key: 'new'}).key, 'old');
+    assert.equal(both('apex.player', null, {key: 'new'}).key, 'new');
+    assert.equal(both('apex.v3.map.attic', {day: -23, ms: 9}, {day: -23, ms: 8}).ms, 8);
+    assert.equal(both('apex.v3.map.attic', {day: -23, ms: 7}, {day: -23, ms: 8}).ms, 7);
+    assert.equal(both('apex.v3.ghost', {day: 1, ms: 7}, {day: 2, ms: 8}).ms, 8);
+    assert.deepEqual(both('apex.v3.1', [{id: 'a'}, {id: 'b'}], [{id: 'b'}, {id: 'c'}]).map(r => r.id), ['b', 'c', 'a']);
+    assert.equal(both('apex.fov', 45, 50), 50); assert.equal(both('apex.fov', 45, null), 45);
+  }
   console.log(DAYS + ' unique circuits. Finishable without steering: ' + lucky + '. Over ' + pace.length + ' days: best ' + mean('best') + ' s, bronze ' + mean('bronze') + ' s, clumsy keyboard driver ' + mean('human') + ' s, cones on the fast line ' + mean('cones') + '.');
 }

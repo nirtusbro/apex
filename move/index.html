@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Apex Drifters has moved</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#15181d;color:#fff;font:600 17px system-ui,sans-serif}a{color:inherit}</style>
+</head>
+<body>
+<p>Bringing your laps to <a href="https://apexdrifters.io/">apexdrifters.io</a>…</p>
+<script type="module">
+// The game was at nirtusbro.github.io/apex/ first, and a browser keeps what a site stores under its address. This page is on the old
+// address, so it can still read it. dist/js/move.js sends a visitor here once, and gets everything the game stored back in the link.
+// That includes the player's key, so it only ever goes to the game, and in the fragment, which browsers do not send to servers.
+const HOME = 'https://apexdrifters.io/';
+const trip = location.hash.slice(1);
+let back = HOME;
+if (/^[0-9a-f]{32}$/.test(trip)) {
+  back += '#moved=' + trip + '.';
+  try {
+    const kept = Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith('apex.')).map(k => [k, localStorage.getItem(k)]));
+    if (Object.keys(kept).length) {
+      const zipped = new Uint8Array(await new Response(new Blob([JSON.stringify(kept)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      let text = '';
+      for (const byte of zipped) text += String.fromCharCode(byte);
+      back += btoa(text).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+    }
+  } catch (e) { console.error(e); back += 'failed'; }
+}
+location.replace(back);
+</script>
+</body>
+</html>
