@@ -70,7 +70,7 @@ The daily track has two leaderboards, which start again with each day's track:
 | Five minutes | Each player's best lap from their five minutes. It is posted as soon as it is driven, and a faster lap takes its place. |
 | All laps | Each player's fastest lap of the day, ranked or in free play. |
 
-A ranked lap goes on both. Both show under the day's results, and the Leaderboard button on the title screen opens them at any time. The server takes laps for a day's track on that UTC day, and for ten minutes after for a lap that began before midnight. After that both boards stay as they ended, and the archive shows them. It cannot time the five minutes: that limit is the browser's.
+A ranked lap goes on both. Both show under the day's results, and Leaderboards at the top of the title screen opens them at any time, with the board of every map beside them. The server takes laps for a day's track on that UTC day, and for ten minutes after for a lap that began before midnight. After that both boards stay as they ended, and the archive shows them. It cannot time the five minutes: that limit is the browser's.
 
 The game tapes what the driver does on every physics tick. The server drives that tape through the same `physics.js` and times the lap itself, so a time cannot simply be made up. It can still come from a bot. The time on the board is the server's.
 

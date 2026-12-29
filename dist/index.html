@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#112036">
+<meta name="theme-color" content="#15181d">
 <title>Apex Daily — Toy car racing. One track a day, five minutes that count.</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M0 36L21 4H33L39 36H28L24 15L11 36Z' fill='%23ff4532'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&amp;family=Barlow:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
@@ -13,55 +15,53 @@
 <canvas id="scene" aria-label="Toy car race track"></canvas>
 <div id="shade"></div>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
-<symbol id="flag" viewBox="0 0 28 26"><path fill="currentColor" d="M4 2h2v24H4zM8 2h18v16H8z"/><path fill="var(--flag,#ffda39)" d="M8 2h6v5H8zm12 0h6v5h-6zm-6 5h6v6h-6zm-6 6h6v5H8zm12 0h6v5h-6z"/></symbol>
+<symbol id="flag" viewBox="0 0 28 26"><path fill="currentColor" d="M3 2h23v17H5.6v7H3z"/><path fill="var(--flag,#db2f17)" d="M10.8 4.6h5v4.9h-5zm10 0h2.8v4.9h-2.8zM5.8 9.5h5v4.6h-5zm10 0h5v4.6h-5zm-5 4.6h5v2.5h-5zm10 0h2.8v2.5h-2.8z"/></symbol>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
 <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m16 10 5 5m0-5-5 5"/></symbol>
 <symbol id="chart" viewBox="0 0 24 24"><path d="M5 19v-6m7 6V5m7 14V9" stroke-width="3.5"/></symbol>
 <symbol id="help" viewBox="0 0 24 24"><path d="M8 8c0-5 8-5 8 0 0 3-4 3-4 6m0 4v.5" stroke-width="2.8"/></symbol>
 <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><g fill="currentColor" stroke="none"><circle cx="15" cy="8" r="3.2"/><circle cx="9" cy="16" r="3.2"/></g></symbol>
 <symbol id="pause" viewBox="0 0 24 24"><path d="M8 6v12m8-12v12" stroke-width="4"/></symbol>
-<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
-<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-</svg>
-<header>
-<div id="logo" aria-label="Apex Daily">
-<svg viewBox="0 0 253 40" fill="currentColor" aria-hidden="true">
-<g transform="translate(13 3) skewX(-17)">
+<symbol id="right" viewBox="0 0 24 24"><path d="M8 4v16l10-8z" fill="currentColor"/></symbol>
+<symbol id="logotype" viewBox="0 0 253 40"><g transform="translate(13 3) skewX(-17)">
 <path fill="#ff4428" d="M0 34 12 0h9L9 34zm14 0L26 0h9L23 34Z"/>
 <path fill-rule="evenodd" d="M27 34 39 0h15l8 34H50l-1-6h-9l-2 6zm16-14h5l-1.6-11ZM65 34V0h24l6 6v12l-6 6H76v10zm11-18h8V8h-8zM98 0h27v8h-16v5h14v8h-14v5h16v8H98zm29 0h12l5 9 6-9h12l-12 16 11 18h-12l-6-10-6 10h-12l12-18z"/>
 <path fill-rule="evenodd" d="M168 34V8h10l4 4v18l-4 4zm5-5h4V13h-4zm10 5 5-26h7l4 26h-5l-.6-5h-4l-1 5zm7-10h3l-1.3-11zm11-16h5v26h-5zm8 0h5v21h6v5h-11zm9 0h5l3 10 3-10h5l-5.5 16v10h-5V24z"/>
-</g></svg></div>
-<nav>
-<button id="audio" aria-label="Mute sound" title="Sound"><svg><use href="#sound"/></svg></button>
-<button id="stats" aria-label="Statistics" title="Statistics"><svg><use href="#chart"/></svg></button>
+</g></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+<header>
+<div id="logo" aria-label="Apex Daily"><svg class="logo" viewBox="0 0 253 40" aria-hidden="true"><use href="#logotype"/></svg></div>
+<nav class="places" aria-label="Main"><button aria-current="page">Today</button><button id="pack" disabled>Map pack</button><button id="past" hidden disabled>Archive</button><button id="today" hidden disabled>Leaderboards</button></nav>
+<div class="tools">
+<div id="clock" class="plate" hidden><span id="ring"></span><div><b id="trial"></b><span id="left"></span></div><div id="bars"></div></div>
+<button id="audio" class="audio" aria-label="Mute sound" title="Sound"><svg><use href="#sound"/></svg></button>
+<button id="stats" aria-label="Last 30 days" title="Last 30 days"><svg><use href="#chart"/></svg></button>
 <button id="options" aria-label="Settings" title="Settings"><svg><use href="#sliders"/></svg></button>
 <button id="how" aria-label="How to play" title="How to play"><svg><use href="#help"/></svg></button>
 <button id="stop" aria-label="Pause" title="Pause"><svg><use href="#pause"/></svg></button>
-</nav>
+</div>
 </header>
 <main id="home">
-<div id="event"><span id="round"></span><span id="date"></span></div>
+<div id="event"><span id="round"></span><span id="date"></span><span id="where"></span></div>
 <h1 id="name"></h1>
-<div id="details"></div>
-<div id="medals" aria-label="Medal times"></div>
-<div id="target" hidden></div>
-<button id="claim" hidden></button>
-<div class="cta"><button class="primary" id="start" disabled><svg><use href="#flag"/></svg><span>Loading…</span></button>
-<button class="ghost" id="pack" disabled>Map pack</button><button class="ghost" id="today" hidden>Leaderboard</button><div id="attempts"></div></div>
-<div id="links"><button id="record" hidden></button><button id="past" hidden disabled>Archive</button></div>
+<section id="yours" aria-label="Medal times"><div id="sofar"><span id="mine"></span><span><button id="record" hidden>Results, share</button><button id="spot" hidden></button></span></div><div id="medals"></div></section>
+<div class="cta"><button class="primary" id="start" disabled><svg><use href="#flag"/></svg><span>Loading…</span></button><div id="attempts" class="plate"></div></div>
+<div id="target" class="plate" hidden></div>
+<button id="claim" class="plate" hidden></button>
 </main>
-<aside id="route"><div id="frame"><svg id="map" viewBox="0 0 240 156" aria-label="Course map"></svg><button id="resize" aria-label="Resize map" title="Drag to resize. Double-click to reset."><svg viewBox="0 0 24 24"><path d="M4 13V4h9M4 4l8 8"/></svg></button></div><div id="reset"><svg><use href="#clock"/></svg>Next track in <b></b></div></aside>
-<div id="paint" aria-label="Choose your car"></div>
+<aside id="route" class="plate"><div id="frame"><svg id="map" viewBox="0 0 240 156" aria-label="Course map"></svg><button id="resize" aria-label="Resize map" title="Drag to resize. Double-click to reset."><svg viewBox="0 0 24 24"><path d="M4 13V4h9M4 4l8 8"/></svg></button></div><div id="facts"></div><div id="reset">Next track in <b></b></div></aside>
+<div id="paint" class="plate" aria-label="Choose your car"></div>
 <div id="race" hidden>
-<div id="timing"><small id="trial"></small><strong id="time"></strong><div id="best"></div><div id="pips" aria-label="Apex markers"></div></div>
-<div id="progress"><i></i></div>
-<div id="speed"><b></b> <span>scale km/h</span></div>
-<div id="lights" hidden><i></i><i></i><i></i></div>
+<div id="timing" class="plate"><strong id="time"></strong><div id="best"></div></div>
+<div id="lap"><div id="strip" class="plate"><div id="progress"><i></i><div id="pips" aria-label="Apex markers"></div><b id="dot"></b></div></div>
+<div id="delta" class="plate" role="status"></div></div>
+<div id="speed" class="plate"><b></b> <span>scale km/h</span></div>
+<div id="lights" class="plate" hidden><i></i><i></i><i></i></div>
 <div id="prompt"></div><div id="hint"></div>
-<div id="delta" role="status"></div>
 <div id="charge" hidden><i></i><i></i><i></i></div>
 <div id="floats" aria-hidden="true"></div>
-<div id="keys"><span><b>← →</b> Steer</span><span><b>↑</b> Gas</span><span><b>↓</b> Brake</span><span><b>Space</b> Hold to drift, release to boost</span><span id="retryKey"><b>R</b> Restart</span></div>
+<div id="keys" class="plate"><span><b>← →</b> Steer</span><span><b>↑</b> Gas</span><span><b>↓</b> Brake</span><span><b>Space</b> Hold to drift, let go to boost</span><span id="retryKey"><b>R</b> Restart</span></div>
 <div id="touch"><div id="steer"><button data-key="ArrowLeft" aria-label="Steer left">◀</button><button data-key="ArrowRight" aria-label="Steer right">▶</button></div><div><button data-key="ArrowDown">Brake</button><button data-key="Space">Drift</button></div></div>
 </div>
 <dialog id="dialog"><button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button><div id="content"></div></dialog>
