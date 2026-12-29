@@ -25,7 +25,7 @@ Once the five minutes are used, the day's track opens for **free play**: as many
 | Bedroom | Lights out. A fast slalom by headlight and fairy lights. |
 | Attic | The long one, nearly twice a typical daily track. It used to be the practice track, and laps set then still count. |
 
-**Watch your best lap** plays your fastest lap on a track again. It is in the results of a lap, beside each board under Leaderboards, and as Watch it on a past day in the archive. Space holds it, R starts it again and Esc closes it, or use the buttons at the bottom. A lap saved since replays were added is driven again from its tape, so its boosts, slides and knocks are all there. An older best lap is shown from its ghost, which only recorded where the car was, so boosts and wall hits are missing. Nothing in a replay is saved or sent.
+**Watch your best lap** plays your fastest lap on a track again. It is in the results of a lap, above each board under Leaderboards, and as Watch it on a past day in the archive. Space holds it, R starts it again and Esc closes it, or use the buttons at the bottom. A lap saved since replays were added is driven again from its tape, so its boosts, slides and knocks are all there. An older best lap is shown from its ghost, which only recorded where the car was, so boosts and wall hits are missing. Nothing in a replay is saved or sent.
 
 **Rooms** are for racing friends live, two to six at a time. Whoever makes a room picks the mode, the maps and the rules, and sends the others its link or its five letters. The maps are driven one after another, with points for each place, and whoever came last starts the next one at the front.
 

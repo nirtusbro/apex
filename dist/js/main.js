@@ -1203,8 +1203,8 @@ function boards(id='race'){
   const about=today?'<b>'+from.tab+'.</b> '+(id==='race'?'Best lap inside your five minutes. Today only.':'Fastest lap of the day, free play included.'):c.idea+'. Always open.';
   page('today','<div class="body boards"><h2 class="boards-title">Leaderboards</h2><aside class="rail plate" aria-label="Choose a board"><h3>Today</h3><small>'+daily.name+', Daily #'+roundNumber(day)+'</small><div class="choices">'+tab('race')+tab('free')+'</div><h3>Map pack</h3><small>Your place in each room</small><div class="choices">'+maps.map(m=>tab(m.id)).join('')+'</div>'+
       (day>LAUNCH?'<button data-do="past">Past days'+icon('right')+'</button>':'')+'</aside>'+
-    '<section class="sheet tinted" style="--tint:'+(c.tint??c.setting.tint)+'"><div class="cap"><div><h2>'+c.name+'</h2><p>'+about+'</p></div>'+picture(c)+'</div><div class="cols"><div id="board"></div>'+
-      '<div class="side"><div id="join"></div><div id="standing"></div><div id="goals"></div>'+(watchable(from)?'<button class="secondary" id="watch">'+WATCH+'</button>':'')+'<button class="primary" id="drive">'+icon('flag')+'<span>'+(!today?'Drive '+c.name:!left?'Free play':left<SESSION?'Continue':'Start race')+'</span>'+(today&&left?'<small>'+clockText(left)+' left</small>':'')+'</button></div></div></section></div>',()=>boards(id));
+    '<section class="sheet tinted" style="--tint:'+(c.tint??c.setting.tint)+'"><div class="cap"><div><h2>'+c.name+'</h2><p>'+about+'</p></div>'+(watchable(from)?'<button class="secondary" id="watch">'+WATCH+'</button>':'')+picture(c)+'</div><div class="cols"><div id="board"></div>'+
+      '<div class="side"><div id="join"></div><div id="standing"></div><div id="goals"></div><button class="primary" id="drive">'+icon('flag')+'<span>'+(!today?'Drive '+c.name:!left?'Free play':left<SESSION?'Continue':'Start race')+'</span>'+(today&&left?'<small>'+clockText(left)+' left</small>':'')+'</button></div></div></section></div>',()=>boards(id));
   const all=['race','free',...maps.map(m=>m.id)];
   for(const i of all)$('#tab-'+i).onclick=()=>boards(i);
   $('#drive').onclick=()=>depart(today?left?'race':'free':id,$('#drive span'));
