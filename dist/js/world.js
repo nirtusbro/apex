@@ -385,7 +385,7 @@ export async function world(canvas, first) {
     } else if (e.type === 'wall') {
       shake = Math.min(.55, .1 + e.force * .035);
       fx.burst(run.x + e.nx * .5, .4, run.z + e.nz * .5, 6 + e.force * 1.5 | 0, 5, {color: look.dust[0], life: .4, from: .16, to: .02, gravity: 14, vy: 3}, [look.dust[0], css(look.kerb[0]), css(look.kerb[1])]);
-    } else if (e.type === 'boost') { kick = .5 + e.tier * .3; fx.burst(run.x, .25, run.z, 12, 3.5, {color: TIERS[e.tier], life: .4, from: .3, to: .05, vy: 1.5}); }
+    } else if (e.type === 'boost') { fx.burst(run.x, .25, run.z, 12, 3.5, {color: TIERS[e.tier], life: .4, from: .3, to: .05, vy: 1.5}); }
     else if (e.type === 'land') { shake = Math.max(shake, .12); fx.burst(run.x, .1, run.z, 14, 3, {color: '#d8dbe6', life: .5, from: .3, to: .9, alpha: .5, vy: .6}); }
     else if (e.type === 'lap') stand();
     else if (e.type === 'bump') { shake = Math.max(shake, Math.min(.35, .05 + e.force * .03)); fx.burst(e.x, .4, e.z, 5 + e.force | 0, 4, {color: '#fff', life: .3, from: .13, to: .02, gravity: 12, vy: 2.5}, ['#ffffff', '#ffd23c']); }

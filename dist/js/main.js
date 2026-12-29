@@ -171,7 +171,7 @@ const controls=notes=>'<div class="knobs">'+slider('volume','Volume',volumeText(
   slider('fov','Field of view',fovText(),FOV,fov,notes&&'Wider shows more track.')+
   picker('chase','Ghosts',CHASE,chase,notes&&'The cars you race against.')+
   picker('looks','Graphics',LOOKS,looks,notes&&'Smoother runs faster.')+
-  toggle('shake','Camera shake',shake,notes&&'Hits, landings and boosts.')+
+  toggle('shake','Camera shake',shake,notes&&'Hits and landings.')+
   toggle('swap','Steer on the right',swap,notes&&'Swaps the sides of the touch buttons.',' touch-only')+'</div>';
 function bindControls(){
   const bind=(id,text,input,change)=>{const el=$('#'+id);el.oninput=()=>{input(Number(el.value));$('#'+id+'Value').textContent=text()};el.onchange=change;return el};

@@ -77,7 +77,7 @@ The place never affects the handling.
 - **Map size.** 100% is the default. How large it can get depends on the screen. You can also drag the top left corner of the course map at any time, or double-click the corner to reset it.
 - **Field of view.** 30° to 60°, with 38° as the default.
 - **Ghosts.** Your best lap, the next medal, both or none. The gap shown at each split is to your best lap, or to the medal if only that ghost is on.
-- **Camera shake.** The jolt on hits, landings and boosts. It starts off if your device asks for reduced motion.
+- **Camera shake.** The jolt on hits and landings. It starts off if your device asks for reduced motion.
 - **Graphics.** Smoother draws fewer pixels and coarser shadows, for a phone or laptop that cannot keep up.
 - **Steer on the right.** Swaps the sides of the touch buttons. Only shown on screens that have them.
 
