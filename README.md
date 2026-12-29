@@ -61,11 +61,13 @@ Bronze, silver, gold and the hidden Apex medal come from a bot that drives the d
 
 Publish the contents of `dist/` at the root of any static HTTPS site. No build step or API key is required. For local development, run `python -m http.server 8080 --directory dist` and open http://localhost:8080. For Vercel, choose the Other preset, no build command and output directory `dist`.
 
-Share result copies your best ranked time of the day and a link to the game. The link carries the UTC day and time in the fragment, so opening it sets a time to beat without altering the visitor’s attempts. On file and loopback URLs the link points to `GAME_URL` in `dist/js/main.js`. If the clipboard is blocked, a selectable text field appears instead.
+Share result copies your best ranked time of the day and a link to the game. The link carries the UTC day and time in the fragment, so opening it sets a time to beat without altering the visitor’s attempts. On file and loopback URLs the link points to `GAME_URL` in `dist/js/online.js`. If the clipboard is blocked, a selectable text field appears instead.
+
+**Challenge a friend**, in the results of any lap, copies a link to your best time on that track. Its preview has the time, the track and your name, if you have one. Opening it leads to the game on that track, with your time to beat. It works for the map pack, today's track and the archive. The game itself is a static page with one preview for every link, so these links go to the leaderboard server, at `/c/`, which writes the preview and sends the visitor on to `GAME_URL`. The pictures are `dist/previews/challenge-*.jpg`, one for each place.
 
 Links to the game show `dist/previews/share.jpg` on social sites. The `og:` tags at the top of `dist/index.html` name it by its full address, so change that along with `GAME_URL` if the game moves.
 
-The clock and the five minutes are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results are unsigned. There are no accounts.
+The clock and the five minutes are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results and challenges are unsigned. There are no accounts.
 
 ## Leaderboards
 
@@ -113,7 +115,7 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js`.
 - `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the cars, apex markers and audience. All are built in code from the shapes in `shapes.js`.
 - `dist/js/main.js` handles input, the race flow, the archive, scoring, persistence and sharing. `sfx.js` has the short sound cues.
-- `dist/js/replay.js` tapes a lap and drives a tape again. `dist/js/online.js` talks to the leaderboard server and holds its address.
+- `dist/js/replay.js` tapes a lap and drives a tape again. `dist/js/online.js` talks to the leaderboard server and holds its address. `dist/js/challenge.js` writes and reads challenge links.
 - `server/src/index.js` is the leaderboard server. Its tables are in `server/migrations`.
 - `dist/index.html` and `dist/style.css` define the interface.
 

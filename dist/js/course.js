@@ -171,10 +171,13 @@ export function finish({day, name, setting, parts, length, path, step, crests = 
 export const DAILY = {grow: 14, length: [265, 360], turns: [7, 11]};
 export const LONG = {grow: 28, length: [520, 640], turns: [13, 17]};
 
+// The name of a day's track, without laying it out.
+export const trackName = (day, setting = settingOf(day)) => setting.words[Math.floor(day / 7) % setting.words.length] + ' ' + LAST[Math.floor(random(day * 1987)() * LAST.length)];
+
 // `setting` only changes where the track is laid out, never its shape.
 export function generate(day, setting = settingOf(day), size = DAILY) {
-  const r = random(day * 1987);
-  const name = setting.words[Math.floor(day / 7) % setting.words.length] + ' ' + LAST[Math.floor(r() * LAST.length)];
+  const r = random(day * 1987), name = trackName(day, setting);
+  r();   // the name goes by the first number, and the track by the rest
   for (;;) {
     const shape = layout(r, size);
     if (!shape) continue;

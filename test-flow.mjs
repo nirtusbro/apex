@@ -11,7 +11,7 @@ import * as replay from './dist/js/replay.js';
 import {database} from './server/d1.mjs';
 // The game finds the leaderboard server the way a copy on localhost does, so say where this is before online.js loads.
 globalThis.location = {hostname: 'localhost'};
-const online = await import('./dist/js/online.js'), {default: server} = await import('./server/src/index.js');
+const online = await import('./dist/js/online.js'), challenge = await import('./dist/js/challenge.js'), {default: server} = await import('./server/src/index.js');
 // `down` takes the server away.
 const api = {DB: database(), VERIFY: 'on'}, db = api.DB.raw;
 let down = false;
@@ -33,7 +33,7 @@ async function launch(more = {}) {
   const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {}};
   const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); this.fov = o.fov; this.racing = o.racing; this.shaky = o.shaky; }, event() {}, reset() {}, show(c) { this.course = c; }, detail(sharp) { this.sharp = sharp; }, project: () => [0, 0]};
   let frame, t = 0;
-  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...replay, ...online, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
+  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...replay, ...online, ...challenge, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
     localStorage: {get length() { return saved.size; }, key: i => [...saved.keys()][i], removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
     URLSearchParams, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), requestAnimationFrame: fn => frame = fn,
@@ -213,6 +213,8 @@ a.dom['#record'].onclick(); assert.match(html(), /Daily results/); assert.ok(htm
 await until(() => shown().includes('Tess T'), 'the results show the daily board'); assert.ok(shown().includes(course.fmt(ranked)));
 await a.dom['#share'].onclick();
 assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard.includes('beat=' + a.get('bestOf(runs)'))); assert.ok(clipboard.includes(course.fmt(a.get('bestOf(runs)')))); assert.equal(clipboard.split('\n').length, 2); assert.match(clipboard, /^Apex Daily #1 /);
+// The best lap also makes a challenge link, with the player's name in it. It goes through the server, which has the preview.
+a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LIVE + '/c/20815?by=Tess+T&beat=' + ranked); assert.equal(a.dom['#dare'].textContent, 'Challenge link copied');
 // Free play: the day's track with no limit on laps, once the five minutes are used. Nothing there changes the result.
 a.dom['#dismiss'].onclick(); a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'free'); assert.equal(a.get('course===daily&&game.course===daily&&run.course===daily'), true);
 assert.equal(a.get('rivals[0].ms'), ranked, 'free play chases the best lap of the day'); assert.equal(a.get('track.pace===tracks.race.pace&&track.pace.length'), 4, 'the same medal times');
@@ -412,6 +414,29 @@ a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(aw
   pad.onpointermove(at(1, 60)); assert.ok(x() === 0, 'a lifted finger does not steer');
   a.key('Escape'); a.dom['#dismiss'].onclick();
 }
+// A challenge link opens the game on its track, says who it is from, and waits for a tap before the race.
+const arrive = (lap, more = {}) => launch({location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: new URL(challenge.gameLink(lap)).hash}, ...more});
+a = await arrive({id: 'kitchen', ms: 60000, by: 'Tess T'}); assert.ok(a.get('modal.open')); assert.match(html(), /Tess T challenges you/); assert.match(html(), /Kitchen/); assert.ok(html().includes('1:00.000')); assert.equal(a.get('course===tracks.kitchen.course&&preview'), true);
+a.dom['#accept'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'kitchen'); assert.equal(a.get('preview'), false); assert.match(a.dom['#best'].innerHTML, /Tess T <b>1:00\.000/);
+// The results say how it went, and a friend can be challenged from there with the player's own best.
+drive(a); assert.equal(a.get('state'), 'finished'); assert.match(html(), /You beat Tess T by \d+\.\d{3} s\./); const mine = a.get('readGhost().ms');
+a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LIVE + '/c/kitchen?by=' + a.get('player.name') + '&beat=' + mine);
+// A slower lap still sends the best one. Other tracks have nothing to do with the challenge.
+a.key('KeyR'); drive(a, 3.1); assert.ok(a.get('run.time') * 1000 > mine); a.dom['#dare'].onclick(); await settle(); assert.ok(clipboard.endsWith('beat=' + mine));
+a.dom['#dismiss'].onclick(); practise(); assert.doesNotMatch(a.dom['#best'].innerHTML, /Tess T/); a.key('Escape');
+// Turning it down leads to the title screen, with the daily track back in place.
+a = await arrive({id: 'kitchen', ms: 1000}); assert.match(html(), /You’ve been challenged/); a.dom['#dismiss'].onclick(); assert.equal(a.get('modal.open'), false); assert.equal(a.get('course===daily&&!preview'), true);
+// A challenge on today's track is a ranked race while there is time, and one on a past day's opens the archive's.
+a = await arrive({id: course.dayKey(now), ms: 1000, by: 'Una'}); a.dom['#accept'].onclick(); assert.equal(a.get('mode'), a.get('leftOf(runs)') ? 'race' : 'free'); assert.equal(a.get('state'), 'grid');
+a = await arrive({id: 20815, ms: 1000, by: 'Una'}); assert.match(html(), /Daily #1/); a.dom['#accept'].onclick(); assert.equal(a.get('mode'), 'day20815'); assert.equal(a.get('course.day'), 20815); assert.equal(a.get('state'), 'grid');
+// Links that make no sense open the game as usual.
+for (const lap of [{id: 'cellar', ms: 1000}, {id: 'kitchen', ms: -5}, {id: 99999, ms: 1000}, {id: 'free', ms: 1000}]) { a = await arrive(lap); assert.equal(a.get('modal.open') ?? false, false, JSON.stringify(lap)); }
+// On a first visit the challenge goes before the name. Whoever races is asked for one with the lap, and whoever does not is asked at once.
+{
+  const old = saved; saved = new Map(); a = await arrive({id: 'kitchen', ms: 1000, by: 'Una'}); assert.match(html(), /Una challenges you/); a.dom['#dismiss'].onclick(); assert.ok(asks());
+  saved = new Map(); a = await arrive({id: 'kitchen', ms: 1000, by: 'Una'}); a.dom['#accept'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('modal.open'), false);
+  drive(a); a.dom['#dare'].onclick(); await settle(); assert.match(clipboard, /\/c\/kitchen\?beat=\d+$/, 'no name, no by'); saved = old;
+}
 // A month on, the archive has a page of twelve days at a time, newest first, and goes back to the first day and no further.
 now += 30 * 86400000; a = await launch(); a.dom['#past'].onclick();
 const cards = () => [...a.dom['#content'].innerHTML.matchAll(/id="day(\d+)"/g)].map(m => Number(m[1])), last = course.dayKey(now) - 1;
@@ -419,4 +444,4 @@ assert.deepEqual(cards(), Array.from({length: 12}, (_, i) => last - i)); assert.
 a.dom['#older'].onclick(); assert.equal(cards()[0], last - 12); assert.ok(a.dom['#content'].innerHTML.includes('id="newer"'));
 a.dom['#older'].onclick(); assert.equal(cards().at(-1), 20815); assert.equal(cards().length, last - 24 - 20815 + 1); assert.ok(!a.dom['#content'].innerHTML.includes('id="older"'));
 a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
-console.log('Passed the first visit, map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, a tab closed during a lap, the end of the clock, share, field of view, map size, volume, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, the archive, landscape on phones and the steering pad.');
+console.log('Passed the first visit, map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, the archive, landscape on phones and the steering pad.');

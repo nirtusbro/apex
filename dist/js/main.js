@@ -3,7 +3,8 @@ import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
 import {search,medalsFrom} from './bot.js';
 import {mapPack} from './maps.js';
 import {Tape,snap,RULES} from './replay.js';
-import {online,board,records,submit,rename,nameOf,newKey} from './online.js';
+import {online,board,records,submit,rename,nameOf,newKey,GAME_URL} from './online.js';
+import {challengeLink,readChallenge} from './challenge.js';
 import {settingById} from './settings.js';
 import {world} from './world.js';
 import {GameAudio} from './Audio.js';
@@ -255,6 +256,9 @@ if(Number.isSafeInteger(rival)&&rival>0&&rival<86400000){
   $('#target').hidden=false;
   $('#target').textContent=sameDay?'Your friend’s time to beat: '+fmt(rival):linked>=LAUNCH&&linked<day?'That challenge has ended. Its track is in the archive.':'That challenge has ended. Try today’s track.';
 }
+// A challenge link: the lap to beat, on the track with the seed or the day `on`.
+const dare=readChallenge(targetParams.get('challenge')??'',targetParams);
+if(dare)dare.on=tracks[dare.id]?.course.day??dare.id;
 // The five minutes: a bar for each, emptying from the right, or the same as a ring.
 const minute=(left,i)=>Math.min(1,Math.max(0,left/60-i));
 const bars=left=>'<div class="bars">'+[0,1,2,3,4].map(i=>'<i style="--left:'+Math.round(minute(left,i)*100)+'%"></i>').join('')+'</div>';
@@ -417,7 +421,7 @@ function lineUp(){
   const own=readGhost(),goal=nextMedal(own?.ms??null);
   rivals=[own&&{...own,rate:1,color:0x6ff4ff,label:'your best'},goal&&{...goal,label:goal.label}];
   const ref=(label,time)=>'<span>'+label+' <b>'+time+'</b></span>';
-  $('#best').innerHTML=(own?ref('Best',fmt(own.ms)):'')+(goal?ref(goal.label,brief(goal.ms)):'');
+  $('#best').innerHTML=(dare?.on===course.day?ref(esc(dare.by??'Challenge'),fmt(dare.ms)):'')+(own?ref('Best',fmt(own.ms)):'')+(goal?ref(goal.label,brief(goal.ms)):'');
 }
 function locked(callback){
   return navigator.locks?.request?navigator.locks.request(storageKey,callback):callback();
@@ -493,21 +497,24 @@ function results(score,previous,cones){
   const loose=score!=null&&mode!=='race',{menu}=track,onMap=loose&&!!menu,best=bestOf(runs),left=leftOf(runs),shown=score??best;
   const done=runs.filter(r=>r.ms!=null).length,goal=nextMedal(shown);
   const headline=score!=null?(previous==null||score<previous?(previous==null?'Lap complete':'New best!'):'Lap complete'):left?'Your laps':'Daily results';
+  // The player's best here is what a challenge asks a friend to beat, and what counts against one.
+  const own=loose?Math.min(score,previous??Infinity):best,foe=dare?.on===course.day?dare:!loose&&sameDay&&rival>0?{ms:rival}:null;
   const notes=[];
   if(score!=null&&previous!=null)notes.push(score===previous?'You matched your best.':(Math.abs(previous-score)/1000).toFixed(3)+' s '+(score<previous?'faster than':'behind')+' your best.');
   if(goal&&shown!=null)notes.push(((shown-goal.ms)/1000).toFixed(2)+' s to '+goal.label+'.');
-  if(!loose&&sameDay&&rival>0&&best!=null)notes.push(best<rival?'You beat your friend by '+((rival-best)/1000).toFixed(3)+' s.':best===rival?'You tied your friend.':'Your friend is '+((best-rival)/1000).toFixed(3)+' s ahead.');
+  if(foe&&own!=null){const who=foe.by?esc(foe.by):'your friend';notes.push(own<foe.ms?'You beat '+who+' by '+((foe.ms-own)/1000).toFixed(3)+' s.':own===foe.ms?'You tied '+who+'.':(foe.by?who:'Your friend')+' is '+((own-foe.ms)/1000).toFixed(3)+' s ahead.')}
   const row=cones??runs.find(r=>r.ms!=null&&r.ms===best)?.cones;
   // On a ranked lap that was not the best, the best is worth a word.
   if(!loose&&score!=null&&best!=null&&best<score)notes.push('Best today '+fmt(best)+'.');
+  const challenge=(own==null?'':'<button class="secondary" id="dare">Challenge a friend</button>')+'<div id="copy"></div>';
   const subtitle=onMap?course.name+', '+course.idea:loose?course.name+', Free play':'<span class="day-number">Daily #'+roundNumber(day)+'</span>'+course.name;
   show('<div class="head">'+subtitle+'</div><div class="lap"><div class="own">'+
     '<div><h2>'+headline+'</h2><div id="score">'+(shown==null?'No time':fmt(shown))+discFor(shown,pace)+'</div>'+(notes.length?'<p>'+notes.join(' ')+'</p>':'')+'</div>'+
     (pace?ladder(shown,pace):'')+(row?coneRow(row):'')+
     (loose?'':leftRow(left,done+(done===1?' lap finished':' laps finished')))+
-    (loose?'<div class="acts"><button class="primary" id="again">'+icon('flag')+'Again (R)</button>'+(onMap?'<button class="secondary" id="others">'+track.back+'</button>':'<button class="secondary" id="recap">Today’s results</button>')+'</div>':
+    (loose?'<div class="acts"><button class="primary" id="again">'+icon('flag')+'Again (R)</button>'+(onMap?'<button class="secondary" id="others">'+track.back+'</button>':'<button class="secondary" id="recap">Today’s results</button>')+'</div>'+challenge:
       (left?'':'<p>Your five minutes are used, so today’s track is open for free play. Laps there do not change your result. The next track opens somewhere else in the house at midnight UTC.</p>')+
-      '<div class="acts"><button class="primary" id="'+(left?'again':'free')+'">'+icon('flag')+(!left?'Free play':score!=null?'Next lap (R)':'Continue')+'</button><button class="secondary" id="share">Share result</button></div><div id="copy"></div>'+(left?'<button class="text" id="end">End the session early</button>':''))+'</div>'+
+      '<div class="acts"><button class="primary" id="'+(left?'again':'free')+'">'+icon('flag')+(!left?'Free play':score!=null?'Next lap (R)':'Continue')+'</button><button class="secondary" id="share">Share result</button></div>'+challenge+(left?'<button class="text" id="end">End the session early</button>':''))+'</div>'+
     (online?'<div class="field"><div id="join"></div><div id="standing"></div><div id="board"></div></div>':'')+'</div>',()=>{toHome();setHud()},online?'result':'result solo');
   const go=next=>()=>{onClose=()=>{};modal.close();goLandscape();grid(next)};
   if($('#again'))$('#again').onclick=go(loose?mode:'race');
@@ -515,6 +522,7 @@ function results(score,previous,cones){
   if($('#recap'))$('#recap').onclick=()=>results();
   if($('#others'))$('#others').onclick=()=>{onClose=()=>{};menu()};
   if($('#share'))$('#share').onclick=share;
+  if($('#dare'))$('#dare').onclick=()=>copy(challengeLink({id:course.id??course.day,ms:own,by:player?.name}),$('#dare'),'Challenge link copied');
   // Giving up the rest of the clock opens free play.
   if(left&&$('#end'))$('#end').onclick=()=>{
     $('#end').textContent='Confirm: gives up the '+clockText(left)+' you have left';
@@ -523,15 +531,16 @@ function results(score,previous,cones){
   if(online)fillBoard(!loose?tracks.race:track.past?finals(course)[1]:track,5);
 }
 // Offline and local copies link to the public game.
-const GAME_URL='https://nirtusbro.github.io/apex/';
-async function share(){
+function share(){
   const best=bestOf(runs);
   const hosted=/^https?:$/.test(location.protocol)&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname);
   const url=(hosted?location.origin+location.pathname:GAME_URL)+'#day='+day+(best!=null?'&beat='+best:'');
-  const text=shareText(daily,runs,tracks.race.pace?.map(m=>m.ms)??[],url);
-  try{await navigator.clipboard.writeText(text);$('#share').textContent='Copied to clipboard'}
+  return copy(shareText(daily,runs,tracks.race.pace?.map(m=>m.ms)??[],url),$('#share'),'Copied to clipboard');
+}
+async function copy(text,button,done){
+  try{await navigator.clipboard.writeText(text);button.textContent=done}
   catch{
-    $('#copy').innerHTML='<textarea readonly aria-label="Copy your result"></textarea>';
+    $('#copy').innerHTML='<textarea readonly aria-label="Text to copy"></textarea>';
     const area=$('#copy textarea');area.value=text;area.select();
   }
 }
@@ -762,6 +771,14 @@ function welcome(){
   save('apex.welcomed',true);
   show(head('What’s your name?','It goes next to your times on the leaderboards.')+'<div class="in"><label class="slider"><span>Your name</span><input type="text" id="nick" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status">You can change it later in the settings.</small></label><button class="primary" id="ok">Save name</button><button class="text" id="skip">Skip for now</button></div>');
   bindName($('#ok'),hide);$('#skip').onclick=hide;$('#nick').focus();
+}
+// Someone came by a challenge link: say who from, with the track behind it. The race waits for a tap, which sound and full screen need too.
+function challenged(){
+  const id=tracks[dare.id]?dare.id:dare.on===day?'race':pastTrack(dare.on).id,leave=()=>{preview=false;document.body.classList.remove('preview','driving')};
+  enter(id);preview=true;document.body.classList.add('preview','driving');
+  show(head(dare.by?esc(dare.by)+' challenges you':'You’ve been challenged',course.name+', '+(id==='race'?'Daily #'+roundNumber(day):course.idea))+
+    '<div class="in"><div class="dare"><span>Time to beat</span><b>'+fmt(dare.ms)+'</b></div><button class="primary" id="accept">'+icon('flag')+'Race</button></div>',()=>{leave();toHome();setHud();if(online&&newcomer)welcome()});
+  $('#accept').onclick=()=>{onClose=()=>{};modal.close();leave();goLandscape();grid(id==='race'&&!leftOf(load(storageKey,[]))?'free':id)};
 }
 // Use the same ranking and gap columns in the results and the full standings.
 function boardRows(list,mine,pace){
@@ -1053,8 +1070,9 @@ world($('#scene'),daily).then(value=>{
   game=value;game.detail(looks==='sharp');homeUI();requestAnimationFrame(render);setPace(tracks.race);
   if(online)catchUp().then(()=>glance(['race'],spotUI));
   // A window opened while the track was loading goes first.
-  if(online&&newcomer){
+  const first=dare?challenged:online&&newcomer?welcome:null;
+  if(first){
     const close=onClose;
-    if(modal.open)onClose=()=>{close();welcome()};else welcome();
+    if(modal.open)onClose=()=>{close();first()};else first();
   }
 }).catch(err=>{console.error(err);$('#start span').textContent='3D unavailable';$('#target').hidden=false;$('#target').textContent='Open in a browser with WebGL 2 enabled.'});

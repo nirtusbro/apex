@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import {database} from './d1.mjs';
 import worker from './src/index.js';
 import {mapPack} from '../dist/js/maps.js';
-import {generate} from '../dist/js/course.js';
+import {generate, dayKey, trackName, LAUNCH} from '../dist/js/course.js';
+import {existsSync} from 'node:fs';
+import {nameById} from '../dist/js/maps.js';
+import {GAME_URL} from '../dist/js/online.js';
+import {SETTINGS} from '../dist/js/settings.js';
 import {Run} from '../dist/js/physics.js';
 import {decide} from '../dist/js/bot.js';
 import {Tape, snap, RULES, check, replay} from '../dist/js/replay.js';
@@ -153,6 +157,21 @@ assert.equal((await daily(today - 1)).status, 410); assert.equal((await daily(to
 assert.deepEqual(trusting.DB.raw.prepare('SELECT board FROM laps WHERE board LIKE ? ORDER BY board').all('%/' + today + '/%').map(l => l.board), ['daily', 'free'].map(b => b + '/' + today + '/' + RULES));
 Date.now = real;
 
+// A challenge link has the lap, the track and the challenger in its preview, and leads on to the game.
+const open = async path => { const reply = await worker.fetch(new Request('https://api.test' + path, {redirect: 'manual'}), {}); return {status: reply.status, to: reply.headers.get('location'), html: await reply.text()}; };
+const tag = (html, key) => html.match(new RegExp('="' + key + '" content="([^"]*)"'))?.[1];
+r = await open('/c/kitchen?by=Tess+T&beat=26913');
+assert.equal(r.status, 200); assert.equal(tag(r.html, 'og:title'), 'Tess T set 0:26.913 on Kitchen. Can you beat it?'); assert.ok(r.html.includes('href="' + GAME_URL + '#challenge=kitchen&#38;by=Tess+T&#38;beat=26913"'));
+// No name, or one that is not allowed, and the link still works.
+for (const by of ['', '&by=x', '&by=' + encodeURIComponent('"><script>')]) { r = await open('/c/kitchen?beat=26913' + by); assert.equal(tag(r.html, 'og:title'), '0:26.913 on Kitchen. Can you beat it?'); assert.ok(r.html.includes('#challenge=kitchen&#38;beat=26913"')); }
+r = await open('/c/' + LAUNCH + '?by=Ada&beat=30000'); assert.equal(tag(r.html, 'og:title'), 'Ada set 0:30.000 on ' + generate(LAUNCH).name + '. Can you beat it?'); assert.match(tag(r.html, 'og:description'), /^Daily #1, /);
+// Anything else goes to the front page of the game.
+for (const path of ['/c/cellar?beat=1000', '/c/kitchen', '/c/kitchen?beat=1.5', '/c/kitchen?beat=99999999', '/c/' + (LAUNCH - 1) + '?beat=1000', '/c/' + (dayKey() + 1) + '?beat=1000']) { r = await open(path); assert.equal(r.status, 302, path); assert.equal(r.to, GAME_URL); }
+// Names without the layout are the ones on the tracks, and every place has its picture.
+for (const m of pack) assert.equal(nameById(m.id), m.name);
+for (let d = LAUNCH; d < LAUNCH + 40; d++) assert.equal(trackName(d), generate(d).name);
+for (const id of [...pack.map(m => 'map-' + m.id), ...SETTINGS.map(s => 'daily-' + s.id)]) assert.ok(existsSync(new URL('../dist/previews/challenge-' + id + '.jpg', import.meta.url)), id);
+
 r = await call('/');
 assert.deepEqual([r.rules, r.checks], [RULES, true]);
-console.log('Passed boards, ranks, ties, records at a glance, server timing, refused tapes, outdated games, names, rate limit, unchecked mode and the daily boards. Laps: ' + laps.map((l, i) => pack[i].name + ' ' + (l.ms / 1000).toFixed(1) + ' s, ' + l.log.steps.length / 4 + ' steps').join('; ') + '.');
+console.log('Passed boards, ranks, ties, records at a glance, server timing, refused tapes, outdated games, names, rate limit, unchecked mode, the daily boards and challenge links. Laps: ' + laps.map((l, i) => pack[i].name + ' ' + (l.ms / 1000).toFixed(1) + ' s, ' + l.log.steps.length / 4 + ' steps').join('; ') + '.');

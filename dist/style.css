@@ -174,8 +174,10 @@ input[type=text]{width:100%;min-width:0;height:3.125rem;padding:0 .875rem;border
 .slider input[type=text]{margin:.5rem 0;cursor:text}
 textarea{width:100%;min-height:6rem;padding:.7rem;border:1px solid #858d98;border-radius:var(--r);font:1rem/1.4 var(--body);color:var(--ink)}
 /* Keep the track in view while the field of view changes. */
-dialog:has(#fov)::backdrop{background:#11141940;backdrop-filter:none}
+dialog:has(#fov,#accept)::backdrop{background:#11141940;backdrop-filter:none}
 .preview dialog{margin-left:var(--pad)}
+/* A challenge, with its track behind it. */
+.dare{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;font-weight:600}.dare b{font:700 3.4rem/1 var(--tall);font-variant-numeric:tabular-nums}
 /* So does the map, for its own slider. It cannot be dragged from behind a dialog, so the corner goes. */
 body:has(dialog[open] #fov)>#route{visibility:visible}body:has(dialog[open] #fov) #resize{display:none}
 .knobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 1.6rem}.touch-only{display:none;grid-column:1/-1}

@@ -5,13 +5,15 @@
 //   GET  /v1/boards?map=id:seed&map=…&rules=&me=   the record on each of several maps, and where `me` stands
 //   POST /v1/laps      {map, seed, rules, key, name, ms, log}   post a lap, get the board back
 //   POST /v1/players   {key, name}                              change a name
+//   GET  /c/:track?by=&beat=   a challenge link: a page whose preview has the lap, and which opens the game on that track
 //
 // A map is one from the map pack, with its own seed, or one of the two boards of a day's track, with the UTC day as the seed:
 // `daily` has each player's best lap from their five minutes of ranked driving, and `free` the fastest lap each player drove there that day.
 import {mapById} from '../../dist/js/maps.js';
 import {generate, dayKey} from '../../dist/js/course.js';
 import {RULES, check, replay} from '../../dist/js/replay.js';
-import {nameOf} from '../../dist/js/online.js';
+import {nameOf, GAME_URL} from '../../dist/js/online.js';
+import {readChallenge, preview, gameLink} from '../../dist/js/challenge.js';
 
 const TOP = 20, MOST = 400000, GLANCE = 12;   // rows on a board, the most characters in a post, the most boards in one glance
 const RANKED = 'daily', FREE = 'free', LATE = 10 * 60000;
@@ -105,10 +107,27 @@ async function postLap(request, env) {
   return json({id, improved, ...await standing(db, board, id)});
 }
 
+// The apps that show previews read the tags and stop there, while a browser runs the script and goes on to the game.
+// There is no og:url and no other kind of redirect, because some of those apps would follow it and show the preview of the game instead.
+const esc = text => String(text).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+function challenge(id, params) {
+  const lap = readChallenge(id, params);
+  if (!lap) return Response.redirect(GAME_URL, 302);
+  const {title, about, image} = preview(lap), tag = (key, value, by = 'property') => '<meta ' + by + '="' + key + '" content="' + esc(value) + '">\n';
+  return new Response('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + esc(title) + '</title>\n' +
+    tag('description', about, 'name') + tag('theme-color', '#ff4532', 'name') + tag('og:type', 'website') + tag('og:site_name', 'Apex Daily') + tag('og:title', title) + tag('og:description', about) +
+    tag('og:image', image) + tag('og:image:type', 'image/jpeg') + tag('og:image:width', 1200) + tag('og:image:height', 630) + tag('og:image:alt', title) + tag('twitter:card', 'summary_large_image', 'name') +
+    '<style>body{margin:0;min-height:100vh;display:grid;place-content:center;background:#15181d;font:600 1.25rem/1.4 sans-serif;text-align:center}a{color:#fff}</style>\n</head>\n' +
+    '<body><a id="go" href="' + esc(gameLink(lap)) + '">' + esc(title) + '</a><script>location.replace(document.getElementById("go").href)</script></body></html>',
+    {headers: {'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600'}});
+}
+
 async function route(request, env) {
   const url = new URL(request.url), {pathname} = url, post = request.method === 'POST', get = request.method === 'GET';
   if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
   if (get && pathname === '/') return json({game: 'Apex Daily', rules: RULES, checks: env.VERIFY !== 'off'});
+  const dared = pathname.match(/^\/c\/([a-z0-9]{1,24})$/)?.[1];
+  if (dared && (get || request.method === 'HEAD')) return challenge(dared, url.searchParams);
   const map = pathname.match(/^\/v1\/boards\/([^/]+)$/)?.[1];
   const number = text => text === null || text === '' ? NaN : Number(text), rules = number(url.searchParams.get('rules'));
   const me = /^[0-9a-f]{32}$/.test(url.searchParams.get('me')) ? url.searchParams.get('me') : '';

@@ -2,7 +2,9 @@
 import {RULES} from './replay.js';
 
 // The address of the Worker once it is deployed, such as https://apex-api.example.workers.dev. Empty means no leaderboards.
-const LIVE = 'https://apex-api.vojinp13.workers.dev';
+export const LIVE = 'https://apex-api.vojinp13.workers.dev';
+// Where the public game is. Offline and local copies link to it, and so do challenge links.
+export const GAME_URL = 'https://nirtusbro.github.io/apex/';
 // A copy of the game served from this computer talks to `npm run dev` in server/.
 const API = ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname) ? 'http://localhost:8787' : LIVE;
 export const online = !!API;

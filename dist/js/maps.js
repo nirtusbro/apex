@@ -79,5 +79,7 @@ function draw({seed, name, setting, extra = 0, lead, corners, crests, things, ..
 const attic = () => Object.assign(generate(-23, ATTIC, LONG), {id: 'attic', name: 'Attic', idea: 'The long way round', tint: '#94682f', pace: 39.897203, things: [],
   tip: 'Nearly twice as long as a daily track. Find a rhythm and keep it.'});
 export const mapPack = () => [...DRAWN.map(draw), attic()];
+// The name of a map without laying it out, or null if there is no such map.
+export const nameById = id => id === 'attic' ? 'Attic' : DRAWN.find(m => m.id === id)?.name ?? null;
 // One map by itself, for the leaderboard server: it is in a hurry, and laying out all six takes a while.
 export const mapById = id => id === 'attic' ? attic() : DRAWN.filter(m => m.id === id).map(draw)[0] ?? null;
