@@ -25,17 +25,19 @@ function* search(c) { if (!laps.has(c.day)) laps.set(c.day, yield* bot.search(c,
 const settle = () => new Promise(r => setImmediate(r));
 async function launch(more = {}) {
   const dom = {}, events = {}, timers = [];
-  function element() { return {style: {setProperty() {}}, classList: {add() {}, remove() {}}, dataset: {}, children: [], offsetWidth: 0,
+  function element() { return {style: {setProperty(k, v) { this[k] = v; }},
+    // The map is 160 wide at its usual size, and the stylesheet stops it at 368.
+    getBoundingClientRect: () => ({left: 0, width: Math.min(368, 160 * (dom['#route']?.style['--map'] ?? 1))}), classList: {add() {}, remove() {}}, dataset: {}, children: [], offsetWidth: 0,
     setAttribute(k, v) { this[k] = v; }, append(item) { this.children.push(item); }, remove() {}, focus() {}, querySelector: () => null,
     showModal() { this.open = true; }, close() { this.open = false; }, scrollWidth: 510}; }
   const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {}};
-  const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); this.fov = o.fov; this.racing = o.racing; }, event() {}, reset() {}, show(c) { this.course = c; }, project: () => [0, 0]};
+  const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); this.fov = o.fov; this.racing = o.racing; this.shaky = o.shaky; }, event() {}, reset() {}, show(c) { this.course = c; }, detail(sharp) { this.sharp = sharp; }, project: () => [0, 0]};
   let frame, t = 0;
-  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...replay, ...online, ...more, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
+  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...replay, ...online, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
-    localStorage: {removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
+    localStorage: {get length() { return saved.size; }, key: i => [...saved.keys()][i], removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
     URLSearchParams, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), requestAnimationFrame: fn => frame = fn,
-    Date: class extends Date { static now() { return now; } }, dayKey: () => course.dayKey(now), world: () => Promise.resolve(game)});
+    Date: class extends Date { static now() { return now; } }, dayKey: () => course.dayKey(now), world: () => Promise.resolve(game), ...more});
   vm.runInContext(readFileSync('dist/js/main.js', 'utf8').replace(/^import .*$/gm, ''), context);
   await settle();
   const pump = () => { for (let i = 0; i < 9000 && timers.length; i++) { t += 8; timers.shift()(); } };
@@ -58,7 +60,24 @@ function drive(a, pace = 4.1, watch) {
   });
 }
 
-let a = await launch();
+// The first visit asks for a name. Skipping it is fine, and the next visit does not ask.
+const asks = () => a.get('modal.open') && a.dom['#content'].innerHTML.includes('What’s your name?');
+let a = await launch(); assert.ok(asks()); a.dom['#skip'].onclick(); assert.equal(a.get('modal.open'), false); assert.equal(a.get('player'), null);
+a = await launch(); assert.ok(!a.get('modal.open'), 'only the first visit asks');
+// A name given there is kept, by the button or by Enter, and one that will not do is not.
+saved.clear(); a = await launch(); a.dom['#nick'].value = 'x'; a.dom['#ok'].onclick(); assert.ok(asks()); assert.match(a.dom['#nickNote'].textContent, /2 to 16/); assert.equal(a.get('player'), null);
+a.dom['#nick'].value = ' Early  Bird '; a.dom['#nick'].onkeydown({key: 'Enter'}); assert.equal(a.get('modal.open'), false); assert.equal(a.get('player.name'), 'Early Bird');
+a = await launch(); assert.ok(!a.get('modal.open')); assert.equal(a.get('player.name'), 'Early Bird');
+// Someone who has been here before is not new, and without a leaderboard there is nothing to ask.
+saved.clear(); saved.set('apex.muted', 'false'); a = await launch(); assert.ok(!a.get('modal.open'));
+saved.clear(); a = await launch({online: false}); assert.ok(!a.get('modal.open'));
+// Other pages on the same site do not count. A window opened while the track loads goes first. Closing with the cross skips it too.
+saved.clear(); saved.set('other', '1'); let ready; a = await launch({world: () => new Promise(r => ready = r)}); a.dom['#how'].onclick(); ready({draw() {}, detail() {}, show() {}, reset() {}, event() {}, project: () => [0, 0]}); await settle();
+assert.match(a.dom['#content'].innerHTML, /How to play/); a.dom['#ok'].onclick(); assert.ok(asks()); a.dom['#dismiss'].onclick(); assert.equal(a.get('modal.open'), false);
+// Two tabs opened together on the first visit: only the first to load asks.
+saved.clear(); a = await launch({world: () => new Promise(r => ready = r)}); saved.set('apex.welcomed', 'true'); ready({draw() {}, detail() {}, show() {}, reset() {}, event() {}, project: () => [0, 0]}); await settle(); assert.ok(!a.get('modal.open'));
+
+saved.clear(); a = await launch(); a.dom['#skip'].onclick();
 assert.equal(a.dom['#start'].disabled, false); assert.ok(a.get('tracks.race.pace.length') === 4);
 // The days are counted from the one the game launched on. Until it is over there is nothing in the archive.
 assert.equal(a.dom['#round'].textContent, 'Daily #1'); assert.equal(a.dom['#past'].hidden, true);
@@ -159,7 +178,7 @@ a.up('ArrowUp'); drive(a);
 assert.equal(a.get('state'), 'finished'); assert.equal(a.get('runs.length'), 2); assert.ok(a.get('runs[1].ms') > 0); assert.match(a.get('runs[1].cones'), /^[01]+$/); assert.equal(a.get('Math.round(runs[1].t*1000)'), a.get('runs[1].ms'));
 assert.match(html(), />1 lap finished</); assert.match(html(), /<b>4:\d\d left</); assert.match(html(), /Next lap \(R\)/); assert.ok(html().includes('id="end"'));
 // The daily track has two boards. A ranked lap goes on both right away, with time still on the clock. There is no free play before that runs out.
-await until(() => shown().includes('Tess T'), 'a ranked lap goes on the daily board'); const early = a.get('runs[1].ms');
+await until(() => /Best in five minutes.*Tess T/.test(shown()), 'a ranked lap goes on the daily board'); const early = a.get('runs[1].ms');
 assert.match(shown(), /Best in five minutes/); assert.equal(onBoard('daily'), early); assert.equal(onBoard('free'), early); assert.equal(a.get('taped(tracks.race).log'), undefined); assert.ok(!html().includes('id="free"'));
 // Closing the tab during a lap costs the time driven, and no more.
 a.dom['#again'].onclick(); a.key('KeyW'); a.advance(5);
@@ -230,6 +249,38 @@ saved.delete('apex.fov');
 // The map keeps its size, and junk in storage falls back to the usual one.
 for (const [stored, want] of [['1.5', 1.5], ['"big"', 1], ['99', 3], ['0', .6]]) { saved.set('apex.map', stored); a = await launch(); assert.equal(a.get('mapScale'), want); }
 saved.delete('apex.map');
+// The settings have a slider for it as well, which ends where the map stops growing.
+a = await launch(); a.dom['#options'].onclick(); assert.equal(a.dom['#mapSize'].max, 230); assert.equal(a.get('mapScale'), 1, 'measuring must not resize the map');
+a.dom['#mapSize'].value = '150'; a.dom['#mapSize'].oninput(); a.dom['#mapSize'].onchange(); assert.equal(a.dom['#mapSizeValue'].textContent, '150%'); a.dom['#ok'].onclick();
+a = await launch(); assert.equal(a.get('mapScale'), 1.5); saved.delete('apex.map');
+// Volume: heard in the menu for a moment, kept after a reload, and all the way down is mute, which remembers how loud it was.
+a = await launch(); a.get('sound={quiet(){},update(){},playImpact(){},target:{children:[]},listener:{context:{resume(){}},setMasterVolume(v){this.level=v}}};game.cars=[{container:sound.target}]');
+const level = () => a.get('sound.listener.level'), turn = v => { a.dom['#volume'].value = v; a.dom['#volume'].oninput(); a.dom['#volume'].onchange(); };
+a.dom['#options'].onclick(); turn('50'); assert.equal(level(), .65 / 4); a.pump(); assert.equal(level(), 0, 'the menus are silent'); a.dom['#ok'].onclick();
+a.dom['#options'].onclick(); turn('5'); turn('0'); assert.equal(a.dom['#volumeValue'].textContent, 'Muted'); assert.equal(level(), 0); a.dom['#ok'].onclick();
+a = await launch(); assert.equal(a.get('muted'), true); a.dom['#audio'].onclick(); assert.equal(a.get('muted'), false); assert.equal(a.get('loud'), 50);
+for (const [junk, want] of [['"loud"', 100], ['900', 100], ['0', 5]]) { saved.set('apex.volume', junk); a = await launch(); assert.equal(a.get('loud'), want); }
+saved.delete('apex.volume'); saved.delete('apex.muted');
+// Ghosts: both at first, and what is chosen survives a reload. Only a race shows them.
+a = await launch(); a.get("rivals=[{label:'best'},{label:'medal'}]");
+const chasing = () => a.get("state='driving';var seen=ghosts().map(r=>r?.label??'-').join();state='home';seen");
+assert.equal(chasing(), 'best,medal'); assert.equal(a.get('ghosts().length'), 0);
+for (const [pick, want] of [['best', 'best,-'], ['medal', '-,medal'], ['none', '-,-'], ['both', 'best,medal'], ['medal', '-,medal']]) {
+  a.dom['#options'].onclick(); a.dom['#chase'].value = pick; a.dom['#chase'].onchange(); a.dom['#ok'].onclick(); assert.equal(chasing(), want);
+}
+a = await launch(); assert.equal(a.get('chase'), 'medal'); saved.set('apex.ghosts', '"toString"'); a = await launch(); assert.equal(a.get('chase'), 'both'); saved.delete('apex.ghosts');
+// Graphics: sharp at first, applied at once and again after a reload.
+assert.equal(a.get('game.sharp'), true); a.dom['#options'].onclick(); a.dom['#looks'].value = 'smooth'; a.dom['#looks'].onchange(); a.dom['#ok'].onclick(); assert.equal(a.get('game.sharp'), false);
+a = await launch(); assert.equal(a.get('game.sharp'), false); saved.set('apex.graphics', '7'); a = await launch(); assert.equal(a.get('game.sharp'), true); saved.delete('apex.graphics');
+// The touch buttons can swap sides, and stay that way.
+assert.equal(a.get('swap'), false); a.dom['#options'].onclick(); a.dom['#swap'].checked = true; a.dom['#swap'].onchange(); a.dom['#ok'].onclick();
+a = await launch(); assert.equal(a.get('swap'), true); saved.delete('apex.swap'); a = await launch();
+// Camera shake: on, unless the device asks for less motion. A choice made here goes before that.
+a.advance(.1); assert.equal(a.get('game.shaky'), true);
+a.dom['#options'].onclick(); a.dom['#shake'].checked = false; a.dom['#shake'].onchange(); a.dom['#ok'].onclick(); a.advance(.1); assert.equal(a.get('game.shaky'), false);
+a = await launch(); assert.equal(a.get('shake'), false); saved.delete('apex.shake');
+const calm = {matchMedia: q => ({matches: q.includes('reduced-motion')})};
+a = await launch(calm); assert.equal(a.get('shake'), false); saved.set('apex.shake', 'true'); a = await launch(calm); assert.equal(a.get('shake'), true); saved.delete('apex.shake');
 const before = a.get('course.length'), drill = a.get('tracks.attic.course.length');
 now += 86400000; a = await launch();
 assert.equal(a.get('runs.length'), 0); assert.equal(a.get('readGhost()'), null); assert.notEqual(a.get('course.length'), before);
@@ -303,9 +354,13 @@ assert.equal(db.prepare("SELECT ms FROM laps WHERE board LIKE 'attic%'").get().m
 // A new name reaches the server from the settings.
 a.dom['#dismiss'].onclick(); a.dom['#options'].onclick(); assert.ok(a.dom['#content'].innerHTML.includes('value="Tess T"'));
 a.dom['#nick'].value = '!'; a.dom['#nick'].onchange(); assert.match(a.dom['#nickNote'].textContent, /2 to 16/);
-a.dom['#nick'].value = 'Tessa'; a.dom['#nick'].onchange(); assert.equal(a.dom['#nickNote'].textContent, 'Saved.');
+a.dom['#ok'].onclick(); assert.ok(a.get('modal.open'), 'Done does not lose a name that will not do');
+a.dom['#nick'].value = 'Tessa'; a.dom['#nick'].oninput(); assert.doesNotMatch(a.dom['#nickNote'].textContent, /Saved/); a.dom['#saveName'].onclick(); assert.equal(a.dom['#nickNote'].textContent, 'Saved.'); assert.ok(a.get('modal.open'));
 await until(() => db.prepare('SELECT name FROM players').get().name === 'Tessa', 'the server learns the new name');
 a.dom['#ok'].onclick(); a = await launch(); assert.equal(a.get('player.name'), 'Tessa'); assert.equal(a.get('player.renamed'), undefined);
+// Closing the settings without Save keeps it too.
+a.dom['#options'].onclick(); a.dom['#nick'].value = 'Tess T'; a.dom['#dismiss'].onclick(); assert.equal(a.get('player.name'), 'Tess T'); await until(() => db.prepare('SELECT name FROM players').get().name === 'Tess T', 'closing the settings saves the name');
+a.dom['#options'].onclick(); a.dom['#nick'].value = 'Tessa'; a.dom['#nick'].onkeydown({key: 'Enter'}); assert.ok(a.get('modal.open')); await until(() => db.prepare('SELECT name FROM players').get().name === 'Tessa', 'Enter saves the name'); a.dom['#ok'].onclick();
 // With no server address the game is as it was: no boards, no tapes kept.
 a = await launch({online: false}); a.dom['#pack'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('Leaderboards')); assert.ok(!a.dom['#content'].innerHTML.includes('world-'));
 a.dom['#options'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('nick')); a.dom['#ok'].onclick();
@@ -359,4 +414,4 @@ assert.deepEqual(cards(), Array.from({length: 12}, (_, i) => last - i)); assert.
 a.dom['#older'].onclick(); assert.equal(cards()[0], last - 12); assert.ok(a.dom['#content'].innerHTML.includes('id="newer"'));
 a.dom['#older'].onclick(); assert.equal(cards().at(-1), 20815); assert.equal(cards().length, last - 24 - 20815 + 1); assert.ok(!a.dom['#content'].innerHTML.includes('id="older"'));
 a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
-console.log('Passed map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, a tab closed during a lap, the end of the clock, share, field of view, map size, daily reset, leaderboards, the archive, landscape on phones and the steering pad.');
+console.log('Passed the first visit, map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, a tab closed during a lap, the end of the clock, share, field of view, map size, volume, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, the archive, landscape on phones and the steering pad.');

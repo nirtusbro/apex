@@ -301,14 +301,22 @@ export async function world(canvas, first) {
   }), transparent: true, depthWrite: false}));
   shadow.rotation.order = 'YXZ'; shadow.rotation.x = -PI / 2; actors.add(shadow);
   const focus = new T.Vector3(), v3 = new T.Vector3();
-  let car = cars[0], chosen = -1, shake = 0, zoom = 0, puff = 0, wasRacing = false, kick = 0;
+  let car = cars[0], chosen = -1, shake = 0, zoom = 0, puff = 0, wasRacing = false, kick = 0, sharp = true;
 
   function resize() {
-    const ratio = Math.min(devicePixelRatio, innerWidth < 660 ? 1.5 : 1.75);
+    const full = Math.min(devicePixelRatio, innerWidth < 660 ? 1.5 : 1.75), ratio = sharp ? full : Math.min(full, Math.max(.7, full * .6));
     renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false);
     cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
+
+  // Less to draw for slow devices: fewer pixels, and shadows with a quarter of the detail.
+  function shade({sun: {shadow}}) {
+    const size = sharp ? 2048 : 1024;
+    if (shadow.mapSize.x === size) return;
+    shadow.mapSize.setScalar(size); shadow.map?.dispose(); shadow.map = null;
+  }
+  function detail(full) { if (full === sharp) return; sharp = full; resize(); stages.forEach(shade); }
 
   // Shadows cover what the default view shows. A wider one needs them to reach further.
   function reach(fov) {
@@ -321,7 +329,7 @@ export async function world(canvas, first) {
   function show(next) {
     if (next === course) return;
     const stage = stages.get(next) ?? buildStage(renderer, next);
-    stages.delete(next); stages.set(next, stage);
+    shade(stage); stages.delete(next); stages.set(next, stage);
     ({course, look, scene, sun, beam, land, cones, marks} = stage);
     scene.add(actors); chosen = -1;
     const old = [...stages.keys()].filter(c => c !== first);
@@ -343,7 +351,7 @@ export async function world(canvas, first) {
     else if (e.type === 'finish') fx.burst(run.x, .6, run.z, 90, 8, {color: '#fff', life: 1.7, from: .26, to: .16, gravity: 7, vy: 8, drag: 1.2}, ['#ffd23c', '#ff5a43', '#4cc3ff', '#ffffff', '#d26bff']);
   }
 
-  function draw({run, racing, moving, t, dt, fov, rivals = [], paint = 0}) {
+  function draw({run, racing, moving, t, dt, fov, shaky = true, rivals = [], paint = 0}) {
     const portrait = innerWidth < 900 && innerHeight > innerWidth;
     if (cam.view?.enabled) cam.clearViewOffset();
     if (chosen !== paint) { chosen = paint; car = cars[paint]; park(paint); }
@@ -393,8 +401,8 @@ export async function world(canvas, first) {
       v3.set(run.x + run.vx * lead, 0, run.z + run.vz * lead);
       if (!wasRacing) { focus.copy(v3); zoom = 0; }
       focus.lerp(v3, 1 - Math.exp(-dt * 3.2)); zoom += (run.speed / 17 - zoom) * (1 - Math.exp(-dt * 1.8));
-      cam.fov = fov + kick * 3; reach(fov);
-      const dist = (portrait ? 30 : 17.6) + zoom * 4.6, flat = dist * Math.cos(VIEW.tilt), j = () => (Math.random() - .5) * shake;
+      cam.fov = fov + (shaky ? kick * 3 : 0); reach(fov);
+      const dist = (portrait ? 30 : 17.6) + zoom * 4.6, flat = dist * Math.cos(VIEW.tilt), j = () => shaky ? (Math.random() - .5) * shake : 0;
       const low = portrait ? 1.6 : .4;   // keep thumbs and HUD off the action
       cam.position.set(focus.x + BACK.x * (flat + low) + j(), dist * Math.sin(VIEW.tilt), focus.z + BACK.z * (flat + low) + j());
       cam.lookAt(focus.x + BACK.x * low + j() * .5, 0, focus.z + BACK.z * low + j() * .5);
@@ -421,5 +429,5 @@ export async function world(canvas, first) {
     renderer.render(scene, cam);
   }
   function project(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; }
-  return {draw, event, reset, show, project, cam, cars, info: renderer.info};
+  return {draw, event, reset, show, detail, project, cam, cars, info: renderer.info};
 }

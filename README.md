@@ -45,9 +45,15 @@ Where the time is:
 
 The place never affects the handling.
 
-**Settings** has a field of view slider, 30° to 60° with 38° as the default. It is in the pause menu too, and the browser remembers it. It only changes the camera, never the driving or the medal times.
+**Settings** has these controls, which are in the pause menu too. The browser remembers them, and none of them changes the driving or the medal times.
 
-Drag the top left corner of the course map to resize it, or double-click the corner to reset it. The browser remembers the size.
+- **Volume.** All the way down is the same as the mute button. Letting go of the slider plays a sound at the new volume.
+- **Map size.** 100% is the default. How large it can get depends on the screen. You can also drag the top left corner of the course map at any time, or double-click the corner to reset it.
+- **Field of view.** 30° to 60°, with 38° as the default.
+- **Ghosts.** Your best lap, the next medal, both or none. The gap shown at each split is to your best lap, or to the medal if only that ghost is on.
+- **Camera shake.** The jolt on hits, landings and boosts. It starts off if your device asks for reduced motion.
+- **Graphics.** Smoother draws fewer pixels and coarser shadows, for a phone or laptop that cannot keep up.
+- **Steer on the right.** Swaps the sides of the touch buttons. Only shown on screens that have them.
 
 Bronze, silver, gold and the hidden Apex medal come from a bot that drives the day's circuit through the same physics while the title screen is open. The maps get their medal times the same way. You race the bot's ghost for the next medal, plus your own best lap in cyan.
 
@@ -76,7 +82,7 @@ A ranked lap goes on both. Both show under the day's results, and Leaderboards a
 
 The game tapes what the driver does on every physics tick. The server drives that tape through the same `physics.js` and times the lap itself, so a time cannot simply be made up. It can still come from a bot. The time on the board is the server's.
 
-A player is a random key kept in the browser, and a name picked when posting the first lap. The results of a lap ask for the name, and until there is one the title screen has a reminder of a daily lap that is not on the boards. Settings changes the name. Clearing site data makes a new player. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one. A lap on the daily track that did not reach the server is sent the next time the game is opened that day.
+A player is a random key kept in the browser, and a name. The first visit asks for the name, once. Whoever skips that is asked in the results of a lap instead, and until there is one the title screen has a reminder of a daily lap that is not on the boards. Settings changes the name, with Save, Enter or just by leaving the box. Clearing site data makes a new player. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one. A lap on the daily track that did not reach the server is sent the next time the game is opened that day.
 
 To try it, run `npm install` and then `npm run dev` in `server/`. That starts the Worker on http://localhost:8787 with a database on disk. A copy of the game served from localhost finds it there.
 

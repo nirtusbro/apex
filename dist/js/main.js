@@ -107,10 +107,12 @@ garage.forEach(([name,c],i)=>{
 });
 choose(0);$('#paint').append(carName);
 const modal=$('#dialog'),content=$('#content'),keys=new Set();
-const storageKey='apex.v3.'+day,mutedKey='apex.muted',fovKey='apex.fov',mapKey='apex.map';
+const storageKey='apex.v3.'+day,mutedKey='apex.muted',volumeKey='apex.volume',fovKey='apex.fov',mapKey='apex.map',chaseKey='apex.ghosts',shakeKey='apex.shake',looksKey='apex.graphics',swapKey='apex.swap';
 const memory={};
 let persistent=true;
 try{localStorage.setItem("apex.storageCheck","1");localStorage.removeItem("apex.storageCheck")}catch{persistent=false}
+// Nothing of the game is stored yet, so this is the first visit. Without storage every visit would look like it.
+const newcomer=persistent&&!Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).some(k=>k.startsWith('apex.'));
 function load(key,fallback){
   if(!persistent&&key in memory)return memory[key];
   try{return JSON.parse(localStorage.getItem(key))??memory[key]??fallback}
@@ -127,11 +129,52 @@ const FOV={min:30,max:60,usual:38};
 const within=(value,{min,max,usual})=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):usual;
 let fov=within(load(fovKey,FOV.usual),FOV),preview=false;
 const fovText=()=>fov+'°'+(fov===FOV.usual?' (default)':'');
-const fovSlider=()=>'<label class="slider"><span>Field of view<output id="fovValue">'+fovText()+'</output></span><input type="range" id="fov" min="'+FOV.min+'" max="'+FOV.max+'" value="'+fov+'"><small>Wider shows more of the track. Narrower is closer to the car.</small></label>';
-function bindFov(){
-  const slider=$('#fov');
-  slider.oninput=()=>{fov=Number(slider.value);$('#fovValue').textContent=fovText()};
-  slider.onchange=()=>save(fovKey,fov);
+// How loud the game is, in percent. The mute button leaves it alone, so the sound comes back as it was.
+const VOLUME={min:5,max:100,usual:100};
+let loud=within(load(volumeKey,VOLUME.usual),VOLUME);
+const volumeText=()=>muted?'Muted':loud+'%';
+const mapText=()=>Math.round(mapScale*100)+'%'+(mapScale===MAP.usual?' (default)':'');
+// Which ghosts to show in a race. The gap at each split is to the one that is there, or to the usual one if there is none.
+const CHASE={both:'Best lap and medal',best:'Your best lap',medal:'Next medal',none:'None'};
+let chase=load(chaseKey,'both');
+if(!Object.hasOwn(CHASE,chase))chase='both';
+const ghosts=()=>state==='driving'?rivals.map((r,i)=>chase==='both'||chase===['best','medal'][i]?r:null):[];
+// Camera shake starts off for those who ask their device for less motion.
+let shake=load(shakeKey,motion);
+if(typeof shake!=='boolean')shake=motion;
+// Smoother graphics are a little blurry, for phones and laptops that cannot keep up.
+const LOOKS={sharp:'Sharp',smooth:'Smoother'};
+let looks=load(looksKey,'sharp');
+if(!Object.hasOwn(LOOKS,looks))looks='sharp';
+// The touch buttons can change sides, with the steering on the right.
+let swap=load(swapKey,false)===true;
+const swapTouch=()=>document.body.classList[swap?'add':'remove']('swapped');
+swapTouch();
+const picker=(id,label,list,value,about)=>'<label class="slider"><span>'+label+'</span><select id="'+id+'">'+Object.entries(list).map(([key,name])=>'<option value="'+key+'"'+(key===value?' selected':'')+'>'+name+'</option>').join('')+'</select>'+note(about)+'</label>';
+const toggle=(id,label,on,about,look='')=>'<label class="slider switch'+look+'"><span>'+label+'<input type="checkbox" role="switch" id="'+id+'"'+(on?' checked':'')+'></span>'+note(about)+'</label>';
+// The controls of the settings and the pause menu. The pause menu is a long one, so there they go without their notes.
+const slider=(id,label,text,{min,max,step=1},value,about)=>'<label class="slider"><span>'+label+'<output id="'+id+'Value">'+text+'</output></span><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'">'+note(about)+'</label>';
+const note=text=>text?'<small>'+text+'</small>':'';
+const controls=notes=>'<div class="knobs">'+slider('volume','Volume',volumeText(),{min:0,max:100,step:5},muted?0:loud,notes&&'All the way down is mute.')+
+  slider('mapSize','Map size',mapText(),{min:MAP.min*100,max:MAP.max*100,step:5},Math.round(mapScale*100),notes&&'You can also drag the top left corner of the map.')+
+  slider('fov','Field of view',fovText(),FOV,fov,notes&&'Wider shows more track.')+
+  picker('chase','Ghosts',CHASE,chase,notes&&'The cars you race against.')+
+  picker('looks','Graphics',LOOKS,looks,notes&&'Smoother runs faster.')+
+  toggle('shake','Camera shake',shake,notes&&'Hits, landings and boosts.')+
+  toggle('swap','Steer on the right',swap,notes&&'Swaps the sides of the touch buttons.',' touch-only')+'</div>';
+function bindControls(){
+  const bind=(id,text,input,change)=>{const el=$('#'+id);el.oninput=()=>{input(Number(el.value));$('#'+id+'Value').textContent=text()};el.onchange=change;return el};
+  // All the way down is mute. Turning the sound on again goes back to how loud it was before.
+  const before=loud;
+  bind('volume',volumeText,v=>{muted=!v;loud=v||before;volume()},()=>{save(volumeKey,loud);save(mutedKey,muted);sample()});
+  const size=bind('mapSize',mapText,v=>fitMap(v/100),()=>save(mapKey,mapScale));
+  // The slider ends where the map stops growing on this screen.
+  size.max=Math.max(100,Math.floor(mostMap()*20)*5);size.value=Math.round(mapScale*100);
+  bind('fov',fovText,v=>{fov=v},()=>save(fovKey,fov));
+  $('#chase').onchange=()=>{chase=$('#chase').value;save(chaseKey,chase)};
+  $('#shake').onchange=()=>{shake=$('#shake').checked;save(shakeKey,shake)};
+  $('#looks').onchange=()=>{looks=$('#looks').value;save(looksKey,looks);game?.detail(looks==='sharp')};
+  $('#swap').onchange=()=>{swap=$('#swap').checked;save(swapKey,swap);swapTouch()};
 }
 // Android can hold the page in landscape, but only in full screen and only from a tap. iPhones cannot, so they are left alone.
 let wide=false;
@@ -149,6 +192,8 @@ sizeMap(load(mapKey,MAP.usual));
 // The stylesheet has the last word on width, so ask it what a scale comes to and never store more than fits.
 function mapWidth(scale){sizeMap(scale);return $('#map').getBoundingClientRect().width}
 function fitMap(scale){const usual=mapWidth(1),width=mapWidth(scale);sizeMap(Math.min(mapScale,width/usual))}
+// The largest scale that makes a difference on this screen.
+function mostMap(){const now=mapScale,most=mapWidth(MAP.max)/mapWidth(MAP.usual);sizeMap(now);return most}
 const grip=$('#resize');
 let drag=null;
 grip.onmousedown=e=>e.preventDefault();   // no focus, or Space would press it while driving
@@ -215,7 +260,7 @@ function ring(left){
 function homeUI(){
   runs=load(storageKey,[]);
   const left=leftOf(runs),b=bestOf(runs);
-  $('#attempts').innerHTML=left?'<b>'+clockText(left)+'</b><span>'+(left<SESSION?'Time left':'Driving time')+'</span>'+bars(left):'<b>Time used</b><span>All laps leaderboard</span>';
+  $('#attempts').innerHTML=left?'<b>'+clockText(left)+'</b><span>'+(left<SESSION?'Time left':'Driving time')+'</span>'+bars(left):'<b>Time used</b><span>Free laps count on the All laps board</span>';
   $('#start span').textContent=left?(left<SESSION?'Continue':'Start race'):'Free play';
   $('#record').hidden=!runs.length;$('#today').hidden=!online;
   $('#mine').innerHTML=b==null?(runs.length?'No time yet':'Times to beat'):'Your best <b>'+fmt(b)+'</b>';
@@ -275,9 +320,12 @@ function nextMedal(ms,pace=track.pace){
   const have=medalFor(ms,pace.map(m=>m.ms));
   return have<0?pace[3]:have>0?pace[have-1]:null;
 }
+// Above zero while the volume slider lets its new setting be heard. The menus are silent otherwise.
+let sampling=0;
 function volume(){
-  const on=!muted&&['driving','lights','finished'].includes(state);
-  sound?.listener.setMasterVolume(on?.65:0);
+  const on=!muted&&(sampling||['driving','lights','finished'].includes(state));
+  // Squared, because that is closer to how loud it sounds.
+  sound?.listener.setMasterVolume(on?.65*(loud/100)**2:0);
   for(const b of document.querySelectorAll('.audio')){b.innerHTML=icon(muted?'mute':'sound');b.title=muted?'Enable sound':'Mute sound';b.setAttribute('aria-label',b.title)}
 }
 function initSound(){
@@ -295,6 +343,11 @@ function initSound(){
     }
     sound.listener.context.resume();
   }
+}
+function sample(){
+  if(muted||!game)return;
+  sampling++;initSound();volume();sfx?.cone(1);
+  setTimeout(()=>{sampling--;volume()},700);
 }
 $('#audio').onclick=()=>{muted=!muted;save(mutedKey,muted);if(!muted&&game&&state!=='home')initSound();volume()};
 volume();
@@ -480,16 +533,16 @@ async function share(){
 function pause(){
   if(state==='grid'||state==='starting'){if(track.menu)track.menu();else{toHome();setHud()}return}
   if(!['driving','lights'].includes(state))return;
-  const before=state;state='paused';volume();
+  const before=state;state='paused';sound?.quiet();volume();
   // The clock of the five minutes stands still with the car. Once it has run out, the lap being driven is the last.
   const ranked=mode==='race',{menu,back}=track,packed=!!menu,last=ranked&&clockLeft()<=0;
   keep(null,false);
   const time=fmt(Math.round(run.time*1000));
   show(head('Paused',course.name+', '+time+' into the lap')+'<div class="in">'+(ranked?'<div class="left">'+ring(clockLeft())+'<span><b>'+(last?'Final lap':clockText(clockLeft())+' left today')+'</b>'+(last?'Your time is up, but this lap still counts.':'The clock stands still while you are here.')+'</span></div>':'<div class="left"><span><b>'+(packed?course.idea:'Free play')+'</b>Drive as many laps as you like.</span></div>')+
-    '<button class="primary" id="resume">Resume</button>'+(last?'':'<button class="secondary" id="restart">Restart the lap (R)</button>')+(packed?'<button class="secondary" id="others">'+back+'</button>':'')+'<button class="secondary" id="quit">'+(last?'Give up the final lap':'Back to the title screen')+'</button><div class="rule">'+fovSlider()+'</div></div>',()=>{
+    '<button class="primary" id="resume">Resume</button>'+(last?'':'<button class="secondary" id="restart">Restart the lap (R)</button>')+(packed?'<button class="secondary" id="others">'+back+'</button>':'')+'<button class="secondary" id="quit">'+(last?'Give up the final lap':'Back to the title screen')+'</button><div class="rule">'+controls(false)+'</div></div>',()=>{
     prev=performance.now();state=before;volume();
   });
-  bindFov();
+  bindControls();
   $('#resume').onclick=hide;
   const leave=action=>{onClose=()=>{};modal.close();action()};
   if(!last)$('#restart').onclick=()=>leave(()=>grid(mode));
@@ -687,12 +740,23 @@ function spotUI(){
 const askWhy='Add your name to join the leaderboard.';
 function askName(lap,posted){
   $('#join').innerHTML=lap?'<h3 id="place">Your lap is not posted</h3><p>'+askWhy+'</p><div class="join"><input type="text" id="nick" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname"><button id="post">Post '+fmt(lap.ms)+'</button></div><small id="nickNote" role="status"></small>':'';
-  if(!lap)return;
-  $('#post').onclick=()=>{
-    if(setName($('#nick').value))posted();
+  if(lap)bindName($('#post'),posted);
+}
+// The button, or Enter in the name box, saves the name and goes on to `done`. A name that will not do gets a note.
+function bindName(button,done){
+  button.onclick=()=>{
+    if(setName($('#nick').value))done();
     else{$('#nickNote').textContent='Names are 2 to 16 letters, digits or spaces.';$('#nick').focus()}
   };
-  $('#nick').onkeydown=e=>{if(e.key==='Enter')$('#post').onclick()};
+  $('#nick').onkeydown=e=>{if(e.key==='Enter')button.onclick()};
+}
+// Asks for a name on the first visit, and only then. Whoever skips it is asked again after a lap.
+function welcome(){
+  // Another tab may have asked while this one was loading.
+  if(player||load('apex.welcomed',false))return;
+  save('apex.welcomed',true);
+  show(head('What’s your name?','It goes next to your times on the leaderboards.')+'<div class="in"><label class="slider"><span>Your name</span><input type="text" id="nick" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status">You can change it later in the settings.</small></label><button class="primary" id="ok">Save name</button><button class="text" id="skip">Skip for now</button></div>');
+  bindName($('#ok'),hide);$('#skip').onclick=hide;$('#nick').focus();
 }
 // Use the same ranking and gap columns in the results and the full standings.
 function boardRows(list,mine,pace){
@@ -795,16 +859,25 @@ $('#how').onclick=()=>{
     '<p class="fine">Stay out of the '+daily.setting.slow+': it slows you down, and hitting the '+daily.setting.barrier+' hard loses your boost. Gamepads work too: triggers for gas and brake, A to drift. On touchscreens the gas is automatic.</p><button class="primary" id="ok">Got it</button></div></div>',()=>{},'guide');
   $('#ok').onclick=hide;
 };
-// Shows the grid through the racing camera, so the slider has something to change.
+// Shows the grid through the racing camera, with the map where it is in a race, so the controls have something to change.
 $('#options').onclick=()=>{
-  preview=true;document.body.classList.add('preview');
-  show(head('Settings','Preview the view from the starting grid.')+'<div class="in">'+fovSlider()+(online?'<label class="slider"><span>Leaderboard name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote">Shown next to your times.</small></label>':'')+'<button class="primary" id="ok">Done</button></div>',()=>{preview=false;document.body.classList.remove('preview')});
-  bindFov();$('#ok').onclick=hide;
-  if(online)$('#nick').onchange=()=>{
-    const fine=setName($('#nick').value);
-    $('#nickNote').textContent=fine?'Saved.':'Names are 2 to 16 letters, digits or spaces.';
-    if(fine)sendName().then(catchUp).catch(()=>{});
+  const nameNote='Shown next to your times.';
+  preview=true;document.body.classList.add('preview','driving');
+  show(head('Settings','The track and the map behind this change as you go.')+'<div class="in">'+controls(true)+(online?'<div class="slider"><span><label for="nick">Leaderboard name</label></span><div class="name"><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><button class="secondary" id="saveName">Save</button></div><small id="nickNote" role="status">'+nameNote+'</small></div>':'')+'<button class="primary" id="ok">Done</button></div>',()=>{preview=false;document.body.classList.remove('preview','driving');fit();$('#options').focus();if(online&&nameOf($('#nick').value))takeName()});
+  bindControls();$('#ok').onclick=hide;
+  if(!online)return;
+  // Save and Enter keep the name, and so does leaving the box or the settings. The server hears about each new one once.
+  let told=player?.name;
+  const keepName=()=>{
+    $('#nickNote').textContent='Saved.';
+    if(player.name!==told){told=player.name;sendName().then(catchUp).catch(()=>{})}
   };
+  const takeName=()=>{if(setName($('#nick').value))keepName();else $('#nickNote').textContent='Names are 2 to 16 letters, digits or spaces.'};
+  bindName($('#saveName'),keepName);
+  $('#nick').onchange=takeName;
+  $('#nick').oninput=()=>{$('#nickNote').textContent=nameNote};
+  // Done does not close over a name that cannot be kept. An empty box is fine.
+  $('#ok').onclick=()=>{if($('#nick').value?.trim()&&!nameOf($('#nick').value))$('#saveName').onclick();else hide()};
 };
 $('#stats').onclick=()=>{
   let played=0,finished=0,streak=0,keep=true,total=0;
@@ -896,7 +969,7 @@ function onEvent(e){
   else if(e.type==='wall')sound?.playImpact(Math.min(6,e.force*.6));
   else if(e.type==='land')sfx?.land();
   else if(e.type==='split'){
-    const rival=rivals.find(Boolean),theirs=rival?.splits?.[e.index];
+    const rival=chase==='medal'&&rivals[1]?.splits?.length?rivals[1]:rivals.find(Boolean),theirs=rival?.splits?.[e.index];
     if(theirs==null||e.index%2===0&&course.corners.length>7)return;
     const gap=run.splits[e.index]-theirs,el=$('#delta');
     el.textContent=gapText(gap);
@@ -944,7 +1017,7 @@ function step(dt){
 function render(t){
   const dt=Math.min(.25,Math.max(0,(t-prev)*.001));prev=t;
   step(dt);shown=between();
-  game.draw({run:shown,racing:state!=='home'||preview,fov,moving:state==='driving',t:motion?t*.001:0,dt:state==='paused'?0:dt,rivals:state==='driving'?rivals:[],paint});
+  game.draw({run:shown,racing:state!=='home'||preview,fov,moving:state==='driving',t:motion?t*.001:0,dt:state==='paused'?0:dt,rivals:ghosts(),shaky:shake,paint});
   chargeUI();
   requestAnimationFrame(render);
 }
@@ -972,6 +1045,11 @@ function setPace(target){
   })();
 }
 world($('#scene'),daily).then(value=>{
-  game=value;homeUI();requestAnimationFrame(render);setPace(tracks.race);
+  game=value;game.detail(looks==='sharp');homeUI();requestAnimationFrame(render);setPace(tracks.race);
   if(online)catchUp().then(()=>glance(['race'],spotUI));
+  // A window opened while the track was loading goes first.
+  if(online&&newcomer){
+    const close=onClose;
+    if(modal.open)onClose=()=>{close();welcome()};else welcome();
+  }
 }).catch(err=>{console.error(err);$('#start span').textContent='3D unavailable';$('#target').hidden=false;$('#target').textContent='Open in a browser with WebGL 2 enabled.'});

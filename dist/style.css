@@ -9,7 +9,7 @@ html{font-size:clamp(14px,min(1.1111vw,1.9753vh),28px)}
 body{margin:0;color:#fff;background:var(--ink);font:500 1rem/1.4 var(--body);overflow:hidden;height:100dvh;user-select:none;touch-action:none;-webkit-text-size-adjust:100%}
 button{display:inline-flex;justify-content:center;align-items:center;gap:.6rem;border:none;color:inherit;font:inherit;cursor:pointer;background:none;padding:0;touch-action:manipulation;transition:background-color .15s,color .15s,border-color .15s}
 button:disabled{cursor:wait}
-:is(button,input,textarea):focus-visible{outline:2px solid var(--hot);outline-offset:3px}
+:is(button,input,select,textarea):focus-visible{outline:2px solid var(--hot);outline-offset:3px}
 svg{width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;display:block;flex:none}
 h1,h2,h3,p{margin:0}
 #scene,#shade{position:fixed;inset:0;width:100%;height:100%}
@@ -53,7 +53,7 @@ h1{--lines:2;width:96%;font:400 var(--title)/.88 var(--display);letter-spacing:-
 .primary small{font:600 .94rem/1 var(--body);text-transform:none}
 .cta .primary{font-size:1.875rem;min-height:4.25rem;min-width:15.5rem}
 #attempts{display:grid;grid-template-columns:auto 1fr;align-content:center;align-items:center;column-gap:.95rem;min-width:0;max-width:15rem;background:none}
-#attempts b{font-size:2rem;line-height:1}#attempts span{font-size:1rem;line-height:1.3;color:#edf0f4}
+#attempts b{font-size:2rem;line-height:1}#attempts span{font-size:1rem;line-height:1.3;color:#edf0f4;text-wrap:balance}
 #attempts:not(:has(.bars)){display:flex;flex-direction:column;align-items:start;justify-content:center}
 .bars{grid-row:1/3;grid-column:1;position:relative;width:3rem;aspect-ratio:1;mask:radial-gradient(closest-side,transparent 78%,black 81% 98%,transparent)}
 .bars i{position:absolute;inset:0;background:conic-gradient(white calc(var(--left)*.185),#ffffff42 0 18.5%,transparent 0)}
@@ -145,6 +145,8 @@ body.driving:not(.moving) #shade{background:radial-gradient(26rem 12rem at 0 0,#
 #floats b{position:absolute;translate:-50% -50%;font:italic 700 1.6rem/1 var(--tall);white-space:nowrap;animation:float 1s both ease-out}
 @keyframes float{0%{opacity:0;transform:translateY(10px)}12%,45%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-44px)}}
 #touch{display:none}#stop{display:none}
+/* Steering on the right. Drift stays on the outside, under the thumb. */
+.swapped #touch,.swapped #touch>div:last-child{flex-direction:row-reverse}
 #toast{position:absolute;left:50%;top:13%;transform:translateX(-50%);background:var(--ink);padding:.7rem 1rem;border-radius:var(--r);z-index:5}
 
 /* Dialogs. Everything behind one is put away, so only the room shows through. */
@@ -172,6 +174,15 @@ textarea{width:100%;min-height:6rem;padding:.7rem;border:1px solid #858d98;borde
 /* Keep the track in view while the field of view changes. */
 dialog:has(#fov)::backdrop{background:#11141940;backdrop-filter:none}
 .preview dialog{margin-left:var(--pad)}
+/* So does the map, for its own slider. It cannot be dragged from behind a dialog, so the corner goes. */
+body:has(dialog[open] #fov)>#route{visibility:visible}body:has(dialog[open] #fov) #resize{display:none}
+.knobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 1.6rem}.touch-only{display:none;grid-column:1/-1}
+.in>.knobs+.slider{border-top:1px solid var(--line);padding-top:1rem}
+.slider select{display:block;width:100%;height:2.5rem;margin:.35rem 0 .3rem;padding:0 .6rem;border:1px solid var(--line);border-radius:var(--r);background:var(--mist);color:var(--ink);font:500 1rem var(--body);cursor:pointer}
+.switch{cursor:pointer}.switch>span{align-items:center}
+.switch input{appearance:none;position:relative;width:2.9rem;height:1.6rem;margin:0;border-radius:1rem;background:#858d98;cursor:pointer;transition:background-color .15s}.switch input:checked{background:var(--red)}
+.switch input::before{content:"";position:absolute;left:.2rem;top:.2rem;width:1.2rem;height:1.2rem;border-radius:50%;background:#fff;transition:translate .15s}.switch input:checked::before{translate:1.3rem}
+.name{display:flex;gap:.5rem;margin:.5rem 0}.slider .name input{flex:1;margin:0}.name .secondary{min-height:3.125rem}
 .numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem 1.5rem}
 .numbers div{border-top:2px solid var(--ink);padding:.625rem 0 .5rem;color:var(--mute)}.numbers b{display:block;font:700 2.875rem/1 var(--tall);color:var(--ink)}
 .today{display:flex;justify-content:space-between;align-items:center;padding:.8rem 1.125rem;border-radius:var(--r);background:var(--ink);color:#fff;font-weight:600}.today span{display:flex;align-items:center;gap:.625rem}.today b{font:700 1.875rem/1 var(--tall);font-variant-numeric:tabular-nums}
@@ -423,8 +434,10 @@ dialog.solo{width:min(39rem,94vw)}
 #steer{position:relative;touch-action:none}#steer::before{content:"";position:absolute;inset:-30px -8px -40px -60px}
 #touch #steer button{width:min(104px,(92vw - 183px)/2);font-family:var(--body);font-size:1.6rem}
 .driving #route,#speed{bottom:calc(88px + 2.6rem)}.driving #map{--w:7rem;--most:45vw}#speed b{font-size:2.5rem}#speed{gap:.4rem;font-size:.875rem}
+.touch-only{display:block}
 }
 @media(orientation:landscape){#steer::before{right:-40px}}
+.swapped #steer::before{left:-8px;right:-60px}@media(orientation:landscape){.swapped #steer::before{left:-40px}}
 
 /* A phone held upright */
 @media(max-width:899px) and (orientation:portrait){
@@ -443,7 +456,7 @@ main{left:0;right:0;top:5.75rem;bottom:5.75rem;width:auto;max-width:none;padding
 .driving>header{top:max(.75rem,env(safe-area-inset-top))}.driving #route{top:auto}
 #timing{top:max(1rem,env(safe-area-inset-top))}#time{font-size:2.6rem}#clock{font-size:1.0625rem}#best{font-size:.9375rem;gap:.8rem}
 #lights{top:8.4rem}#prompt{font-size:6rem;top:33%}#prompt.hint{font-size:2.4rem}#hint{top:58%;font-size:1.06rem}
-.preview dialog{margin:auto auto 4vh}
+.slider:has(#mapSize) small{display:none}.knobs{grid-template-columns:minmax(0,1fr)}dialog:has(#fov){margin:auto auto 4vh;max-height:68dvh}body:has(dialog[open] #fov)>#route{top:max(.75rem,env(safe-area-inset-top));bottom:auto}
 .guide .in,.lap{grid-template-columns:minmax(0,1fr)}.result .head,.own{padding-left:1.125rem;padding-right:1.125rem}.result .head{padding-right:3.8rem}.result .head h2{font-size:2.5rem}.field{padding:1.125rem}#score{font-size:5.4rem}
 .map-card{min-height:0}.cols .g{display:none}.cols :is(th,td).n{width:14%}.cols :is(th,td).t{width:27%}.cols th.n{padding:0 .2rem}#touch button{font-size:1.3rem}.boards .rail{margin:0 -.875rem;border-radius:0}
 }
@@ -464,7 +477,7 @@ main{top:4.6rem;gap:.5rem;width:30rem}#event{font-size:.9375rem}#yours{width:25.
 @media(max-height:570px) and (orientation:landscape) and (pointer:coarse){
 #touch{left:max(4%,env(safe-area-inset-left));right:max(4%,env(safe-area-inset-right))}#touch #steer button{width:104px;height:92px}#touch button{height:92px;width:92px}#touch button[data-key=Space]{width:124px}
 #speed{left:50%;transform:translateX(-50%);bottom:1.25rem}
-.driving #route{top:4.3rem;bottom:auto}.driving #map{--w:6.6rem;--most:30vw}.driving #resize{display:none}
+.driving #route{top:4.3rem;bottom:auto}.driving #map{--w:6.6rem;--most:30vw}.driving #resize,.slider:has(#mapSize) small{display:none}
 }
 @media(max-height:570px) and (max-width:760px) and (orientation:landscape){.logo{width:6.6rem}.places button{padding:3px .5rem 0;font-size:.875rem}main{width:25rem}#yours{width:24rem}.cta .primary{padding:0 1rem}#paint button{width:2.3rem;height:2.3rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}#delta.show{animation:none;opacity:1}}
@@ -531,6 +544,7 @@ main{top:4.6rem;gap:.5rem;width:30rem}#event{font-size:.9375rem}#yours{width:25.
  .cta .primary{min-height:3.4rem;min-width:0;padding:0 .7rem;font-size:1.41rem;gap:.55rem}
  #attempts{padding:0;width:41%;column-gap:.5rem}
  #attempts b{font-size:1.58rem}#attempts span{font-size:.83rem}
+ #attempts:not(:has(.bars)){row-gap:0}#attempts:not(:has(.bars)) b{font-size:1.4rem}#attempts:not(:has(.bars)) span{line-height:1.15}
  .bars{width:1.95rem}
  .places{inset-inline:.2rem;gap:0;background:var(--ink);border-top:1px solid var(--hair);bottom:0;padding:0 .4rem max(.4rem,env(safe-area-inset-bottom))}
  .places button{font-size:.87rem;padding:0 .25rem}
