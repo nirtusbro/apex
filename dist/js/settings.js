@@ -1,14 +1,14 @@
-// Where the toy cars race today. Words only: the look of each place lives in rooms.js.
-const place = (id, name, words, marker, slow, barrier) => ({id, name, words, marker: {one: marker[0], many: marker[1], icon: marker[2]}, slow, barrier});
+// Where the toy cars race today. Words only, and a `tint` for the place's cards in the archive: its look lives in rooms.js.
+const place = (id, name, words, marker, slow, barrier, tint) => ({id, name, words, marker: {one: marker[0], many: marker[1], icon: marker[2]}, slow, barrier, tint});
 
 export const SETTINGS = [
-  place('bathroom', 'Bathroom floor', ['Rubber Duck', 'Toothpaste', 'Bubble Bath', 'Soapy', 'Bath Time'], ['rubber duck', 'rubber ducks', '🦆'], 'foam', 'toothpaste'),
-  place('kitchen', 'Kitchen floor', ['Cereal', 'Penne', 'Tin Can', 'Milk Carton', 'Breakfast'], ['cherry tomato', 'cherry tomatoes', '🍅'], 'flour', 'penne'),
-  place('dining', 'Dining table', ['Gravy', 'Sugar Cube', 'Teaspoon', 'Pudding', 'Gingham'], ['strawberry', 'strawberries', '🍓'], 'crumbs', 'sugar cubes'),
-  place('desk', 'Study desk', ['Paperclip', 'Homework', 'Pencil Case', 'Sticky Note', 'Eraser'], ['push pin', 'push pins', '📌'], 'eraser dust', 'pencils'),
-  place('playroom', 'Playroom carpet', ['Toy Box', 'Marble', 'Domino', 'Building Block', 'Teddy Bear'], ['skittle', 'skittles', '🎳'], 'shaggy carpet', 'building bricks'),
-  place('workbench', 'Garage workbench', ['Sawdust', 'Spanner', 'Loose Screw', 'Paint Tin', 'Tape Measure'], ['bolt', 'bolts', '🔩'], 'sawdust', 'tape measure'),
-  place('patio', 'Garden patio', ['Flowerpot', 'Garden Hose', 'Ladybird', 'Watering Can', 'Snail Trail'], ['ladybird', 'ladybirds', '🐞'], 'moss', 'garden hose'),
+  place('bathroom', 'Bathroom floor', ['Rubber Duck', 'Toothpaste', 'Bubble Bath', 'Soapy', 'Bath Time'], ['rubber duck', 'rubber ducks', '🦆'], 'foam', 'toothpaste', '#1f86a8'),
+  place('kitchen', 'Kitchen floor', ['Cereal', 'Penne', 'Tin Can', 'Milk Carton', 'Breakfast'], ['cherry tomato', 'cherry tomatoes', '🍅'], 'flour', 'penne', '#d9540f'),
+  place('dining', 'Dining table', ['Gravy', 'Sugar Cube', 'Teaspoon', 'Pudding', 'Gingham'], ['strawberry', 'strawberries', '🍓'], 'crumbs', 'sugar cubes', '#3d7a74'),
+  place('desk', 'Study desk', ['Paperclip', 'Homework', 'Pencil Case', 'Sticky Note', 'Eraser'], ['push pin', 'push pins', '📌'], 'eraser dust', 'pencils', '#3559b8'),
+  place('playroom', 'Playroom carpet', ['Toy Box', 'Marble', 'Domino', 'Building Block', 'Teddy Bear'], ['skittle', 'skittles', '🎳'], 'shaggy carpet', 'building bricks', '#c23a6b'),
+  place('workbench', 'Garage workbench', ['Sawdust', 'Spanner', 'Loose Screw', 'Paint Tin', 'Tape Measure'], ['bolt', 'bolts', '🔩'], 'sawdust', 'tape measure', '#6f5a40'),
+  place('patio', 'Garden patio', ['Flowerpot', 'Garden Hose', 'Ladybird', 'Watering Can', 'Snail Trail'], ['ladybird', 'ladybirds', '🐞'], 'moss', 'garden hose', '#2f7d43'),
 ];
 
 // Map pack only. Kept out of SETTINGS, so no daily track is ever laid out in these.

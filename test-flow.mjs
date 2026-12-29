@@ -60,6 +60,8 @@ function drive(a, pace = 4.1, watch) {
 
 let a = await launch();
 assert.equal(a.dom['#start'].disabled, false); assert.ok(a.get('tracks.race.pace.length') === 4);
+// The days are counted from the one the game launched on. Until it is over there is nothing in the archive.
+assert.equal(a.dom['#round'].textContent, 'Daily #1'); assert.equal(a.dom['#past'].hidden, true);
 // Every map opens from the menu, on its own track, with medal times and a ghost to race.
 const openMap = id => { a.dom['#pack'].onclick(); assert.ok(a.get('modal.open')); a.dom['#map-' + id].onclick(); a.pump(); };
 for (const id of a.get('maps.map(m=>m.id)')) {
@@ -175,10 +177,13 @@ await until(() => shown().includes('out of reach'), 'a missing server is reporte
 down = false; a = await launch();
 await until(() => onBoard('daily') === ranked, 'the best ranked lap goes on the daily board'); assert.equal(onBoard('free'), ranked, 'and on the board of every lap');
 await until(() => a.get('taped(tracks.race).log') === undefined, 'a posted lap needs no tape');
-assert.equal(a.dom['#start span'].textContent, 'Free play'); a.dom['#record'].onclick(); assert.match(html(), /Daily results/); assert.ok(html().includes('id="free"'));
+assert.equal(a.dom['#start span'].textContent, 'Free play');
+// The title screen still has the way to the boards once there is a result beside it.
+assert.equal(a.dom['#today'].hidden, false); a.dom['#today'].onclick(); assert.match(html(), /Today’s leaderboards/); a.dom['#dismiss'].onclick();
+a.dom['#record'].onclick(); assert.match(html(), /Daily results/); assert.ok(html().includes('id="free"'));
 await until(() => shown().includes('Tess T'), 'the results show the daily board'); assert.ok(shown().includes(course.fmt(ranked)));
 await a.dom['#share'].onclick();
-assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard.includes('beat=' + a.get('bestOf(runs)'))); assert.ok(clipboard.includes(course.fmt(a.get('bestOf(runs)')))); assert.equal(clipboard.split('\n').length, 2);
+assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard.includes('beat=' + a.get('bestOf(runs)'))); assert.ok(clipboard.includes(course.fmt(a.get('bestOf(runs)')))); assert.equal(clipboard.split('\n').length, 2); assert.match(clipboard, /^Apex Daily #1 /);
 // Free play: the day's track with no limit on laps, once the five minutes are used. Nothing there changes the result.
 a.dom['#dismiss'].onclick(); a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'free'); assert.equal(a.get('course===daily&&game.course===daily&&run.course===daily'), true);
 assert.equal(a.get('rivals[0].ms'), ranked, 'free play chases the best lap of the day'); assert.equal(a.get('track.pace===tracks.race.pace&&track.pace.length'), 4, 'the same medal times');
@@ -218,12 +223,54 @@ saved.delete('apex.map');
 const before = a.get('course.length'), drill = a.get('tracks.attic.course.length');
 now += 86400000; a = await launch();
 assert.equal(a.get('runs.length'), 0); assert.equal(a.get('readGhost()'), null); assert.notEqual(a.get('course.length'), before);
-// Free play, its ghost and both boards start again with the track. The boards can be seen before the first run.
+// Free play, its ghost and both boards start again with the track. The boards can be seen before the first run, when there is no result to show.
 assert.equal(a.get('readGhost(tracks.free)'), null); assert.equal(a.get('taped(tracks.free)'), null); assert.equal(a.dom['#start span'].textContent, 'Start race');
-assert.equal(a.dom['#record'].hidden, false); assert.equal(a.dom['#record'].textContent, 'Leaderboard'); a.dom['#record'].onclick(); assert.match(a.dom['#content'].innerHTML, /Today’s leaderboards/);
+assert.equal(a.dom['#record'].hidden, true); assert.equal(a.dom['#today'].hidden, false); a.dom['#today'].onclick(); assert.match(a.dom['#content'].innerHTML, /Today’s leaderboards/);
 await until(() => shown().includes('once your five minutes are used'), 'an empty daily board says how to get on it'); assert.match(shown(), /0 drivers/);
 a.dom['#tab-free'].onclick(); await until(() => shown().includes('Free play opens once your five minutes are used'), 'and so does the board of every lap');
 a.dom['#dismiss'].onclick();
+// The archive: yesterday's track is there to drive again, with the player's result and both boards as the day ended.
+assert.equal(a.dom['#round'].textContent, 'Daily #2'); assert.equal(a.dom['#past'].hidden, false);
+const ended = () => JSON.stringify([db.prepare("SELECT board, player, ms FROM laps WHERE board LIKE '%/20815/%' ORDER BY board").all(), saved.get('apex.v3.20815'), saved.get('apex.v3.tape.free'), saved.get('apex.v3.tape.daily')]), stood = ended();
+a.dom['#past'].onclick(); assert.equal(a.get('state'), 'home'); assert.match(html(), /<h2>Archive<\/h2>/); assert.ok(html().includes('id="day20815"')); assert.ok(html().includes('#1 · 28 Dec 2026'));
+// The fastest lap of that day, free play included, came along with its ghost. The slots of the daily track are free for today.
+assert.ok(html().includes('<b>' + course.fmt(loose) + '</b>')); assert.equal(saved.get('apex.v3.ghost'), 'null'); assert.equal(saved.get('apex.v3.free'), 'null');
+await until(() => a.dom['#world-day20815']?.innerHTML.includes('Winner'), 'the card of a past day says who won it');
+assert.ok(a.dom['#world-day20815'].innerHTML.includes(course.fmt(ranked)) && a.dom['#world-day20815'].innerHTML.includes('Tess T')); assert.match(a.dom['#world-day20815'].innerHTML, /You #1 of 1</);
+a.dom['#day20815'].onclick(); assert.match(html(), /Daily #1 · 28 Dec 2026 · /); assert.ok(html().includes(a.get('tracks.day20815.course.name')));
+assert.ok(a.dom['#five'].innerHTML.includes(course.fmt(ranked))); assert.ok(a.dom['#fastest'].innerHTML.includes(course.fmt(loose)));
+await until(() => shown().includes('Best in five minutes') && shown().includes(course.fmt(ranked)), 'the board of the five minutes as it ended'); assert.ok(shown().includes('Tess T')); assert.ok(!shown().includes('id="post"'));
+a.dom['#tab-free'].onclick(); await until(() => shown().includes('Fastest laps that day') && shown().includes(course.fmt(loose)), 'and the board of every lap');
+// Medal times for a past day are worked out when it is opened, and remembered for its card.
+a.pump(); assert.equal(a.get('tracks.day20815.pace.length'), 4); assert.ok(a.get('tracks.day20815.pace[0].frames.length') > 200); assert.equal(a.get('paceOn(20815)[3].ms'), a.get('tracks.day20815.pace[3].ms'));
+a.dom['#drive'].onclick(); a.pump();
+assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'day20815'); assert.equal(a.get('course.day'), 20815); assert.equal(a.get('course!==daily&&game.course===course&&run.course===course'), true); assert.equal(a.get('course.length'), before);
+assert.equal(a.get('rivals[0].ms'), loose); assert.ok(a.get('rivals[0].frames.length') > 100, 'the ghost of the day itself'); assert.ok(a.get('rivals[1].label')); assert.match(a.dom['#hint'].textContent, /^Daily #1, from the archive/);
+// Escape on the grid goes back to the archive, and so does the pause menu.
+a.key('Escape'); assert.equal(a.get('state'), 'home'); assert.match(html(), /<h2>Archive<\/h2>/); assert.ok(a.get('modal.open'));
+a.dom['#day20815'].onclick(); a.dom['#drive'].onclick(); a.pump(); a.key('KeyW'); a.advance(3); a.key('Escape'); assert.equal(a.get('state'), 'paused'); assert.match(html(), /id="others">Archive</);
+a.dom['#others'].onclick(); assert.equal(a.get('state'), 'home'); assert.match(html(), /<h2>Archive<\/h2>/); a.up('KeyW');
+// A lap there shows with the board of that day, which is closed. A slower lap changes nothing.
+a.dom['#day20815'].onclick(); a.dom['#drive'].onclick(); a.pump(); drive(a, 3.1);
+assert.equal(a.get('state'), 'finished'); assert.ok(a.get('run.time') * 1000 > loose); assert.match(html(), /Lap complete/); assert.match(html(), / · Daily #1</); assert.match(html(), /id="others">Archive</); assert.ok(!html().includes('id="share"'));
+await until(() => shown().includes('Fastest laps that day') && shown().includes(course.fmt(loose)), 'the lap shows with the board of every lap that day'); assert.ok(!shown().includes('id="post"'));
+assert.equal(a.get('readGhost().ms'), loose);
+// Only the last few past days to be driven keep their ghost. The rest keep their time.
+a.get('for(let d=1;d<=GHOSTS;d++)shelve({day:d,ms:1000,cones:"",frames:[[0,0,0,0]],splits:[1]})');
+assert.equal(a.get('readGhost().ms'), loose); assert.equal(a.get('readGhost().frames.length'), 0); assert.equal(a.get('load(pastKey(1),null).frames.length'), 1); assert.equal(a.get('load(shelfKey,[]).length'), a.get('GHOSTS'));
+// A faster lap is kept, ghost and all. With no ghost, the best lap of the five minutes is the one to beat.
+a.get('save(pastKey(20815),null)'); a.key('KeyR'); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('rivals[0].ms'), ranked); assert.equal(a.get('rivals[0].frames.length'), 0);
+a.key('KeyW'); a.up('KeyW'); a.advance(1.85); a.key('KeyW'); assert.ok(a.get('run.boost') > .5); drive(a);
+const late = Math.round(a.get('run.time') * 1000);
+assert.equal(a.get('state'), 'finished'); assert.ok(late < ranked); assert.match(html(), /New best!/); assert.equal(a.get('readGhost().ms'), late); assert.ok(a.get('readGhost().frames.length') > 100); assert.equal(a.get('load(shelfKey,[])[0]'), 20815);
+// None of it reached the server, the result of that day or today's laps and ghosts.
+await until(() => shown().includes('Fastest laps that day'), 'the board of that day again'); await settle();
+assert.equal(ended(), stood); assert.equal(a.get('runs.length'), 0); assert.equal(a.get('readGhost(tracks.race)'), null); assert.equal(a.get('readGhost(tracks.free)'), null); assert.equal(a.get('taped(tracks.free)'), null);
+assert.ok(![...saved.keys()].some(k => k.includes('undefined')));
+// From there to both boards of the day, and back to the archive, where the card has the new time.
+a.dom['#more'].onclick(); assert.equal(a.get('state'), 'home'); assert.match(html(), /id="tab-free" aria-pressed="true">All laps/); assert.ok(html().includes('id="drive"')); assert.ok(a.dom['#fastest'].innerHTML.includes(course.fmt(late)));
+a.dom['#others'].onclick(); assert.ok(html().includes('<b>' + course.fmt(late) + '</b>')); assert.match(html(), /class="disc/);
+a.dom['#dismiss'].onclick(); assert.equal(a.get('modal.open'), false); assert.equal(a.get('course===daily'), true);
 // The next day has a new daily track, but the same maps and the same best laps to chase.
 practise(); assert.equal(a.get('course.length'), drill); assert.equal(a.get('rivals[0].ms'), practised);
 // Leaderboards from the map menu: a tab for each map, and the player's own row marked.
@@ -252,7 +299,7 @@ a.dom['#ok'].onclick(); a = await launch(); assert.equal(a.get('player.name'), '
 // With no server address the game is as it was: no boards, no tapes kept.
 a = await launch({online: false}); a.dom['#pack'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('Leaderboards')); assert.ok(!a.dom['#content'].innerHTML.includes('world-'));
 a.dom['#options'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('nick')); a.dom['#ok'].onclick();
-assert.equal(a.dom['#record'].hidden, true, 'no leaderboard to open');
+assert.equal(a.dom['#today'].hidden, true, 'no leaderboard to open');
 // A new player whose first laps are the daily. No name is asked for while the clock has time left.
 saved.delete('apex.player'); a = await launch();
 a.dom['#start'].onclick(); drive(a); assert.equal(a.get('state'), 'finished');
@@ -291,4 +338,11 @@ a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(aw
   pad.onpointermove(at(1, 60)); assert.ok(x() === 0, 'a lifted finger does not steer');
   a.key('Escape'); a.dom['#dismiss'].onclick();
 }
-console.log('Passed map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, a tab closed during a lap, the end of the clock, share, field of view, map size, daily reset, leaderboards, landscape on phones and the steering pad.');
+// A month on, the archive has a page of twelve days at a time, newest first, and goes back to the first day and no further.
+now += 30 * 86400000; a = await launch(); a.dom['#past'].onclick();
+const cards = () => [...a.dom['#content'].innerHTML.matchAll(/id="day(\d+)"/g)].map(m => Number(m[1])), last = course.dayKey(now) - 1;
+assert.deepEqual(cards(), Array.from({length: 12}, (_, i) => last - i)); assert.ok(a.dom['#content'].innerHTML.includes('id="older"')); assert.ok(!a.dom['#content'].innerHTML.includes('id="newer"'));
+a.dom['#older'].onclick(); assert.equal(cards()[0], last - 12); assert.ok(a.dom['#content'].innerHTML.includes('id="newer"'));
+a.dom['#older'].onclick(); assert.equal(cards().at(-1), 20815); assert.equal(cards().length, last - 24 - 20815 + 1); assert.ok(!a.dom['#content'].innerHTML.includes('id="older"'));
+a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
+console.log('Passed map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, a tab closed during a lap, the end of the clock, share, field of view, map size, daily reset, leaderboards, the archive, landscape on phones and the steering pad.');

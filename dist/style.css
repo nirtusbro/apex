@@ -24,7 +24,7 @@ h1{margin:17px 0 13px -.035em;filter:drop-shadow(0 6px 0 #10233b45);white-space:
 .primary svg{stroke:none;width:1.18em;height:1.18em}.primary:hover{transform:skew(-10deg) translateY(-3px);background:#ffe565}
 #attempts{gap:5px;flex-wrap:wrap;max-width:106px;font-size:1rem;text-shadow:0 1px 3px #071222}
 #attempts i{height:9px;width:17px;transform:skew(-17deg);background:linear-gradient(90deg,white var(--left,0%),#ffffff49 0);border-radius:1px}#attempts span{width:100%}
-#record{margin-top:20px;text-decoration:underline;text-underline-offset:5px}
+#links{display:flex;gap:6px 24px;margin-top:20px}#links button{text-decoration:underline;text-underline-offset:5px;white-space:nowrap}#links button:disabled{opacity:.6}
 #route{position:absolute;bottom:6vh;right:var(--pad);display:grid;justify-items:center;gap:15px;filter:drop-shadow(0 2px 4px #06102480)}
 /* --w is the usual width for the screen, --map the player's own scale and --most keeps it off the rest of the screen. */
 #map{--w:clamp(168px,15vw,290px);--most:42vw;width:min(var(--w)*var(--map,1),var(--most),75vh);height:auto}
@@ -94,13 +94,13 @@ h1{font-size:min(15vw,8.4vh);margin:12px 0 8px}#details{font-size:1rem}#event{fo
 .cta button{min-width:54vw;font-size:4.6vw}
 #paint{bottom:25vh;gap:12px}#paint button{width:24px;height:24px}
 #route{right:6vw;bottom:23vh}#map{--w:29vw;--most:33vw}#reset{position:fixed;bottom:3vh;font-size:.87rem;right:6vw}
-#route{filter:none}#map{filter:drop-shadow(0 2px 3px #07172a88)}#record{position:absolute;bottom:-2vh;font-size:.87rem}
+#route{filter:none}#map{filter:drop-shadow(0 2px 3px #07172a88)}#links{position:absolute;bottom:-2vh;font-size:.87rem}
 #timing{left:16px;top:18px}.driving header{right:14px;top:18px}#best{font-size:.85rem}
 }
 @media(max-height:570px) and (orientation:landscape){
 header{top:4vh}#logo svg{width:155px}nav button{width:34px;height:34px}h1{margin:10px 0;font-size:14vh}
 main{top:46%}.cta{margin-top:20px}.primary{min-height:43px;font-size:1rem}#details,#event,#attempts{font-size:13px}
-#paint{bottom:5vh}#paint button{height:21px;width:21px}#map{--w:128px;--most:33vw}#reset{font-size:13px}#record{margin-top:12px;font-size:.84rem}
+#paint{bottom:5vh}#paint button{height:21px;width:21px}#map{--w:128px;--most:33vw}#reset{font-size:13px}#links{margin-top:12px;font-size:.84rem}
 #touch button{height:55px;width:62px}.driving #route,#speed{bottom:95px}.driving #map{--w:100px;--most:40vw}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -108,7 +108,7 @@ main{top:46%}.cta{margin-top:20px}.primary{min-height:43px;font-size:1rem}#detai
 #prompt.hint{font-size:clamp(32px,5vw,64px)}
 
 @supports not (font: 1em Impact){h1,h2,#speed,#prompt{font-weight:1000}}
-@media(max-height:570px) and (orientation:landscape){#timing{top:12px}#timing strong{font-size:24px} #record{position:absolute;left:100%;white-space:nowrap;bottom:6px;margin-left:10px}#keys{display:none}}
+@media(max-height:570px) and (orientation:landscape){#timing{top:12px}#timing strong{font-size:24px} #links{position:absolute;left:100%;bottom:0;margin-left:10px;flex-direction:column;align-items:flex-start}#keys{display:none}}
 #name{width:max-content}#target{max-width:40vw}
 @media(max-width:899px) and (orientation:portrait){#target{max-width:85vw;font-size:.91rem;margin-top:7px}}
 
@@ -144,7 +144,7 @@ main{top:46%}.cta{margin-top:20px}.primary{min-height:43px;font-size:1rem}#detai
 @media(pointer:coarse),(max-width:800px){#keys{display:none}#touch button{font-weight:900}#touch button[data-key=Space]{width:clamp(88px,15vw,124px)}}
 @media(max-width:899px) and (orientation:portrait){
 #medals{gap:12px;font-size:.84rem;flex-wrap:wrap}.cta{flex-wrap:wrap;gap:12px 4vw}.cta .primary{min-width:52vw}.ghost{min-height:54px;font-size:4vw!important;min-width:0!important}
-#attempts{max-width:none;width:100%}#attempts span{width:auto;margin-left:6px}#attempts{display:flex}#paint{bottom:29vh}#route{bottom:27vh}#record{bottom:-1.5vh}
+#attempts{max-width:none;width:100%}#attempts span{width:auto;margin-left:6px}#attempts{display:flex}#paint{bottom:29vh}#route{bottom:27vh}#links{bottom:-1.5vh}
 #delta{top:19%}#lights{top:21%}#pips i{width:11px;height:11px}}
 @media(max-height:570px) and (orientation:landscape){#medals{margin-top:7px;font-size:12px}.ghost{min-height:43px;font-size:.9rem}#pips{margin-top:4px}#lights,#delta{top:9%}#prompt{top:30%}#hint{top:46%}}
 @media(prefers-reduced-motion:reduce){#delta.show{animation:none;opacity:1}}
@@ -159,7 +159,11 @@ dialog.wide{width:min(980px,94vw);--py:24px;--px:30px}dialog.wide h2{margin-bott
 .map-card small{font-size:.82rem;color:#ffffffd0;font-variant-numeric:tabular-nums}
 .record{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:5px;padding-top:5px;border-top:1px solid #ffffff38;font-variant-numeric:tabular-nums}
 .record b{font-size:1.02rem}.discs{display:flex;gap:5px}.disc.open{background:#0003;box-shadow:inset 0 0 0 2px #ffffff80}
-.busy .map-card{cursor:wait}
+.busy .map-card,.busy #drive{cursor:wait}
+/* The archive: the same cards, one for each past day. A day or two of them fit an ordinary dialog. */
+.maps.few{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.pager{display:flex;gap:12px}
+.row .disc{margin-right:9px;vertical-align:-1px}.row+.tabs{margin-top:18px}
 @media(max-width:800px){dialog.wide{--py:22px;--px:16px}.maps{grid-template-columns:repeat(2,1fr);gap:10px}.map-card{padding:10px 11px;font-size:.84rem}.map-card strong{font-size:1.25rem}.map-card>svg{height:84px}}
 @media(prefers-reduced-motion:reduce){.map-card:hover{transform:none}}
 
@@ -198,3 +202,14 @@ input[type=text]:focus-visible{outline:3px solid white;outline-offset:2px}input[
 #touch #steer button{width:min(104px,(92vw - 183px)/2);height:88px;font-size:1.6rem}
 @media(orientation:landscape){#steer::before{right:-40px}}
 @media(max-height:570px) and (orientation:landscape){#touch #steer button{width:104px;height:92px}#speed{bottom:26px;left:calc(max(4%,env(safe-area-inset-left)) + 240px)}}
+
+/* The title screen's three buttons */
+#attempts{flex:none}
+/* Upright, the paints and the map stay above the two rows of buttons. */
+@media(max-width:899px) and (orientation:portrait){#paint{bottom:max(29vh,12vh + 172px)}#route{bottom:max(27vh,12vh + 172px)}}
+/* On a phone on its side the clock goes under the buttons, with the links beside it. */
+@media(max-height:570px) and (orientation:landscape){
+main{max-width:64vw}.cta{flex-wrap:wrap;gap:9px 10px}#attempts{width:100%;max-width:none}#attempts span{width:auto;margin-left:6px}
+#links{left:190px;margin:0;flex-direction:row}
+}
+@media(max-height:570px) and (max-width:760px) and (orientation:landscape){.cta .primary{padding:0 14px;font-size:.92rem}.cta .ghost{padding:0 11px;font-size:.82rem}}

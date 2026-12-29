@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {availableParallelism} from 'node:os';
-import {generate, DAILY, LONG, dayKey, fmt, gapText, reserve, usedOf, leftOf, clockText, bestOf, shareText, medalFor, KERB, WALL} from './dist/js/course.js';
+import {generate, DAILY, LONG, dayKey, LAUNCH, roundNumber, fmt, gapText, reserve, usedOf, leftOf, clockText, bestOf, shareText, medalFor, KERB, WALL} from './dist/js/course.js';
 import {mapPack, mapById} from './dist/js/maps.js';
 import {SETTINGS, settingOf} from './dist/js/settings.js';
 import {Run, tick} from './dist/js/physics.js';
@@ -75,6 +75,8 @@ if (!isMainThread) {
 } else {
   assert.equal(dayKey(Date.parse('2026-12-29T00:59:59+01:00')), day);
   assert.equal(dayKey(Date.parse('2026-12-29T01:00:00+01:00')), day + 1);
+  // The days are numbered from the one the game launched on.
+  assert.equal(LAUNCH, day); assert.equal(roundNumber(day), 1); assert.equal(roundNumber(dayKey(Date.parse('2026-12-29T10:20:00+01:00'))), 2);
   assert.deepEqual(generate(day).path, generate(day).path);
   assert.equal(fmt(59999), '0:59.999'); assert.equal(fmt(60001), '1:00.001');
   assert.equal(gapText(-230), '−0.23'); assert.equal(gapText(410), '+0.41');
@@ -86,7 +88,7 @@ if (!isMainThread) {
   const times = [20000, 22000, 25000, 29000];
   assert.deepEqual([20000, 21000, 29000, 29001, null].map(t => medalFor(t, times)), [0, 1, 3, -1, -1]);
   const text = shareText(generate(day), [{ms: null}, {ms: 23400, cones: '1011'}, {ms: 26000, cones: '0000'}], times, 'https://example.com');
-  assert.match(text, /^Apex Daily #\d+ 🥈 0:23\.400\nhttps:\/\/example\.com$/u);
+  assert.match(text, /^Apex Daily #1 🥈 0:23\.400\nhttps:\/\/example\.com$/u);
   assert.match(shareText(generate(day), [{ms: null}], times, ''), /DNF/);
 
   // The place changes every day, visits all seven in a week, and never touches the shape of the track.

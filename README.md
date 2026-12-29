@@ -12,6 +12,8 @@ You get five minutes on the day's track, and your fastest lap in that time is yo
 
 Once the five minutes are used, the day's track opens for **free play**: as many laps as you like until the next track arrives at midnight UTC, with R to restart. You race your best lap of the day and the same medal times. Laps in free play never change your result or what Share result copies.
 
+**The archive** has every daily track since the first, newest first. The days are numbered from the launch: Daily #1 was 28 December 2026. A past day shows your five minutes on it and both leaderboards as they ended, and its track is there to drive again as often as you like, with its own medals. Your fastest lap on it is kept and races you as a ghost, starting from the best lap you drove on the day itself. Nothing driven in the archive changes the result of that day or goes on its leaderboards. The browser keeps the ghosts of the last eight past days you set a time on, and only the time for the rest.
+
 **The map pack** has six maps that never change, one for each room. Drive them as often as you like. Your best lap on each is kept and races you as a ghost, and each has its own medals.
 
 | Map | What it is about |
@@ -68,7 +70,7 @@ The daily track has two leaderboards, which start again with each day's track:
 | Five minutes | Each player's best lap from their five minutes. It is posted once the five minutes are used. |
 | All laps | Each player's fastest lap of the day, ranked or in free play. |
 
-A ranked lap goes on both. Both show under the day's results, and the title screen links to them before the first run. The server takes laps for a day's track on that UTC day, and for ten minutes after for a lap that began before midnight. It cannot time the five minutes: that limit is the browser's.
+A ranked lap goes on both. Both show under the day's results, and the Leaderboard button on the title screen opens them at any time. The server takes laps for a day's track on that UTC day, and for ten minutes after for a lap that began before midnight. After that both boards stay as they ended, and the archive shows them. It cannot time the five minutes: that limit is the browser's.
 
 The game tapes what the driver does on every physics tick. The server drives that tape through the same `physics.js` and times the lap itself, so a time cannot simply be made up. It can still come from a bot. The time on the board is the server's.
 
@@ -91,18 +93,18 @@ Browsers may differ in the last digit of their arithmetic. The server allows for
 
 ## Development
 
-Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the map pack, driving and medal checks, and `node test-flow.mjs` for launch timing, the race lifecycle, free play and the leaderboards using a simulated DOM. The latter does not render WebGL, and runs the leaderboard server inside the test. `node server/test.mjs` checks the server by itself. None of them needs `npm install` or a Cloudflare account.
+Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the map pack, driving and medal checks, and `node test-flow.mjs` for launch timing, the race lifecycle, free play, the archive and the leaderboards using a simulated DOM. The latter does not render WebGL, and runs the leaderboard server inside the test. `node server/test.mjs` checks the server by itself. None of them needs `npm install` or a Cloudflare account.
 
 To regenerate the optional portable HTML run `npm install --no-save rolldown`, then `node bundle.mjs`. The single file embeds Three.js and the audio.
 
 - `dist/js/settings.js` lists the seven daily places, the places only the map pack uses, their wording and the daily rotation. Add `?room=kitchen` to the URL to see today's track in another place (`bathroom`, `kitchen`, `dining`, `desk`, `playroom`, `workbench`, `patio`).
-- `dist/js/course.js` generates the seeded circuit, apex markers and jump, plus formatting and sharing helpers. One world unit is 4.5 cm.
+- `dist/js/course.js` generates the seeded circuit, apex markers and jump, plus formatting and sharing helpers. One world unit is 4.5 cm. `LAUNCH` is the day of Daily #1, which is as far back as the archive goes.
 - `dist/js/maps.js` is the map pack. Each map is a short list of corners, crests and landmarks, so a new one is a few lines there plus, if it needs one, a new room. After changing a map, give it a new `seed` and copy the `pace` that `node test.mjs` reports.
 - `dist/js/physics.js` is the driving model, stepped at 120 Hz. All handling constants are at the top.
 - `dist/js/bot.js` searches for a fast lap and derives the medal times and ghosts.
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js`.
 - `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the cars, apex markers and audience. All are built in code from the shapes in `shapes.js`.
-- `dist/js/main.js` handles input, the race flow, scoring, persistence and sharing. `sfx.js` has the short sound cues.
+- `dist/js/main.js` handles input, the race flow, the archive, scoring, persistence and sharing. `sfx.js` has the short sound cues.
 - `dist/js/replay.js` tapes a lap and drives a tape again. `dist/js/online.js` talks to the leaderboard server and holds its address.
 - `server/src/index.js` is the leaderboard server. Its tables are in `server/migrations`.
 - `dist/index.html` and `dist/style.css` define the interface.

@@ -2,7 +2,9 @@
 // The map pack in maps.js builds its fixed tracks from the same parts.
 import {settingOf} from './settings.js';
 export const dayKey = (now = Date.now()) => Math.floor(now / 86400000);
-export const roundNumber = day => day - dayKey(Date.UTC(2026,0,1)) + 1;
+// Daily #1 was the day the game launched. The archive goes back that far.
+export const LAUNCH = dayKey(Date.UTC(2026, 11, 28));
+export const roundNumber = day => day - LAUNCH + 1;
 export function random(seed) {
   return () => {
     seed |= 0; seed = seed + 0x6D2B79F5 | 0;
