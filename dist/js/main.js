@@ -738,7 +738,7 @@ async function look(enter){
 function roomRow({code,host,mode,maps:ids,laps,minutes,size,here,racing,locked}){
   const names=ids.map(id=>maps.find(m=>m.id===id)?.name??id),full=here>=size;
   const rules=[MODES.find(m=>m[0]===mode)?.[1],timed(mode)?minutes+' min':mode==='race'&&laps+(laps===1?' lap':' laps'),names.length>3?names.length+' maps':names.join(', ')].filter(Boolean).join(' · ');
-  return '<li><div><strong>'+esc(host)+'</strong><small>'+esc(rules)+'</small></div><div class="state"><b>'+here+' of '+size+'</b><small>'+[locked&&'Password',racing?'Racing now':'In the lobby'].filter(Boolean).join(', ')+'</small></div><button class="secondary" id="join-'+code+'" aria-label="Join the room of '+esc(host)+'"'+(full?' disabled':'')+'>'+(full?'Full':'Join')+'</button></li>';
+  return '<li><div><strong>'+esc(host)+'</strong><small>'+esc(rules)+'</small></div><div class="state"><b>'+here+' of '+size+'</b><small>'+(locked?'Password · ':'')+(racing?'Racing':'Lobby')+'</small></div><button class="secondary" id="join-'+code+'" aria-label="Join the room of '+esc(host)+'"'+(full?' disabled':'')+'>'+(full?'Full':'Join')+'</button></li>';
 }
 function join(code,password=null){
   leaveRoom();
