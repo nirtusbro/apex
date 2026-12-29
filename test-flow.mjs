@@ -147,7 +147,7 @@ a.dom['#again'].onclick(); silent('on the grid of the next lap'); a.get('delete 
 const html = () => a.dom['#content'].innerHTML, onBoard = id => db.prepare('SELECT ms FROM laps WHERE board = ?').get(id + '/20815/' + replay.RULES)?.ms ?? null;
 a.key('Escape'); a.dom['#dismiss'].onclick(); assert.match(a.dom['#attempts'].innerHTML, /<b>5:00</); assert.equal(a.dom['#start span'].textContent, 'Start race');
 a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'race'); assert.equal(a.get('course===daily&&game.course===daily&&run.course===daily'), true);
-assert.ok(!a.get('rivals[0]'), 'a lap on a map must not become the ghost on the daily track'); assert.equal(a.dom['#trial'].textContent, '5:00'); assert.equal(a.dom['#left'].textContent, 'left today'); assert.equal(a.get('runs.length'), 0, 'waiting on the grid costs nothing');
+assert.ok(!a.get('rivals[0]'), 'a lap on a map must not become the ghost on the daily track'); assert.equal(a.dom['#trial'].textContent, '5:00'); assert.equal(a.dom['#left'].textContent, 'left'); assert.equal(a.get('runs.length'), 0, 'waiting on the grid costs nothing');
 a.key('ArrowUp'); assert.equal(a.get('runs.length'), 1); a.advance(1.7); assert.equal(a.get('state'), 'lights'); assert.equal(a.get('usedOf(load(storageKey,[]))'), 0, 'nor do the start lights');
 a.advance(1.3); assert.equal(a.get('state'), 'driving'); assert.equal(a.dom['#trial'].textContent, '4:59');
 // The clock stands still while the game is paused.

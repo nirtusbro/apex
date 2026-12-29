@@ -111,7 +111,7 @@ garage.forEach(([name,c],i)=>{
 });
 choose(0);$('#paint').append(carName);
 const modal=$('#dialog'),content=$('#content'),keys=new Set();
-const storageKey='apex.v3.'+day,mutedKey='apex.muted',fovKey='apex.fov',mapKey='apex.map';
+const storageKey='apex.v3.'+day,mutedKey='apex.muted',fovKey='apex.fov',mapKey='apex.map',knownKey='apex.known';
 const memory={};
 let persistent=true;
 try{localStorage.setItem("apex.storageCheck","1");localStorage.removeItem("apex.storageCheck")}catch{persistent=false}
@@ -305,7 +305,7 @@ volume();
 // The menus between two maps keep the phone in landscape, so it does not turn twice.
 function toHome(menu=false){
   keep();state='home';keys.clear();enter('race');game?.reset();
-  document.body.classList.remove('driving');$('#race').hidden=$('#clock').hidden=true;if(!menu)leaveLandscape();
+  document.body.classList.remove('driving','moving');$('#race').hidden=true;if(!menu)leaveLandscape();
   fit();homeUI();volume();countdown();
 }
 function setPip(i,name){if(pips.children[i])pips.children[i].className=name}
@@ -313,17 +313,16 @@ function setPip(i,name){if(pips.children[i])pips.children[i].className=name}
 let clockShown;
 function clockUI(fresh=false){
   const ranked=mode==='race',left=ranked?clockLeft():0;
-  const [title,note]=!ranked?[course.name,mode==='free'?'Free play':course.idea]:left>0?[clockText(left),'left today']:['Final lap','still counts'],now=title+note;
+  const [title,note]=!ranked?[mode==='free'?'Free play':course.name,'']:left>0?[clockText(left),'left']:['Final lap',''],now=title+note;
   if(now===clockShown&&!fresh)return;
-  clockShown=now;$('#clock').className='plate'+(ranked&&left<=60?' low':'');
+  clockShown=now;$('#clock').className=ranked&&left<=60?'low':'';
   $('#trial').textContent=title;$('#left').textContent=note;
-  $('#bars').innerHTML=ranked?bars(left):'';$('#ring').innerHTML=ranked?ring(left):'';
 }
 function setHud(){
   $('#time').textContent=fmt(Math.round(run.time*1000));
   if(state!=='home')clockUI();
   $('#speed b').textContent=Math.round(run.speed*10);
-  $('#progress i').style.width=$('#dot').style.left=Math.min(100,Math.max(0,run.d/course.length*100))+'%';
+  $('#progress i').style.width=Math.min(100,Math.max(0,run.d/course.length*100))+'%';
   const [x,y]=point(run);
   const pin=$('#pin');pin.setAttribute('cx',x);pin.setAttribute('cy',y);
   pin.setAttribute('visibility',state==='home'?'hidden':'visible');
@@ -349,7 +348,9 @@ function grid(next=mode){
   mode=next;enter(mode);homeUI();sound?.quiet();
   if(mode==='race'&&!leftOf(runs))return results();
   state='grid';keys.clear();pressedAt=null;accum=0;game.reset();
-  $('#race').hidden=$('#clock').hidden=false;document.body.classList.add('driving');
+  $('#race').hidden=false;document.body.classList.add('driving');document.body.classList.remove('moving');
+  // The keys stay up during a lap only until the first one is finished. After that they are a reminder on the grid.
+  $('#keys').className=load(knownKey,false)?'known':'';
   $('#retryKey').hidden=false;
   clockUI(true);lineUp();
   $('#prompt').textContent=touch||matchMedia('(pointer: coarse)').matches?'Tap Drift to start':'Press ↑ or W';
@@ -362,8 +363,8 @@ function grid(next=mode){
 function lineUp(){
   const own=readGhost(),goal=nextMedal(own?.ms??null);
   rivals=[own&&{...own,rate:1,color:0x6ff4ff,label:'your best'},goal&&{...goal,label:goal.label}];
-  const ref=(color,label,time)=>'<span class="ref" style="--c:'+color+'"><i></i>'+label+'<b>'+time+'</b></span>';
-  $('#best').innerHTML=(own?ref('var(--cyan)','Your best',fmt(own.ms)):'')+(goal?ref(goal.color,goal.label,brief(goal.ms)):'');
+  const ref=(label,time)=>'<span>'+label+' <b>'+time+'</b></span>';
+  $('#best').innerHTML=(own?ref('Best',fmt(own.ms)):'')+(goal?ref(goal.label,brief(goal.ms)):'');
 }
 function locked(callback){
   return navigator.locks?.request?navigator.locks.request(storageKey,callback):callback();
@@ -403,7 +404,7 @@ function gasPressed(){
   else if(state==='driving'&&pressedAt!=='used'&&run.time<.34)launch(run.time);
 }
 function finish(){
-  state='finished';last=null;keys.clear();finishHold=1.1;
+  state='finished';last=null;keys.clear();finishHold=1.1;save(knownKey,true);
   const ms=Math.round(run.time*1000),cones=run.cones.join(''),own=readGhost(),{pace}=track;
   const better=!own||ms<own.ms,medal=pace?medalFor(ms,pace.map(m=>m.ms)):-1;
   game.event({type:'finish'},run);sfx?.medal(better||medal>=0&&medal<3);
@@ -789,7 +790,7 @@ $('#how').onclick=()=>{
   const tip=(look,title,text)=>'<div class="tip"><div>'+look+'</div><div><b>'+title+'</b><p>'+text+'</p></div></div>',row=(label,...keys)=>'<div class="key">'+label+'<span>'+keys.map(k=>'<kbd>'+k+'</kbd>').join('')+'</span></div>';
   show(head('How to play','One new track a day, somewhere different around the house. Five minutes on it. Your fastest lap counts.')+'<div class="in"><div>'+
     tip('<div class="lamp"><span><i></i><i></i><i></i></span></div>','Time the launch','Hit the gas just as the lights go green.')+
-    tip('<div class="strip plate"><div><i style="width:62%"></i><u class="hit" style="left:20%"></u><u class="hit" style="left:50%"></u><u style="left:85%"></u><b style="left:62%"></b></div></div>','Clip the '+apex.many,'Each one marks an apex and nudges your speed up.')+
+    tip('<div class="strip plate"><div><i style="width:62%"></i><u class="hit" style="left:20%"></u><u class="hit" style="left:50%"></u><u style="left:85%"></u></div></div>','Clip the '+apex.many,'Each one marks an apex and nudges your speed up.')+
     tip('<div class="charge"><i style="--f:100%"></i><i style="--f:100%"></i><i style="--f:45%"></i></div>','Drift the tight corners','The longer the slide, the bigger the boost: blue, orange, purple. Let go when your nose points at the exit.')+
     tip(ring(168),'Watch the clock','It runs only while you drive. A lap begun in time still counts. After that the track stays open for free play.')+
     '<p class="fine"><b>The map pack</b> has six maps that never change, and <b>the archive</b> every daily track so far. Drive them as often as you like. Your laps are stored in this browser.</p></div><div>'+
@@ -901,7 +902,7 @@ function onEvent(e){
     const rival=rivals.find(Boolean),theirs=rival?.splits?.[e.index];
     if(theirs==null||e.index%2===0&&course.corners.length>7)return;
     const gap=run.splits[e.index]-theirs,el=$('#delta');
-    el.innerHTML=gapText(gap)+'<small>'+(gap<=0?'ahead of':'behind')+'<b>'+rival.label+'</b></small>';
+    el.innerHTML=gapText(gap)+'<small>'+rival.label+'</small>';
     el.className='plate';void el.offsetWidth;el.className='plate show '+(gap<=0?'ahead':'behind');
   }
 }
@@ -912,7 +913,7 @@ function step(dt){
     clock-=dt;
     [...$('#lights').children].forEach((l,i)=>{if(i<lit&&l.className!=='on'){l.className='on';sfx?.light()}});
     if(clock>0)return;
-    state='driving';dt=-clock;clock=0;
+    state='driving';dt=-clock;clock=0;document.body.classList.add('moving');
     $('#lights').className='plate go';$('#prompt').textContent='Go!';$('#hint').textContent='';sfx?.go();
     if(typeof pressedAt==='number'&&(input.z>0||touch))launch(pressedAt);
   }
