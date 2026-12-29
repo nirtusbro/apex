@@ -296,10 +296,44 @@ export async function world(canvas, first) {
     const g = c.container.clone(); g.traverse(o => { if (o.isMesh) { o.material = hidden; o.renderOrder = 5; o.castShadow = o.receiveShadow = false; } });
     g.visible = false; actors.add(g); return g;
   });
-  const shadow = new T.Mesh(new T.PlaneGeometry(1.35, 2), new T.MeshBasicMaterial({map: tex(64, 64, ctx => {
+  const shade0 = new T.MeshBasicMaterial({map: tex(64, 64, ctx => {
     const g = ctx.createRadialGradient(32, 32, 5, 32, 32, 31); g.addColorStop(0, '#0a1023c8'); g.addColorStop(1, '#10152300'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
-  }), transparent: true, depthWrite: false}));
-  shadow.rotation.order = 'YXZ'; shadow.rotation.x = -PI / 2; actors.add(shadow);
+  }), transparent: true, depthWrite: false}), flat = new T.PlaneGeometry(1.35, 2);
+  const makeShadow = () => { const m = new T.Mesh(flat, shade0.clone()); m.rotation.order = 'YXZ'; m.rotation.x = -PI / 2; actors.add(m); return m; };
+  const shadow = makeShadow();
+  // The other players' cars in a multiplayer race. Made when they are first needed, then kept for the next race.
+  // Each has paint of its own, so that one car can fade without the others.
+  const others = [];
+  function makeOther(paint) {
+    const vehicle = new Vehicle(), body = vehicle.init(makeCar(paint)), mats = new Map();
+    body.children[0].scale.setScalar(.58);
+    body.traverse(o => { if (o.isMesh) { if (!mats.has(o.material)) mats.set(o.material, o.material.clone()); o.material = mats.get(o.material); } });
+    actors.add(body);
+    return {paint, vehicle, body, mats: [...mats.values()], shadow: makeShadow(), smoke: 0};
+  }
+  // `cars` are Rivals from race.js, each with a `paint`, and `faint` where cars pass through each other.
+  function drawOthers(cars, dt, pos) {
+    const free = new Set(others);
+    for (const r of cars) {
+      let o = [...free].find(o => o.paint === r.paint);
+      if (!o) others.push(o = makeOther(r.paint));
+      free.delete(o); o.body.visible = o.shadow.visible = true;
+      o.vehicle.pose(Math.min(dt, .05), r);
+      const floor = course.ground((r.progress % course.length + course.length) % course.length);
+      o.shadow.position.set(r.x, floor + .035, r.z); o.shadow.rotation.y = r.h; o.shadow.material.opacity = clamp(1 - (r.y - floor) * .6, .25, 1);
+      const seen = r.faint ? clamp(Math.hypot(r.x - pos.x, r.z - pos.z) * .5 - .2, .3, 1) : 1;
+      for (const m of o.mats) if (m.opacity !== seen) { if (m.transparent !== seen < 1) { m.transparent = seen < 1; m.needsUpdate = true; } m.opacity = seen; }
+      if ((o.smoke += dt) < .03) continue;
+      o.smoke = 0;
+      const sin = Math.sin(r.h), cos = Math.cos(r.h);
+      for (const s of [-1, 1]) {
+        const x = r.x - sin * .36 + cos * .3 * s, z = r.z - cos * .36 - sin * .3 * s;
+        if (o.vehicle.driftIntensity > .75) fx.add(x, r.y + .12, z, {color: '#dfe3f2', life: .7, from: .25, to: 1, alpha: .3, vy: .7, vx: r.vx * .12, vz: r.vz * .12});
+        if (r.boost) fx.add(x - sin * .35, r.y + .24, z - cos * .35, {color: Math.random() < .5 ? '#ffb13d' : '#ff6a2a', life: .22, from: .34, to: .04, vx: r.vx * .45, vz: r.vz * .45, vy: .3});
+      }
+    }
+    for (const o of free) o.body.visible = o.shadow.visible = false;
+  }
   const focus = new T.Vector3(), v3 = new T.Vector3();
   let car = cars[0], chosen = -1, shake = 0, zoom = 0, puff = 0, wasRacing = false, kick = 0, sharp = true;
 
@@ -337,7 +371,10 @@ export async function world(canvas, first) {
   }
   show(first);
 
-  function reset() { cones.forEach(c => c.reset()); fx.clear(); wasRacing = false; shake = kick = 0; }
+  // A multiplayer room can do without the apex markers.
+  let marked = true;
+  const stand = () => cones.forEach(c => { c.reset(); c.g.visible = marked; });
+  function reset(markers = true) { marked = markers; stand(); fx.clear(); wasRacing = false; shake = kick = 0; }
   // Physics events become things you can see.
   function event(e, run) {
     if (e.type === 'cone') {
@@ -348,10 +385,12 @@ export async function world(canvas, first) {
       fx.burst(run.x + e.nx * .5, .4, run.z + e.nz * .5, 6 + e.force * 1.5 | 0, 5, {color: look.dust[0], life: .4, from: .16, to: .02, gravity: 14, vy: 3}, [look.dust[0], css(look.kerb[0]), css(look.kerb[1])]);
     } else if (e.type === 'boost') { kick = .5 + e.tier * .3; fx.burst(run.x, .25, run.z, 12, 3.5, {color: TIERS[e.tier], life: .4, from: .3, to: .05, vy: 1.5}); }
     else if (e.type === 'land') { shake = Math.max(shake, .12); fx.burst(run.x, .1, run.z, 14, 3, {color: '#d8dbe6', life: .5, from: .3, to: .9, alpha: .5, vy: .6}); }
+    else if (e.type === 'lap') stand();
+    else if (e.type === 'bump') { shake = Math.max(shake, Math.min(.35, .05 + e.force * .03)); fx.burst(e.x, .4, e.z, 5 + e.force | 0, 4, {color: '#fff', life: .3, from: .13, to: .02, gravity: 12, vy: 2.5}, ['#ffffff', '#ffd23c']); }
     else if (e.type === 'finish') fx.burst(run.x, .6, run.z, 90, 8, {color: '#fff', life: 1.7, from: .26, to: .16, gravity: 7, vy: 8, drag: 1.2}, ['#ffd23c', '#ff5a43', '#4cc3ff', '#ffffff', '#d26bff']);
   }
 
-  function draw({run, racing, moving, t, dt, fov, shaky = true, rivals = [], paint = 0}) {
+  function draw({run, racing, moving, t, dt, fov, shaky = true, rivals = [], cars: racers = [], paint = 0}) {
     const portrait = innerWidth < 900 && innerHeight > innerWidth;
     if (cam.view?.enabled) cam.clearViewOffset();
     if (chosen !== paint) { chosen = paint; car = cars[paint]; park(paint); }
@@ -370,6 +409,8 @@ export async function world(canvas, first) {
       g.position.set(a[0] + (b[0] - a[0]) * u, .02 + a[3] + (b[3] - a[3]) * u, a[1] + (b[1] - a[1]) * u); g.rotation.y = a[2] + angle(b[2] - a[2]) * u;
       mat.opacity = clamp((g.position.distanceTo(pos) - .5) * .4, .06, .6);
     });
+
+    drawOthers(racing ? racers : [], dt, pos);
 
     // Tyres
     puff += dt;

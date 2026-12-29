@@ -31,9 +31,26 @@ export class Run {
   emit(type, data = {}) { this.events.push({type, ...data}); }
   get tier() { return CHARGE.filter(c => this.charge >= c).length; }
 
+  // Locate the truck on the circuit: the nearest point of the path, and how far beyond it the truck is.
+  locate() {
+    const {path, step, length} = this.course, n = path.length;
+    let near = Infinity, index = this.index;
+    for (let j = -6; j <= 6; j++) {
+      const i = (this.index + j + n) % n, p = path[i], q = (p.x - this.x) ** 2 + (p.z - this.z) ** 2;
+      if (q < near) { near = q; index = i; }
+    }
+    this.index = index;
+    const p = path[index], along = (this.x - p.x) * Math.sin(p.a) + (this.z - p.z) * Math.cos(p.a);
+    this.side = -(this.x - p.x) * Math.cos(p.a) + (this.z - p.z) * Math.sin(p.a);
+    const raw = index * step + along / Math.max(.2, 1 + p.k * this.side);
+    this.d += ((raw - this.d + length / 2) % length + length) % length - length / 2;
+    this.grass = Math.abs(this.side) > this.course.kerb;
+    return {p, along};
+  }
+
   step({x, z, slide}) {
     if (this.finished) return;
-    const dt = tick, {course} = this, {path, step, length, corners} = course;
+    const dt = tick, {course} = this, {length, corners} = course;
     let sin = Math.sin(this.h), cos = Math.cos(this.h);
     let vf = this.vx * sin + this.vz * cos;
     this.speed = Math.hypot(this.vx, this.vz);
@@ -86,19 +103,7 @@ export class Run {
 
     this.x += this.vx * dt; this.z += this.vz * dt;
 
-    // Locate the truck on the circuit.
-    const n = path.length;
-    let near = Infinity, index = this.index;
-    for (let j = -6; j <= 6; j++) {
-      const i = (this.index + j + n) % n, p = path[i], q = (p.x - this.x) ** 2 + (p.z - this.z) ** 2;
-      if (q < near) { near = q; index = i; }
-    }
-    this.index = index;
-    const p = path[index], along = (this.x - p.x) * Math.sin(p.a) + (this.z - p.z) * Math.cos(p.a);
-    this.side = -(this.x - p.x) * Math.cos(p.a) + (this.z - p.z) * Math.sin(p.a);
-    const before = this.d, raw = index * step + along / Math.max(.2, 1 + p.k * this.side);
-    this.d += ((raw - this.d + length / 2) % length + length) % length - length / 2;
-    this.grass = Math.abs(this.side) > course.kerb;
+    const before = this.d, {p, along} = this.locate();
 
     // Barriers take the speed you carry into them and drop any stored boost.
     const limit = course.wall - BODY;

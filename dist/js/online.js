@@ -2,9 +2,11 @@
 import {RULES} from './replay.js';
 
 // The address of the Worker once it is deployed, such as https://apex-api.example.workers.dev. Empty means no leaderboards.
-export const LIVE = 'https://apex-api.vojinp13.workers.dev';
+const LIVE = 'https://apex-api.vojinp13.workers.dev';
 // Where the public game is. Offline and local copies link to it, and so do challenge links.
 export const GAME_URL = 'https://nirtusbro.github.io/apex/';
+// Where the site in links/ is, which challenge links start with.
+export const LINKS = 'https://apex-daily.pages.dev';
 // A copy of the game served from this computer talks to `npm run dev` in server/.
 const API = ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname) ? 'http://localhost:8787' : LIVE;
 export const online = !!API;
@@ -26,6 +28,10 @@ export const records = (courses, me) => call('/v1/boards?rules=' + RULES + cours
 // Post a lap. The answer is the board, with `id` and whether this lap `improved` the player's time on it.
 export const submit = (id, course, {key, name}, {ms, log}) => call('/v1/laps', {map: id, seed: course.day, rules: RULES, key, name, ms, log});
 export const rename = ({key, name}) => call('/v1/players', {key, name});
+
+// Multiplayer. Making a room takes its settings and gives {code}. Everything after that goes over a socket: see party.js.
+export const makeRoom = rules => call('/v1/rooms', rules);
+export const roomSocket = code => new WebSocket(API.replace(/^http/, 'ws') + '/v1/rooms/' + code);
 
 // A name as it will be shown, or null if it will not do. The server applies the same rule.
 export function nameOf(text) {

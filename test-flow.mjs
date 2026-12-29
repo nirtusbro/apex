@@ -9,9 +9,10 @@ import * as settings from './dist/js/settings.js';
 import {mapPack} from './dist/js/maps.js';
 import * as replay from './dist/js/replay.js';
 import {database} from './server/d1.mjs';
+import {rooms} from './server/rooms.mjs';
 // The game finds the leaderboard server the way a copy on localhost does, so say where this is before online.js loads.
 globalThis.location = {hostname: 'localhost'};
-const online = await import('./dist/js/online.js'), challenge = await import('./dist/js/challenge.js'), {default: server} = await import('./server/src/index.js');
+const online = await import('./dist/js/online.js'), challenge = await import('./dist/js/challenge.js'), lobby = await import('./dist/js/lobby.js'), race = await import('./dist/js/race.js'), {Party} = await import('./dist/js/party.js'), {default: server} = await import('./server/src/index.js');
 // `down` takes the server away.
 const api = {DB: database(), VERIFY: 'on'}, db = api.DB.raw;
 let down = false;
@@ -33,10 +34,10 @@ async function launch(more = {}) {
   const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {}};
   const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); this.fov = o.fov; this.racing = o.racing; this.shaky = o.shaky; }, event() {}, reset() {}, show(c) { this.course = c; }, detail(sharp) { this.sharp = sharp; }, project: () => [0, 0]};
   let frame, t = 0;
-  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...replay, ...online, ...challenge, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
+  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...replay, ...online, ...challenge, ...lobby, ...race, Party, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
     localStorage: {get length() { return saved.size; }, key: i => [...saved.keys()][i], removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
-    URLSearchParams, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), requestAnimationFrame: fn => frame = fn,
+    URLSearchParams, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), clearTimeout() {}, requestAnimationFrame: fn => frame = fn,
     Date: class extends Date { static now() { return now; } }, dayKey: () => course.dayKey(now), world: () => Promise.resolve(game), ...more});
   vm.runInContext(readFileSync('dist/js/main.js', 'utf8').replace(/^import .*$/gm, ''), context);
   await settle();
@@ -129,10 +130,37 @@ await until(() => shown().includes('Tess T'), 'the lap goes on the board'); asse
 assert.deepEqual({...db.prepare('SELECT board, ms, checked FROM laps').get()}, {board: 'attic/-23/' + replay.RULES, ms: practised, checked: 1});
 assert.ok(shown().includes(course.fmt(practised))); assert.match(shown(), /1 driver</); assert.match(shown(), /class="top you"/); assert.match(a.dom['#standing'].innerHTML, /#1<.*Fastest of 1 driver</);
 assert.equal(a.get('taped(tracks.attic).log'), undefined, 'a posted lap needs no tape'); assert.match(a.get('player.id'), /^[0-9a-f]{32}$/);
-assert.ok(!saved.get('apex.v3.practice').includes('"log"'), 'the ghost is stored as it always was');
+assert.ok(a.get('readGhost().log.steps.length') > 100, 'the best lap keeps its tape, to watch it again');
 // Typing a name is not driving: R in the name box must not restart the lap.
 a.key('KeyR', {target: {matches: () => true}}); assert.equal(a.get('state'), 'finished'); assert.ok(a.get('modal.open'));
+// The best lap can be watched again from the results. It is the lap itself, and it leads back there without changing or sending anything.
+{
+  const all = () => JSON.stringify([...saved].sort()), kept = all(), laps = posted(), end = a.get('run');
+  const watch = () => { assert.match(a.dom['#content'].innerHTML, /id="watch"/); a.dom['#watch'].onclick(); a.pump(); assert.equal(a.get('state'), 'replay'); assert.equal(a.get('modal.open'), false); };
+  const isBack = () => { assert.equal(a.get('state'), 'finished'); assert.equal(a.get('mode'), 'attic'); assert.ok(a.get('modal.open')); assert.equal(a.get('reel'), null); assert.equal(a.get('run'), end); assert.match(a.dom['#content'].innerHTML, /Attic, The long way round/); assert.equal(all(), kept); assert.equal(posted(), laps); };
+  watch(); assert.equal(a.get('reel.play instanceof Reel'), true); assert.equal(a.dom['#trial'].textContent, 'Replay'); assert.equal(a.get('ghosts().length'), 0);
+  // The keys of a race do nothing. Space holds it, R starts it again, and Escape closes it.
+  a.key('KeyW'); a.key('ArrowLeft'); a.advance(5); assert.ok(Math.abs(a.get('run.time') - 5) < .05); a.up('KeyW'); a.up('ArrowLeft');
+  a.key('Space'); const at = a.get('run.time'); a.advance(2); assert.equal(a.get('run.time'), at); assert.equal(a.dom['#replay-hold span'].textContent, 'Play'); a.dom['#replay-hold'].onclick(); a.advance(1); assert.ok(a.get('run.time') > at + .9);
+  // With the sound on, and on a screen faster than the physics, whose first frame comes before the first tick.
+  a.get('sound={heard:0,update(dt,speed,gas){if(!Number.isFinite(speed+gas))throw Error("No sound");this.heard++},quiet(){this.heard=-1},listener:{context:{resume(){}},setMasterVolume(){}}}');
+  a.key('KeyR'); a.advance(.5, 1 / 240); assert.ok(a.get('run.time') > .45); assert.ok(a.get('sound.heard') > 100); a.key('KeyP'); a.advance(.5); assert.equal(a.get('sound.heard'), -1, 'a replay on hold is silent'); a.get('sound=null');
+  a.key('KeyR'); assert.equal(a.get('run.time'), 0); assert.equal(a.get('state'), 'replay'); a.advance(1); a.key('Escape'); isBack();
+  // Left alone it ends at the line, with the time of the lap, and closes by itself.
+  for (const film of [false, true]) {
+    const lap = saved.get('apex.v3.practice');
+    // A best lap from before the tapes were kept has only its ghost.
+    if (film) a.get('{const {log,rules,...old}=readGhost(tracks.attic);save("apex.v3.practice",old)}');
+    watch(); assert.equal(a.get('reel.play instanceof Film'), film);
+    let last; a.advance(practised / 1000 + 1, 1 / 60, () => last = a.get('run')); assert.equal(Math.round(last.time * 1000), practised); assert.equal(last.cones.join(''), a.get('readGhost(tracks.attic).cones')); assert.equal(a.dom['#prompt'].textContent, course.fmt(practised));
+    a.advance(2); if (film) saved.set('apex.v3.practice', lap); isBack();
+  }
+}
 a.dom['#others'].onclick(); assert.equal(a.get('state'), 'home'); assert.ok(a.dom['#content'].innerHTML.includes(course.fmt(practised)));
+// So it can from the leaderboards, and only on a track with a lap to show.
+a.dom['#today'].onclick(); assert.doesNotMatch(a.dom['#content'].innerHTML, /id="watch"/); a.dom['#tab-attic'].onclick(); assert.match(a.dom['#content'].innerHTML, /id="watch"/);
+a.dom['#watch'].onclick(); a.pump(); a.advance(2); assert.equal(a.get('state'), 'replay'); assert.equal(a.get('game.course===tracks.attic.course'), true); a.key('Escape');
+assert.equal(a.get('state'), 'home'); assert.match(a.dom['#content'].innerHTML, /id="tab-attic" aria-pressed="true"/); a.dom['#pack'].onclick();
 // The map menu shows the record on each map, and where the player stands.
 await until(() => a.dom['#world-kitchen'].innerHTML.includes('None yet'), 'the map menu hears from the server');
 assert.ok(a.dom['#world-attic'].innerHTML.includes('Record, you') && a.dom['#world-attic'].innerHTML.includes(course.fmt(practised))); assert.equal(a.dom['#rank-attic'].textContent, '#1 of 1');
@@ -159,7 +187,8 @@ const silent = when => assert.equal(a.get('sound.motor'), 0, 'the motor must be 
 a.key('KeyW'); a.up('KeyW'); a.key('KeyW'); a.advance(3); assert.equal(a.get('state'), 'driving'); assert.ok(a.get('sound.motor') > .1);
 a.key('KeyR'); a.up('KeyR'); a.up('KeyW'); silent('on the grid after a restart');
 a.key('KeyW'); a.advance(1); assert.equal(a.get('state'), 'lights'); silent('during the lights'); a.up('KeyW');
-a.key('KeyR'); a.up('KeyR'); drive(a); assert.ok(a.get('modal.open')); silent('on the results');
+// Slowly, so that it is no new best. On this map that takes more than a minute.
+a.key('KeyR'); a.up('KeyR'); drive(a, 3.1); drive(a, 3.1); assert.ok(a.get('modal.open')); assert.equal(a.get('readGhost().ms'), practised); silent('on the results');
 a.dom['#again'].onclick(); silent('on the grid of the next lap'); a.get('delete game.cars;sound=null');
 
 // The daily: five minutes on a clock that runs only while a ranked lap is driven.
@@ -214,7 +243,7 @@ await until(() => shown().includes('Tess T'), 'the results show the daily board'
 await a.dom['#share'].onclick();
 assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard.includes('beat=' + a.get('bestOf(runs)'))); assert.ok(clipboard.includes(course.fmt(a.get('bestOf(runs)')))); assert.equal(clipboard.split('\n').length, 2); assert.match(clipboard, /^Apex Daily #1 /);
 // The best lap also makes a challenge link, with the player's name in it. It goes through the server, which has the preview.
-a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LIVE + '/c/20815?by=Tess+T&beat=' + ranked); assert.equal(a.dom['#dare'].textContent, 'Challenge link copied');
+a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LINKS + '/20815?by=Tess+T&beat=' + ranked); assert.equal(a.dom['#dare'].textContent, 'Challenge link copied');
 // Free play: the day's track with no limit on laps, once the five minutes are used. Nothing there changes the result.
 a.dom['#dismiss'].onclick(); a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'free'); assert.equal(a.get('course===daily&&game.course===daily&&run.course===daily'), true);
 assert.equal(a.get('rivals[0].ms'), ranked, 'free play chases the best lap of the day'); assert.equal(a.get('track.pace===tracks.race.pace&&track.pace.length'), 4, 'the same medal times');
@@ -311,6 +340,9 @@ await until(() => shown().includes('As it ended') && shown().includes(course.fmt
 a.dom['#tab-free'].onclick(); await until(() => shown().includes('As it ended') && shown().includes(course.fmt(loose)), 'and the board of every lap');
 // Medal times for a past day are worked out when it is opened, and remembered for its card.
 a.pump(); assert.equal(a.get('tracks.day20815.pace.length'), 4); assert.ok(a.get('tracks.day20815.pace[0].frames.length') > 200); assert.equal(a.get('paceOn(20815)[3].ms'), a.get('tracks.day20815.pace[3].ms'));
+// The best lap of the day came along whole, so it can be watched here.
+a.dom['#watch'].onclick(); a.pump(); assert.equal(a.get('reel.play instanceof Reel'), true); assert.equal(a.get('reel.lap.ms'), loose); assert.equal(a.get('game.course.day'), 20815); a.advance(2); a.key('Escape');
+assert.equal(a.get('state'), 'home'); assert.match(html(), /archive picked/); assert.equal(ended(), stood);
 a.dom['#drive'].onclick(); a.pump();
 assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'day20815'); assert.equal(a.get('course.day'), 20815); assert.equal(a.get('course!==daily&&game.course===course&&run.course===course'), true); assert.equal(a.get('course.length'), before);
 assert.equal(a.get('rivals[0].ms'), loose); assert.ok(a.get('rivals[0].frames.length') > 100, 'the ghost of the day itself'); assert.ok(a.get('rivals[1].label')); assert.match(a.dom['#hint'].textContent, /^Daily #1, from the archive/);
@@ -325,7 +357,7 @@ await until(() => shown().includes('Fastest laps that day') && shown().includes(
 assert.equal(a.get('readGhost().ms'), loose);
 // Only the last few past days to be driven keep their ghost. The rest keep their time.
 a.get('for(let d=1;d<=GHOSTS;d++)shelve({day:d,ms:1000,cones:"",frames:[[0,0,0,0]],splits:[1]})');
-assert.equal(a.get('readGhost().ms'), loose); assert.equal(a.get('readGhost().frames.length'), 0); assert.equal(a.get('load(pastKey(1),null).frames.length'), 1); assert.equal(a.get('load(shelfKey,[]).length'), a.get('GHOSTS'));
+assert.equal(a.get('readGhost().ms'), loose); assert.equal(a.get('readGhost().frames.length'), 0); assert.equal(a.get('readGhost().log'), undefined); assert.equal(a.get('watchable(track)'), null); assert.equal(a.get('load(pastKey(1),null).frames.length'), 1); assert.equal(a.get('load(shelfKey,[]).length'), a.get('GHOSTS'));
 // A faster lap is kept, ghost and all. With no ghost, the best lap of the five minutes is the one to beat.
 a.get('save(pastKey(20815),null)'); a.key('KeyR'); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('rivals[0].ms'), ranked); assert.equal(a.get('rivals[0].frames.length'), 0);
 a.key('KeyW'); a.up('KeyW'); a.advance(1.85); a.key('KeyW'); assert.ok(a.get('run.boost') > .5); drive(a);
@@ -420,7 +452,7 @@ a = await arrive({id: 'kitchen', ms: 60000, by: 'Tess T'}); assert.ok(a.get('mod
 a.dom['#accept'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'kitchen'); assert.equal(a.get('preview'), false); assert.match(a.dom['#best'].innerHTML, /Tess T <b>1:00\.000/);
 // The results say how it went, and a friend can be challenged from there with the player's own best.
 drive(a); assert.equal(a.get('state'), 'finished'); assert.match(html(), /You beat Tess T by \d+\.\d{3} s\./); const mine = a.get('readGhost().ms');
-a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LIVE + '/c/kitchen?by=' + a.get('player.name') + '&beat=' + mine);
+a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LINKS + '/kitchen?by=' + a.get('player.name') + '&beat=' + mine);
 // A slower lap still sends the best one. Other tracks have nothing to do with the challenge.
 a.key('KeyR'); drive(a, 3.1); assert.ok(a.get('run.time') * 1000 > mine); a.dom['#dare'].onclick(); await settle(); assert.ok(clipboard.endsWith('beat=' + mine));
 a.dom['#dismiss'].onclick(); practise(); assert.doesNotMatch(a.dom['#best'].innerHTML, /Tess T/); a.key('Escape');
@@ -435,7 +467,7 @@ for (const lap of [{id: 'cellar', ms: 1000}, {id: 'kitchen', ms: -5}, {id: 99999
 {
   const old = saved; saved = new Map(); a = await arrive({id: 'kitchen', ms: 1000, by: 'Una'}); assert.match(html(), /Una challenges you/); a.dom['#dismiss'].onclick(); assert.ok(asks());
   saved = new Map(); a = await arrive({id: 'kitchen', ms: 1000, by: 'Una'}); a.dom['#accept'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('modal.open'), false);
-  drive(a); a.dom['#dare'].onclick(); await settle(); assert.match(clipboard, /\/c\/kitchen\?beat=\d+$/, 'no name, no by'); saved = old;
+  drive(a); a.dom['#dare'].onclick(); await settle(); assert.match(clipboard, /\/kitchen\?beat=\d+$/, 'no name, no by'); saved = old;
 }
 // A month on, the archive has a page of twelve days at a time, newest first, and goes back to the first day and no further.
 now += 30 * 86400000; a = await launch(); a.dom['#past'].onclick();
@@ -444,4 +476,91 @@ assert.deepEqual(cards(), Array.from({length: 12}, (_, i) => last - i)); assert.
 a.dom['#older'].onclick(); assert.equal(cards()[0], last - 12); assert.ok(a.dom['#content'].innerHTML.includes('id="newer"'));
 a.dom['#older'].onclick(); assert.equal(cards().at(-1), 20815); assert.equal(cards().length, last - 24 - 20815 + 1); assert.ok(!a.dom['#content'].innerHTML.includes('id="older"'));
 a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
-console.log('Passed the first visit, map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, the archive, landscape on phones and the steering pad.');
+// Multiplayer: two copies of the game in one room, racing each other through the real room server.
+{
+  const ROOMS = api.ROOMS = rooms(); globalThis.WebSocket = function (url) { return ROOMS.connect(url.split('/').at(-1)); };
+  // Each game has a clock of its own, so the link between the two is made here instead of by timing messages.
+  const visit = async (hash = '', session = new Map()) => {
+    let game; const quiet = {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash};
+    game = await launch({location: quiet, sessionStorage: {getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, v), removeItem: k => session.delete(k)},
+      Party: class extends Party { sync() { return Promise.resolve(true); } local(at) { return game.get('prev') + at - now; } }});
+    return Object.assign(game, {session});
+  };
+  const quietly = async (...games) => { for (let i = 0; i < 24; i++) { await settle(); if (i % 6 === 3) await ROOMS.idle(); if (i === 11) for (const g of games) g.pump(); } }, page = g => g.dom['#content'].innerHTML + (g.dom['#party']?.innerHTML ?? '');
+  const type = (g, box, text) => { g.get('$("' + box + '")').value = text; };
+  // Frames for everyone, on one clock. `hands` drive.
+  const hands = new Map(), together = async (seconds, games, done = () => false) => {
+    for (let i = 0; i < seconds * 60 && !done(); i++) {
+      now += 1000 / 60;
+      for (const g of games) {
+        if (g.get('state') === 'driving' && hands.has(g)) {
+          const run = g.get('run'), a = bot.decide(run, {wide: 1.4, apex: 2.8, exit: 1.4, look: .38, gain: 1.5, damp: .2, pace: hands.get(g).pace, brake: .4, drift: false, early: 0, release: .4}, run.next, hands.get(g).memo);
+          for (const [on, code] of [[a.x < -.3, 'KeyA'], [a.x > .3, 'KeyD'], [a.z > 0, 'KeyW'], [a.z < 0, 'KeyS']]) if (on) g.key(code); else g.up(code);
+        }
+        g.advance(1 / 60);
+      }
+      await settle(); if (i % 30 === 0) await ROOMS.tick();
+    }
+    await quietly(...games);
+  };
+  saved.set('apex.room.rules', JSON.stringify({maps: ['kitchen', 'garage'], laps: 1, size: 3}));
+  const h = await visit(); assert.equal(h.dom['#rooms'].hidden, false); h.dom['#rooms'].onclick(); assert.match(page(h), /Create room/);
+  // A code or a name that will not do gets a word, and nothing is sent.
+  type(h, '#nick', 'Hana'); type(h, '#code', 'ABCDE'); h.dom['#enter'].onclick(); assert.match(h.dom['#notice'].textContent, /five letters/); type(h, '#nick', 'x'); h.dom['#make'].onclick(); assert.equal(ROOMS.all.size, 0);
+  type(h, '#nick', 'Hana'); h.dom['#make'].onclick(); await until(() => h.get('party?.room'), 'the room opens'); const {code, rules} = h.get('party.room');
+  assert.deepEqual([...rules.maps], ['kitchen', 'garage'], 'a new room has the settings of the last one'); assert.match(page(h), new RegExp('Room ' + code)); assert.match(page(h), /Waiting for another driver/);
+  h.dom['#invite'].onclick(); await settle(); assert.equal(clipboard, 'https://example.com/#room=' + code);
+  // A friend opens the link, and only has to say yes.
+  const f = await visit('#room=' + code); assert.ok(f.get('modal.open')); assert.match(page(f), /You’re invited/); type(f, '#nick', 'Finn'); type(f, '#code', code); f.dom['#enter'].onclick(); await quietly(h, f);
+  assert.match(page(h), /Finn/); assert.match(page(f), /Waiting for Hana to start/); assert.match(page(f), /id="pick-attic"[^>]* disabled/); assert.doesNotMatch(page(h).split('id="pick-attic"').at(-1).split('>')[0], /disabled/);
+  // The host changes the settings, and both see it.
+  h.dom['#pick-attic'].onclick(); await quietly(h, f); assert.deepEqual([...f.get('party.room.rules.maps')], ['kitchen', 'garage', 'attic']); h.dom['#pick-attic'].onclick(); await quietly(h, f);
+  h.dom['#rule-apexes'].checked = false; h.dom['#rule-apexes'].onchange(); await quietly(h, f); assert.equal(f.get('party.room.rules.apexes'), false);
+  f.get('choose(2)'); await quietly(h, f); assert.equal(h.get('party.room.players[1].paint'), 2);
+  // Looking at another menu does not leave the room, and the race fetches everyone.
+  f.dom['#pack'].onclick(); assert.ok(f.get('party'));
+  // Not even a replay does.
+  f.get('modal.close();watch(tracks.attic,()=>toMaps())'); f.advance(1); assert.equal(f.get('state'), 'replay'); assert.ok(f.get('run.time') > .9); h.dom['#go'].onclick(); await quietly(h, f);
+  for (const g of [h, f]) { assert.equal(g.get('mode'), 'room'); assert.equal(g.get('state'), 'grid'); assert.equal(g.get('modal.open'), false); assert.equal(g.get('course.id'), 'kitchen'); assert.equal(g.get('reel'), null); assert.equal(g.get('heat.rivals.size'), 1); assert.equal(g.dom['#pips'].hidden, true); }
+  assert.notEqual(h.get('run.d'), f.get('run.d')); h.key('KeyW'); assert.equal(h.get('state'), 'grid', 'the gas does not start this race'); h.up('KeyW'); h.key('KeyR'); assert.equal(h.get('mode'), 'room');
+  assert.equal(h.get('party.room.phase'), 'racing'); hands.set(h, {pace: 4.2, memo: {}}); hands.set(f, {pace: 3.7, memo: {}});
+  const both = () => h.get('state') === 'driving' && f.get('state') === 'driving'; await together(6, [h, f], both); assert.ok(both()); assert.ok(Math.abs(h.get('run.time') - f.get('run.time')) < .02, 'one green light for both');
+  await together(6, [h, f]); assert.match(h.dom['#trial'].textContent, /^(1st|2nd) of 2$/); assert.equal(h.get('run.cones.every(Boolean)'), true);
+  const seen = h.get('[...heat.rivals.values()][0]'), there = f.get('run'); assert.ok(Math.hypot(seen.x - there.x, seen.z - there.z) < .4, 'the friend is where they are');
+  // Escape opens a menu, but nothing stops. Neither does looking away.
+  let before = f.get('run.time'); f.key('Escape'); assert.match(page(f), /The race goes on/); assert.equal(f.get('state'), 'driving'); f.dom['#resume'].onclick(); await together(1, [h, f]); assert.ok(f.get('run.time') > before + .9);
+  // A tab that slept catches up with the clock, with nobody at the wheel.
+  before = f.get('run.time'); f.key('KeyW'); now += 2000; f.advance(2, 2); h.advance(2, 1 / 60); assert.ok(f.get('run.time') > before + 1.9);
+  // The connection drops for a moment, and the race goes on.
+  f.get('party.socket').close(); await settle(); f.get('party.connect()'); await quietly(h, f); assert.equal(f.get('party.open'), true); assert.equal(h.get('party.room.phase'), 'racing'); assert.equal(h.get('[...heat.rivals.values()][0].gone'), false);
+  const over = g => g.get('state') === 'home'; await together(80, [h, f], () => over(h)); assert.ok(over(h)); assert.match(page(h), /still on the track/); assert.match(page(h), /Racing…/);
+  await together(60, [h, f], () => over(f) && h.get('party.room.phase') === 'scores'); for (const g of [h, f]) { assert.ok(over(g)); assert.match(page(g), /Hana.*Finn/s); assert.match(page(g), /\+10.*\+8/s); }
+  assert.match(page(h), /Next: Garage/); assert.match(page(f), /Next: Garage. Waiting for Hana/); assert.equal(h.get('course===daily'), true);
+  // Laps in a room count nowhere else.
+  assert.equal(h.get('readGhost(tracks.kitchen)?.ms'), a.get('readGhost(tracks.kitchen)?.ms')); assert.equal(h.get('leftOf(runs)'), a.get('leftOf(runs)'));
+  // The friend reloads the page in the next race. They are back in the room, out of the race, and not in anyone's way.
+  h.dom['#go'].onclick(); await quietly(h, f); await together(6, [h, f], both); f.get('party.shut()'); f.get('party.socket').close(); const f2 = await visit('', f.session); await quietly(h, f2);
+  assert.equal(f2.get('party.code'), code); assert.equal(h.get('party.room.players.length'), 2); assert.equal(h.get('[...heat.rivals.values()][0].gone'), true); assert.match(page(f2), /still on the track/);
+  // Giving up ends it, since nobody else is driving. The series is decided.
+  h.key('Escape'); h.dom['#giveup'].onclick(); await quietly(h, f2); assert.equal(h.get('party.room.phase'), 'scores'); assert.match(page(h), /You win!/); assert.match(page(f2), /Hana wins/); assert.match(page(h), /Set up another/);
+  // Driving alone means leaving the room. The seat goes with it.
+  f2.dom['#pack'].onclick(); f2.dom['#map-attic'].onclick(); await quietly(h, f2); assert.equal(f2.get('party'), null); assert.equal(f2.get('mode'), 'attic'); assert.equal(f2.dom['#pips'].hidden, false); assert.equal(h.get('party.room.players.length'), 1); assert.equal(f2.session.size, 0);
+  h.dom['#rooms'].onclick(); h.dom['#leave'].onclick(); assert.equal(h.get('party'), null); assert.match(page(h), /Create room/);
+  // The other modes, in a room with a password. The link does not give it away, and the game asks for it.
+  saved.delete('apex.room.rules'); type(h, '#newWord', ' tajna '); h.dom['#make'].onclick(); await until(() => h.get('party?.room'), 'the locked room opens'); const {code: safe} = h.get('party.room'); assert.equal(h.get('party.room.locked'), true); assert.match(page(h), /Password is on/);
+  h.dom['#invite'].onclick(); await settle(); assert.ok(!clipboard.includes('tajna')); assert.ok(![...saved.values(), ...h.session.values()].some(v => v.includes('tajna')), 'the password is not kept anywhere');
+  const k = await visit('#room=' + safe); type(k, '#nick', 'Kai'); type(k, '#code', safe); k.dom['#enter'].onclick(); await quietly(h, k); assert.match(page(k), /Password needed/); assert.match(page(k), /This room has a password/); assert.equal(k.get('party'), null);
+  type(k, '#code', safe); type(k, '#word', 'nope'); k.dom['#enter'].onclick(); await quietly(h, k); assert.match(page(k), /not the password/); type(k, '#word', 'tajna'); k.dom['#word'].onkeydown({key: 'Enter'}); await quietly(h, k); assert.equal(k.get('party.room.players.length'), 2); assert.match(page(k), /Protected by a password/);
+  h.dom['#unlock'].onclick(); await quietly(h, k); assert.equal(k.get('party.room.locked'), false); type(h, '#lockWord', 'nova'); h.dom['#lock'].onclick(); await quietly(h, k); assert.equal(k.get('party.room.locked'), true);
+  // One map in each mode: what the screen says on the way, and the table at the end.
+  const set = async (g, ...ids) => { for (const id of ids) { g.dom['#' + id].onclick(); await quietly(h, k); } }, go = async () => { h.dom['#go'].onclick(); await quietly(h, k); hands.set(h, {pace: 4.2, memo: {}}); hands.set(k, {pace: 3.6, memo: {}}); await together(6, [h, k], () => h.get('state') === 'driving' && k.get('state') === 'driving'); }, done = () => over(h) && over(k) && h.get('party.room.phase') === 'scores';
+  await set(h, 'pick-bathroom', 'pick-garage', 'mode-attack', 'minutes-1'); assert.equal(k.get('party.room.rules.mode'), 'attack'); assert.equal(k.get('party.room.rules.bumps'), false, 'nobody is in the way of a fast lap'); assert.match(page(k), /The fastest one counts/); assert.doesNotMatch(page(k).split('Password').at(-1), /Laps in a race/);
+  await go(); await together(20, [h, k]); assert.match(h.dom['#trial'].textContent, /^1st of 2, 0:\d\d left$/); await together(130, [h, k], done); assert.ok(done()); assert.match(page(h), /Hana.*Kai/s); assert.match(page(h), /Time attack, 1 min/); assert.match(page(h), /\+10.*\+8/s); assert.equal(Object.values(h.get('party.room.racers')).every(x => x.laps >= 1 && x.best > 20000 && x.ms > 60000), true);
+  await set(h, 'again', 'mode-drift'); assert.equal(k.get('party.room.rules.bumps'), true); await go(); await together(10, [h, k]); assert.match(h.dom['#time'].textContent, /^\d+ pts( \+\d+)?$/); await together(70, [h, k], done); assert.ok(done()); assert.match(page(h), /Drift contest, 1 min/); for (const x of Object.values(h.get('party.room.racers'))) assert.ok(x.ms >= 59900 && x.ms <= 60100);
+  await set(h, 'again', 'mode-knockout'); assert.match(page(h), /One fewer than there are drivers/); await go(); assert.match(h.dom['#trial'].textContent, /lap 1$/);
+  let out = '', won = ''; await together(80, [h, k], () => { if (k.get('state') === 'finished') out = k.dom['#prompt'].textContent + ', ' + k.dom['#hint'].textContent; if (h.get('state') === 'finished') won = h.dom['#prompt'].textContent; return done(); }); assert.ok(done()); assert.equal(out, 'Out, Last on lap 1'); assert.equal(won, 'You win!'); assert.match(page(h), /Winner.*Out, lap 1/s);
+  h.dom['#rooms'].onclick(); h.dom['#leave'].onclick(); k.dom['#leave'].onclick();
+  // A room that is gone says so.
+  await quietly(h); now += 20 * 60000; await ROOMS.tick(); const g = await visit('#room=' + code); type(g, '#nick', 'Gil'); type(g, '#code', code); g.dom['#enter'].onclick(); await quietly(g); assert.match(page(g), /does not exist/); assert.equal(g.get('party'), null);
+}
+console.log('Passed the first visit, map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, replays, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, the archive, landscape on phones, the steering pad and multiplayer rooms.');

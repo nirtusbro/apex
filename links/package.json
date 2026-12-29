@@ -1,0 +1,14 @@
+{
+  "name": "apex-links",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "npm run build && wrangler pages dev --port 8788",
+    "deploy": "npm run build && wrangler pages deploy --branch main",
+    "test": "node test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.172.1"
+  }
+}

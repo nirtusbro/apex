@@ -12,6 +12,9 @@
       "migrations_dir": "migrations",
     },
   ],
+  // Multiplayer rooms, one object for each. Rooms with this kind of storage are part of the free plan.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "exports": { "Room": { "type": "durable-object", "storage": "sqlite" } },
   "vars": {
     // "on": the server drives every tape through the game's physics and times the lap itself. Needs the Workers Paid plan,
     //       because a lap takes more than the 10 ms of CPU that the free plan allows.

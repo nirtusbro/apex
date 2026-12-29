@@ -43,7 +43,7 @@
 </svg>
 <header>
 <div id="logo" aria-label="Apex Daily"><svg class="logo" viewBox="0 0 253 40" aria-hidden="true"><use href="#logotype"/></svg></div>
-<nav class="places" aria-label="Main"><button aria-current="page">Today</button><button id="pack" disabled>Map pack</button><button id="past" hidden disabled>Archive</button><button id="today" hidden disabled>Leaderboards</button></nav>
+<nav class="places" aria-label="Main"><button aria-current="page">Today</button><button id="pack" disabled>Map pack</button><button id="rooms" hidden disabled>Rooms</button><button id="past" hidden disabled>Archive</button><button id="today" hidden disabled>Leaderboards</button></nav>
 <div class="tools">
 <button id="audio" class="audio" aria-label="Mute sound" title="Sound"><svg><use href="#sound"/></svg></button>
 <button id="stats" aria-label="Last 30 days" title="Last 30 days"><svg><use href="#chart"/></svg></button>
@@ -69,8 +69,10 @@
 <div id="lights" class="plate" hidden><i></i><i></i><i></i></div>
 <div id="prompt"></div><div id="hint"></div>
 <div id="charge" hidden><i></i><i></i><i></i></div>
+<div id="tags" aria-hidden="true"></div>
 <div id="floats" aria-hidden="true"></div>
 <div id="keys"><span><b>← →</b> Steer</span><span><b>↑</b> Gas</span><span><b>↓</b> Brake</span><span><b>Space</b> Hold to drift</span><span id="retryKey"><b>R</b> Restart</span></div>
+<div id="reel"><button id="replay-hold"><b>Space</b><span>Pause</span></button><button id="replay-rewind"><b>R</b><span>From the start</span></button><button id="replay-leave"><b>Esc</b><span>Close</span></button></div>
 <div id="touch"><div id="steer"><button data-key="ArrowLeft" aria-label="Steer left">◀</button><button data-key="ArrowRight" aria-label="Steer right">▶</button></div><div><button data-key="ArrowDown">Brake</button><button data-key="Space">Drift</button></div></div>
 </div>
 <dialog id="dialog"><button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button><div id="content"></div></dialog>

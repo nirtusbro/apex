@@ -2,8 +2,11 @@ import {generate,METRES,dayKey,LAUNCH,fmt,gapText,bestOf,roundNumber,reserve,SES
 import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
 import {search,medalsFrom} from './bot.js';
 import {mapPack} from './maps.js';
-import {Tape,snap,RULES} from './replay.js';
-import {online,board,records,submit,rename,nameOf,newKey,GAME_URL} from './online.js';
+import {Tape,snap,playback,RULES} from './replay.js';
+import {online,board,records,submit,rename,nameOf,newKey,makeRoom,GAME_URL} from './online.js';
+import {rulesOf,codeOf,passwordOf,timed,worth,DRIVERS,LAPS,MINUTES,MODES,SECRET,RATE,SWITCHES} from './lobby.js';
+import {Racer,Rival,pack,unpack} from './race.js';
+import {Party} from './party.js';
 import {challengeLink,readChallenge} from './challenge.js';
 import {settingById} from './settings.js';
 import {world} from './world.js';
@@ -27,10 +30,11 @@ for(const course of maps)tracks[course.id]={id:course.id,course,board:course.id,
 let track,course,point;
 // Same order as the cars in toys.js.
 const garage=[['Comet','#f0301f'],['Beetle','#ffc21a'],['Vintage racer','#1f9d57'],['Hot rod','#8a4df0']];
-// mode: 'race' for a ranked lap on the daily track, 'free' for free play there, otherwise the id of a map or of a past day's track
-// state: home, grid, starting, lights, driving, finished, paused
+// mode: 'race' for a ranked lap on the daily track, 'free' for free play there, 'room' for a multiplayer race, otherwise the id of a map or of a past day's track
+// state: home, grid, starting, lights, driving, finished, paused, replay
 // tape: what the driver does on each tick of this run, so that a lap can be checked by the leaderboard server
 let run,tape,state='home',mode='race',paint=0,game,prev=0,clock=0;
+let party=null,heat=null;   // multiplayer: see the rooms further down
 let rivals=[],pressedAt=null,touch=false,finishHold=0;
 const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dateOf=d=>new Date(d*86400000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
@@ -43,7 +47,7 @@ const pips=$('#pips');
 // Switch to another track: course map, markers and scene. Each marker is a tick on the lap strip, where its corner is.
 function enter(kind){
   if(track!==tracks[kind]){track=tracks[kind];course=track.course;drawMap();pips.innerHTML=course.corners.map(c=>'<i style="left:'+(c.d/course.length*100).toFixed(1)+'%"></i>').join('')}
-  game?.show(course);run=shown=new Run(course);tape=new Tape();last=null;
+  pips.hidden=false;game?.show(course);run=shown=new Run(course);tape=new Tape();last=null;
 }
 // Physics advances in whole ticks but frames land between them. Drawing the latest tick makes the car
 // judder against the camera, which looks like blur at speed, so draw it part way from the tick before.
@@ -72,11 +76,11 @@ const picture=c=>'<svg class="course" viewBox="0 0 240 156" aria-hidden="true">'
 // In a race the map is trimmed to its track, so a narrow one stays in its corner whatever the size. `snug` is what is left of the 240 by 156,
 // with room for the line and the dots. The stylesheet takes off the rest, given as a share of the width.
 let snug;
-function drawMap(){
+function drawMap(more=''){
   const drawn=outline(course),[sx,sy]=drawn.point(course.path[0]);point=drawn.point;
   snug={wide:drawn.wide+20,high:drawn.high+20};
   $('#map').style.setProperty('--side',((240-snug.wide)/480).toFixed(4));$('#map').style.setProperty('--ends',((156-snug.high)/480).toFixed(4));
-  $('#map').innerHTML=drawn.svg+course.corners.map(c=>{const [x,y]=point(c);return '<circle class="apex" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.4"/>'}).join('')+'<circle class="line" cx="'+sx+'" cy="'+sy+'" r="5.4"/><circle id="pin" r="6.5" visibility="hidden"/>';
+  $('#map').innerHTML=drawn.svg+course.corners.map(c=>{const [x,y]=point(c);return '<circle class="apex" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.4"/>'}).join('')+'<circle class="line" cx="'+sx+'" cy="'+sy+'" r="5.4"/>'+more+'<circle id="pin" r="6.5" visibility="hidden"/>';
 }
 enter('race');
 // Keep long names inside the left column, including after web fonts load.
@@ -104,6 +108,7 @@ function choose(index){
   paint=index;
   garage.forEach((_,i)=>$('#paint').children[i].setAttribute('aria-pressed',i===index));
   carName.textContent=garage[index][0];
+  party?.send({t:'paint',paint});
 }
 const carName=document.createElement('span');carName.id='car';
 garage.forEach(([name,c],i)=>{
@@ -235,7 +240,7 @@ const head=(title,sub='')=>'<div class="head"><h2>'+title+'</h2>'+(sub?'<p>'+sub
 // A menu has the same bar across the top as the title screen. Its buttons say where they go in `data-do`.
 function page(on,body,again){
   const place=(to,label)=>'<button data-do="'+to+'"'+(to===on?' aria-current="page"':'')+'>'+label+'</button>',tool=(to,label,look)=>'<button data-do="'+to+'" aria-label="'+label+'" title="'+label+'"'+(to==='audio'?' class="audio"':'')+'>'+icon(look)+'</button>';
-  show('<header><svg class="logo" viewBox="0 0 253 40" aria-hidden="true"><use href="#logotype"/></svg><nav class="places" aria-label="Main">'+place('home','Today')+place('pack','Map pack')+(day>LAUNCH?place('past','Archive'):'')+(online?place('today','Leaderboards'):'')+'</nav>'+
+  show('<header><svg class="logo" viewBox="0 0 253 40" aria-hidden="true"><use href="#logotype"/></svg><nav class="places" aria-label="Main">'+place('home','Today')+place('pack','Map pack')+(online?place('rooms',roomsLabel()):'')+(day>LAUNCH?place('past','Archive'):'')+(online?place('today','Leaderboards'):'')+'</nav>'+
     '<div class="tools">'+tool('audio',muted?'Enable sound':'Mute sound',muted?'mute':'sound')+tool('stats','Last 30 days','chart')+tool('options','Settings','sliders')+tool('how','How to play','help')+'</div></header>'+body,()=>{},'page');
   reopen=again;
 }
@@ -244,7 +249,7 @@ content.onclick=e=>{
   if(!to)return;
   if(to==='home')hide();
   else if(to==='audio')$('#audio').onclick();
-  else if(['pack','past','today'].includes(to)){onClose=()=>{};$('#'+to).onclick()}
+  else if(['pack','rooms','past','today'].includes(to)){onClose=()=>{};$('#'+to).onclick()}
   // A small window opened from a menu leads back to it.
   else{const back=reopen;$('#'+to).onclick();const close=onClose;onClose=()=>{close();back?.()}}
 };
@@ -271,9 +276,9 @@ function homeUI(){
   const left=leftOf(runs),b=bestOf(runs);
   $('#attempts').innerHTML=left?'<b>'+clockText(left)+'</b><span>'+(left<SESSION?'Time left':'Driving time')+'</span>'+bars(left):'<b>Time used</b><span>Free laps count on the All laps board</span>';
   $('#start span').textContent=left?(left<SESSION?'Continue':'Start race'):'Free play';
-  $('#record').hidden=!runs.length;$('#today').hidden=!online;
+  $('#record').hidden=!runs.length;$('#today').hidden=$('#rooms').hidden=!online;
   $('#mine').innerHTML=b==null?(runs.length?'No time yet':'Times to beat'):'Your best <b>'+fmt(b)+'</b>';
-  $('#start').disabled=$('#pack').disabled=$('#past').disabled=$('#today').disabled=!game;
+  $('#start').disabled=$('#pack').disabled=$('#rooms').disabled=$('#past').disabled=$('#today').disabled=!game;
   $('#past').hidden=day<=LAUNCH;
   medalUI();claimUI();spotUI();
   if(!persistent){$('#target').hidden=false;$('#target').textContent='Storage unavailable. Runs last only in this tab.'}
@@ -296,7 +301,7 @@ function shelve(lap){
   if(load(pastKey(lap.day),null)?.ms<=lap.ms)return;
   save(pastKey(lap.day),lap);
   const before=load(shelfKey,[]),kept=[lap.day,...(Array.isArray(before)?before:[]).filter(d=>d!==lap.day)];
-  for(const d of kept.splice(GHOSTS)){const old=load(pastKey(d),null);if(old)save(pastKey(d),{...old,frames:[],splits:[]})}
+  for(const d of kept.splice(GHOSTS)){const old=load(pastKey(d),null);if(old)save(pastKey(d),{...old,frames:[],splits:[],log:undefined})}
   save(shelfKey,kept);
 }
 // The best laps of a day that is over, ranked and in free play, go on to its track in the archive.
@@ -332,7 +337,7 @@ function nextMedal(ms,pace=track.pace){
 // Above zero while the volume slider lets its new setting be heard. The menus are silent otherwise.
 let sampling=0;
 function volume(){
-  const on=!muted&&(sampling||['driving','lights','finished'].includes(state));
+  const on=!muted&&(sampling||['driving','lights','finished','replay'].includes(state));
   // Squared, because that is closer to how loud it sounds.
   sound?.listener.setMasterVolume(on?.65*(loud/100)**2:0);
   for(const b of document.querySelectorAll('.audio')){b.innerHTML=icon(muted?'mute':'sound');b.title=muted?'Enable sound':'Mute sound';b.setAttribute('aria-label',b.title)}
@@ -362,22 +367,22 @@ $('#audio').onclick=()=>{muted=!muted;save(mutedKey,muted);if(!muted&&game&&stat
 volume();
 // The menus between two maps keep the phone in landscape, so it does not turn twice.
 function toHome(menu=false){
-  keep();state='home';keys.clear();enter('race');game?.reset();
-  document.body.classList.remove('driving','moving');$('#race').hidden=true;if(!menu)leaveLandscape();
+  keep();state='home';reel=null;keys.clear();enter('race');game?.reset();
+  document.body.classList.remove('driving','moving','replay');$('#race').hidden=true;if(!menu)leaveLandscape();
   fit();homeUI();volume();countdown();
 }
 function setPip(i,name){if(pips.children[i])pips.children[i].className=name}
 // The clock of the five minutes, or what is being driven where there is none. Written only when it changes.
 let clockShown;
 function clockUI(fresh=false){
-  const ranked=mode==='race',left=ranked?clockLeft():0;
-  const [title,note]=!ranked?[mode==='free'?'Free play':course.name,'']:left>0?[clockText(left),'left']:['Final lap',''],now=title+note;
+  const ranked=mode==='race'&&!reel,left=ranked?clockLeft():0;
+  const [title,note]=reel?['Replay','']:mode==='room'?[roomTitle(),'']:!ranked?[mode==='free'?'Free play':course.name,'']:left>0?[clockText(left),'left']:['Final lap',''],now=title+note;
   if(now===clockShown&&!fresh)return;
-  clockShown=now;$('#clock').className=ranked&&left<=60?'low':'';
+  clockShown=now;$('#clock').className=ranked&&left<=60||mode==='room'&&heat.limit-run.time<=15?'low':'';
   $('#trial').textContent=title;$('#left').textContent=note;
 }
 function setHud(){
-  $('#time').textContent=fmt(Math.round(run.time*1000));
+  $('#time').textContent=racing()?roomTime():fmt(Math.round(run.time*1000));
   if(state!=='home')clockUI();
   $('#speed b').textContent=Math.round(run.speed*10);
   $('#progress i').style.width=Math.min(100,Math.max(0,run.d/course.length*100))+'%';
@@ -392,7 +397,7 @@ function float(text,color){
   b.onanimationend=()=>b.remove();$('#floats').append(b);
 }
 function chargeUI(){
-  const el=$('#charge'),on=state==='driving'&&run.drifting;
+  const el=$('#charge'),on=['driving','replay'].includes(state)&&run.drifting&&run.rules?.boost!==false;
   el.hidden=!on;if(!on||!game?.project)return;
   const [x,y]=game.project(shown.x,shown.y,shown.z);
   el.style.transform='translate('+x.toFixed(1)+'px,'+(y+34).toFixed(1)+'px) translateX(-50%)';
@@ -400,6 +405,8 @@ function chargeUI(){
 }
 function grid(next=mode){
   keep();
+  // Driving alone is leaving the room: the others would wait for a car that never comes.
+  if(party){leaveRoom();toast('You left the room.')}
   if(tracks[next].course===daily&&dayKey()!==day){location.reload();return}
   // Free play is for after the five minutes.
   if(next==='free'&&leftOf(load(storageKey,[])))next='race';
@@ -430,12 +437,12 @@ const LIGHTS=1.8;
 function lights(){
   state='lights';clock=LIGHTS;accum=0;pressedAt=null;prev=performance.now();
   $('#prompt').classList.remove('hint');$('#prompt').textContent='';
-  $('#hint').textContent=touch?'Tap Drift as the lights go green for a perfect launch':'Let go, then hit the gas as the lights go green';
+  $('#hint').textContent=run.rules?.launch===false?'':touch?'Tap Drift as the lights go green for a perfect launch':'Let go, then hit the gas as the lights go green';
   $('#lights').hidden=false;$('#lights').className='plate';[...$('#lights').children].forEach(l=>l.className='');
   volume();
 }
 function start(){
-  if(state!=='grid')return;
+  if(state!=='grid'||mode==='room')return;
   if(mode!=='race'){lights();return}
   state='starting';
   locked(()=>{
@@ -452,8 +459,11 @@ function start(){
 function launch(offset){
   const miss=Math.abs(offset),grade=miss<=.16?2:miss<=.34?1:0;
   pressedAt='used';
-  if(!grade)return;
-  run.launch(grade);tape.launch(run.ticks,grade);sfx?.boost(grade);game.event({type:'boost',tier:grade===2?2:1},run);
+  if(!grade||run.rules?.launch===false)return;
+  run.launch(grade);tape.launch(run.ticks,grade);launched(grade);
+}
+function launched(grade){
+  sfx?.boost(grade);game.event({type:'boost',tier:grade===2?2:1},run);
   float(grade===2?'Perfect launch!':'Good launch',grade===2?'#ff9d2e':'#4cc3ff');
 }
 function gasPressed(){
@@ -461,12 +471,13 @@ function gasPressed(){
   else if(state==='driving'&&pressedAt!=='used'&&run.time<.34)launch(run.time);
 }
 function finish(){
+  if(mode==='room')return crossed();
   state='finished';last=null;keys.clear();finishHold=1.1;
   const ms=Math.round(run.time*1000),cones=run.cones.join(''),own=readGhost(),{pace}=track;
   const better=!own||ms<own.ms,medal=pace?medalFor(ms,pace.map(m=>m.ms)):-1;
   game.event({type:'finish'},run);sfx?.medal(better||medal>=0&&medal<3);
   $('#prompt').textContent=fmt(ms);$('#prompt').classList.add('hint');$('#hint').textContent='';
-  if(better&&run.frames.length<4000){const lap={day:course.day,ms,cones,frames:run.frames,splits:run.splits};if(track.past)shelve(lap);else save(track.ghostKey,lap)}
+  if(better&&run.frames.length<4000){const lap={day:course.day,ms,cones,frames:run.frames,splits:run.splits,rules:RULES,log:tape.log};if(track.past)shelve(lap);else save(track.ghostKey,lap)}
   const done=()=>{sound?.quiet();volume();results(ms,own?.ms??null,cones)};
   // Keep the tape of a lap that would move the player up a board. The boards of a past day are closed.
   if(online&&track.board&&![track,track.ranked].some(t=>t&&taped(t)?.ms<=ms))save(tapeKey(track),{day:course.day,rules:RULES,ms,log:tape.log});
@@ -506,7 +517,8 @@ function results(score,previous,cones){
   const row=cones??runs.find(r=>r.ms!=null&&r.ms===best)?.cones;
   // On a ranked lap that was not the best, the best is worth a word.
   if(!loose&&score!=null&&best!=null&&best<score)notes.push('Best today '+fmt(best)+'.');
-  const challenge=(own==null?'':'<button class="secondary" id="dare">Challenge a friend</button>')+'<div id="copy"></div>';
+  const from=loose?track:tracks.race;
+  const challenge=(own==null?'':'<div class="acts">'+(watchable(from)?'<button class="secondary" id="watch">'+WATCH+'</button>':'')+'<button class="secondary" id="dare">Challenge a friend</button></div>')+'<div id="copy"></div>';
   const subtitle=onMap?course.name+', '+course.idea:loose?course.name+', Free play':'<span class="day-number">Daily #'+roundNumber(day)+'</span>'+course.name;
   show('<div class="head">'+subtitle+'</div><div class="lap"><div class="own">'+
     '<div><h2>'+headline+'</h2><div id="score">'+(shown==null?'No time':fmt(shown))+discFor(shown,pace)+'</div>'+(notes.length?'<p>'+notes.join(' ')+'</p>':'')+'</div>'+
@@ -522,6 +534,7 @@ function results(score,previous,cones){
   if($('#recap'))$('#recap').onclick=()=>results();
   if($('#others'))$('#others').onclick=()=>{onClose=()=>{};menu()};
   if($('#share'))$('#share').onclick=share;
+  if($('#watch'))$('#watch').onclick=()=>toReplay(from,()=>results(score,previous,cones));
   if($('#dare'))$('#dare').onclick=()=>copy(challengeLink({id:course.id??course.day,ms:own,by:player?.name}),$('#dare'),'Challenge link copied');
   // Giving up the rest of the clock opens free play.
   if(left&&$('#end'))$('#end').onclick=()=>{
@@ -545,6 +558,7 @@ async function copy(text,button,done){
   }
 }
 function pause(){
+  if(racing())return raceMenu();
   if(state==='grid'||state==='starting'){if(track.menu)track.menu();else{toHome();setHud()}return}
   if(!['driving','lights'].includes(state))return;
   const before=state;state='paused';sound?.quiet();volume();
@@ -591,12 +605,342 @@ function toMaps(){
 }
 $('#pack').onclick=()=>toMaps();
 // Leave the menu for a track. A room is only built once someone goes there, so give the label a moment to show.
-function depart(id,label){
+function depart(id,label,go=()=>grid(id)){
   if(modal.className.includes('busy'))return;
   goLandscape();
   modal.className+=' busy';label.textContent='Loading…';
-  setTimeout(()=>{modal.className='';if(!modal.open)return;onClose=()=>{};modal.close();grid(id)},40);
+  setTimeout(()=>{modal.className='';if(!modal.open)return;onClose=()=>{};modal.close();go()},40);
 }
+
+// Watching the best lap on a track again, through the racing camera. `reel` is there meanwhile: the `lap`, the `play` that drives it,
+// `back` to open the menu it was picked from, and `was` for how things stood there. Nothing in a replay is saved or sent.
+const WATCH='Watch your best lap';
+let reel=null;
+const watchable=from=>{const lap=readGhost(from);return lap?.log||lap?.frames.length>1?lap:null};
+const toReplay=(from,back)=>depart(from.id,$('#watch'),()=>watch(from,back));
+function watch(from,back){
+  const was={state,mode,id:track.id,run,tape};
+  reel={lap:watchable(from),was,back};state='replay';mode=from.id;keys.clear();rivals=[];enter(from.id);
+  $('#race').hidden=false;document.body.classList.add('driving','moving','replay');
+  $('#lights').hidden=true;$('#hint').textContent='';$('#delta').className='';
+  $('#best').innerHTML='<span>Your best <b>'+fmt(reel.lap.ms)+'</b></span>';
+  clockUI(true);initSound();spool();
+}
+// From the start.
+function spool(){
+  reel.play=playback(course,reel.lap);
+  if(!reel.play)return unspool();
+  run=shown=reel.play.run;last=null;accum=0;game.reset();
+  $('#prompt').textContent=$('#floats').innerHTML='';
+  for(let i=0;i<course.corners.length;i++)setPip(i,'');
+  hold(false);setHud();
+}
+function hold(on=!reel.held){
+  reel.held=on;$('#replay-hold span').textContent=on?'Play':'Pause';
+  if(on)sound?.quiet();
+}
+// Back to where it was picked, with everything as it was.
+function unspool(){
+  const {was,back}=reel;
+  reel=null;sound?.quiet();$('#prompt').textContent=$('#floats').innerHTML='';
+  if(was.state==='home')toHome(true);
+  else{enter(was.id);({run,tape,state}=was);shown=run;game.reset();document.body.classList.remove('replay')}
+  mode=was.mode;setHud();volume();back();
+}
+function turn(dt){
+  if(reel.held)return;
+  if(run.finished){if(coast(dt))unspool();return}
+  accum+=dt;advance(()=>reel.play.step());
+  sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,reel.play.input.z,run.air?0:game.cars?.[paint]?.driftIntensity??0);
+  setHud();
+  if(!run.finished)return;
+  last=null;finishHold=1.6;game.event({type:'finish'},run);
+  $('#prompt').textContent=fmt(reel.lap.ms);$('#prompt').classList.add('hint');
+}
+for(const [id,act] of [['hold',()=>hold()],['rewind',spool],['leave',unspool]]){
+  const b=$('#replay-'+id);
+  b.onmousedown=e=>e.preventDefault();   // no focus, or Space would press it as well
+  b.onclick=act;
+}
+
+// Multiplayer rooms. A `party` is the connection to a room, and `heat` the race being driven there. The server says what happens next
+// and everyone's browser follows: each time it speaks, `onRoom` gets the whole state of the room. Nothing driven here counts anywhere else.
+const rulesKey='apex.room.rules',seatKey='apex.room';
+const racing=()=>mode==='room'&&state!=='home';
+// The seat belongs to this tab, so a reload gets it back while a second tab is another driver.
+const seat={
+  get(){try{return JSON.parse(sessionStorage.getItem(seatKey))}catch{return null}},
+  set(value){try{if(value)sessionStorage.setItem(seatKey,JSON.stringify(value));else sessionStorage.removeItem(seatKey)}catch{}},
+};
+const ordinal=n=>n+(['th','st','nd','rd'][n]??'th');
+const swatch=paint=>'<i class="swatch" style="--paint:'+garage[paint][1]+'"></i>';
+let toasted;
+function toast(text){
+  clearTimeout(toasted);$('#toast').textContent=text;$('#toast').hidden=!text;
+  if(text)toasted=setTimeout(()=>{$('#toast').hidden=true},5000);
+}
+const roomsLabel=()=>party?'Room '+party.code:'Rooms';
+const roomsOpen=()=>modal.open&&reopen===toRooms;
+let inside=false;
+function toRooms(){
+  if(state!=='home'||mode==='room'){toHome(true);mode='race';setHud()}
+  if(party)drawRoom();else door();
+}
+$('#rooms').onclick=()=>toRooms();
+// Outside: make a room, or go into one. `invite` is the code from a link.
+function door(problem='',invite='',locked=false){
+  inside=false;
+  const back=seat.get()?.code,code=invite||(back??'');
+  page('rooms','<div class="body rooms"><div class="title"><div><h2>Rooms</h2><p>Race your friends live, '+DRIVERS.min+' to '+DRIVERS.max+' drivers.</p></div></div><p class="notice" id="notice" role="status">'+esc(problem)+'</p>'+
+    '<section class="sheet doors"><label class="slider"><span>Your name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status"></small></label>'+
+    '<div class="door"><h3>'+(locked?'Password needed':invite?'You’re invited':'Join a room')+'</h3><p>'+(locked?'Ask whoever sent you the code.':invite?'Your friend’s room is waiting.':'Type the five letters, or open the link you were sent.')+'</p><div class="name"><input type="text" id="code" maxlength="8" value="'+esc(code)+'" placeholder="Code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="'+(invite?'primary':'secondary')+'" id="enter">Join</button></div>'+(locked?'<input type="password" id="word" maxlength="'+SECRET+'" placeholder="Password" aria-label="Password of the room" autocomplete="off">':'')+'</div>'+
+    '<div class="door"><h3>Make a room</h3><p>Pick the maps and the rules, then send the link to your friends.</p><input type="password" id="newWord" maxlength="'+SECRET+'" placeholder="Password (optional)" aria-label="Password for the room, optional" autocomplete="new-password"><button class="'+(invite?'secondary':'primary')+'" id="make">Create room</button></div></section></div>',toRooms);
+  const named=()=>setName($('#nick').value)||($('#nickNote').textContent='Names are 2 to 16 letters, digits or spaces.',$('#nick').focus(),false);
+  $('#enter').onclick=()=>{
+    const code=codeOf($('#code').value);
+    if(!code){$('#notice').textContent='A code is five letters, such as KRTWB.';$('#code').focus();return}
+    if(named())join(code,locked?passwordOf($('#word').value):null);
+  };
+  for(const box of [$('#code'),locked&&$('#word')])if(box)box.onkeydown=e=>{if(e.key==='Enter')$('#enter').onclick()};
+  if(locked)$('#word').focus();
+  $('#make').onclick=async()=>{
+    if(!named())return;
+    const button=$('#make'),password=passwordOf($('#newWord').value);button.disabled=true;button.textContent='Creating…';
+    try{const {code}=await makeRoom({...rulesOf(load(rulesKey,null)),password});if(roomsOpen()&&!party)join(code,password)}
+    catch(e){if(roomsOpen()&&!party)door(e.status===429?'Too many tries. Wait a minute.':'The room server is out of reach. Try again in a moment.')}
+  };
+}
+function join(code,password=null){
+  leaveRoom();
+  const kept=seat.get(),pass=kept?.code===code?kept.pass:newKey();
+  seat.set({code,pass});
+  party=new Party({code,pass,name:player.name,paint,password},{room:onRoom,move:onMove,
+    lost:()=>{if(racing())toast('Connection lost. Trying again…');else if(roomsOpen())drawRoom()},
+    over:(words,why)=>{
+      // The first time that is news. After that it was the wrong one.
+      const locked=why==='locked';if(locked&&password)words='That is not the password of this room.';
+      party=heat=null;seat.set(null);navUI();if(racing()||roomsOpen()){if(racing())toHome(true);mode='race';door(words,locked?code:'',locked)}else toast(words)}});
+  navUI();
+  if(modal.open)toRooms();
+}
+function leaveRoom(){
+  if(!party)return;
+  party.leave();party=heat=null;seat.set(null);navUI();
+}
+// The tab says which room you are in, wherever you go from there.
+function navUI(){for(const b of document.querySelectorAll('[data-do=rooms],#rooms'))b.textContent=roomsLabel()}
+function onRoom(r){
+  const me=r.racers[r.you],key=r.series+'.'+r.race,{rules}=r;
+  if(r.host===r.you&&r.phase==='lobby')save(rulesKey,r.rules);
+  if(r.phase==='loading'&&me&&!me.out&&heat?.key!==key)return raceUp(r,key);
+  if(heat?.on&&heat.key===key&&racing()){
+    if(party.tries===0&&!$('#toast').hidden)toast('');
+    for(const p of heat.rivals.values()){const now=r.racers[p.id];p.gone=!now||!!now.out||!r.players.some(q=>q.id===p.id&&q.here)}
+    // Messages can get lost along with the connection, so say again what the server does not know yet.
+    if(r.phase==='loading'&&heat.ready&&!me?.ready)party.send({t:'ready'});
+    if(r.phase==='racing'&&me&&me.ms==null&&!me.out){
+      for(const lap of heat.laps.slice(me.laps))party.send(lap);
+      if(heat.ms!=null)party.send(result());
+    }
+    if(r.phase==='racing')heat.green??=party.local(r.green);
+    // A knockout ends for each driver when the server says so.
+    if(rules.mode==='knockout'&&!pending&&['lights','driving'].includes(state)&&me){
+      if(me.out==='last')done('Out','Last on lap '+me.on,false);
+      else if(r.phase==='scores'&&!me.out)done('You win!','The last one left',true);
+    }
+    // It is over. If the player has just crossed the line, that is shown first.
+    if((r.phase==='scores'||r.phase==='lobby')&&!pending)backToRoom();
+    return;
+  }
+  // The page was loaded again in the middle of a race, and the car is no longer there.
+  if(r.phase==='racing'&&me&&me.ms==null&&!me.out)party.send({t:'out'});
+  if(roomsOpen())drawRoom();
+}
+function onMove(data){const p=unpack(data);if(p)heat?.rivals.get(p.seat)?.take(p)}
+// Leave whatever menu is open and go to the grid. A room is only built once someone goes there, so give the words a moment to show.
+function raceUp(r,key){
+  const {rules}=r,next=maps.find(m=>m.id===r.order[r.race]),mine=heat={key,rules,course:next,green:null,ms:null,best:null,sent:0,ready:false,on:true,rivals:new Map(),laps:[],limit:timed(rules.mode)?rules.minutes*60:Infinity,of:r.order.length,race:r.race+1};
+  for(let i=0;i<3&&modal.open;i++)hide();
+  onClose=()=>{};modal.close();pending=null;goLandscape();
+  if(state!=='home')toHome(true);
+  // On a phone the gas is automatic, and here nobody has to tap to start.
+  if(matchMedia('(pointer: coarse)').matches)touch=true;
+  mode='room';state='grid';keys.clear();pressedAt=null;accum=0;rivals=[];run=shown=new Run(course);last=null;
+  $('#race').hidden=false;document.body.classList.add('driving');document.body.classList.remove('moving');
+  $('#prompt').textContent=next.name;$('#prompt').classList.add('hint');$('#hint').textContent='Loading…';
+  $('#lights').hidden=$('#retryKey').hidden=true;$('#delta').className='';$('#floats').innerHTML=$('#tags').innerHTML='';
+  $('#best').innerHTML='<span>'+next.name+'</span>'+(rules.mode==='race'?'':'<span>'+modeName(rules.mode)+'</span>')+(mine.of>1?'<span>Race <b>'+mine.race+' of '+mine.of+'</b></span>':'');
+  setTimeout(()=>{
+    if(heat!==mine||!racing())return;
+    tracks.room={id:'room',course:next,paced:true,pace:null};
+    enter('room');
+    run=shown=new Racer(next,{slot:r.racers[r.you].slot,laps:rules.laps,limit:mine.limit,rules});
+    for(const p of r.players){
+      const there=r.racers[p.id];
+      if(!there||p.id===r.you)continue;
+      const tag=document.createElement('b');tag.textContent=p.name;tag.style.setProperty('--paint',garage[p.paint][1]);$('#tags').append(tag);
+      mine.rivals.set(p.seat,Object.assign(new Rival(next,there.slot),{id:p.id,name:p.name,paint:p.paint,seat:p.seat,faint:!rules.bumps,tag}));
+    }
+    run.others=[...mine.rivals.values()];
+    drawMap(run.others.map(p=>'<circle class="pin" id="pin'+p.seat+'" style="--paint:'+garage[p.paint][1]+'" r="5.5" visibility="hidden"/>').join(''));
+    pips.hidden=!rules.apexes;for(let i=0;i<next.corners.length;i++)setPip(i,'');
+    game.reset(rules.apexes);$('#hint').textContent=next.tip;
+    clockUI(true);setHud();initSound();
+    party.sync().then(()=>{if(heat===mine&&party){mine.ready=true;party.send({t:'ready'})}});
+  },40);
+}
+const modeName=id=>MODES.find(m=>m[0]===id)?.[1]??'';
+// Where the player is, going by what has been heard from the others: on the track, on the best lap, or on points.
+function placeNow(){
+  const {mode}=heat.rules,mine=run.mark,ahead=mode==='attack'?p=>p.mark&&(!mine||p.mark<mine):mode==='drift'?p=>p.mark>mine:p=>!p.gone&&(p.done||p.progress>run.progress);
+  return 1+[...heat.rivals.values()].filter(ahead).length;
+}
+// The line over the time, and the time itself. A time attack shows the lap being driven, and a drift contest the points.
+function roomTitle(){
+  const {rules,rivals,limit}=heat,{mode}=rules,others=[...rivals.values()].filter(p=>mode!=='knockout'||!p.gone).length,left=limit-run.time;
+  const place=rivals.size?ordinal(heat.place??placeNow())+' of '+(others+1):heat.course.name;
+  return place+(mode==='knockout'?', lap '+(run.lap??1):timed(mode)?left>0?', '+clockText(Math.ceil(left))+' left':mode==='attack'?', final lap':'':rules.laps>1?', lap '+(run.lap??1)+' of '+rules.laps:'');
+}
+function roomTime(){
+  const {mode}=heat.rules;
+  return mode==='drift'?(run.score??0)+' pts'+(run.pot>=1?' +'+Math.round(run.pot):''):fmt(Math.round((mode==='attack'?Math.max(0,shown.time-(run.began??0)):shown.time)*1000));
+}
+function lapped(e){
+  const {mode}=heat.rules,lap={t:'lap',n:e.lap-1,at:e.at,best:run.best,score:run.score};
+  heat.laps.push(lap);party?.send(lap);
+  if(mode==='attack')float(fmt(e.ms)+(e.first&&e.lap>2?' Best!':''),e.first?'#7ff7cc':'#ffffff');
+  else if(mode!=='drift')float(mode==='race'&&e.lap===run.laps?'Final lap':'Lap '+e.lap,'#ffffff');
+}
+const result=()=>({t:'finish',ms:heat.ms,best:run.best,score:run.score});
+// The other cars at the moment that is being drawn. One that has finished rolls on for a second, and then makes way.
+function others(){
+  if(!racing()||!heat)return [];
+  const t=state==='driving'?shown.time:heat.green==null?0:Math.max(0,(prev-heat.green)/1000);
+  return [...heat.rivals.values()].filter(p=>!p.gone&&!(p.done&&t-p.last.t>1)).map(p=>p.at(t));
+}
+function othersUI(cars){
+  if(!racing()||!heat)return;
+  for(const p of heat.rivals.values()){
+    const there=cars.includes(p),pin=$('#pin'+p.seat);p.tag.hidden=!there;
+    pin?.setAttribute('visibility',there?'visible':'hidden');
+    if(!there)continue;
+    const [x,y]=game.project(p.x,p.y+1.25,p.z),[u,v]=point(p);
+    p.tag.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-100%)';
+    pin?.setAttribute('cx',u);pin?.setAttribute('cy',v);
+  }
+}
+// Tell the others where the car is.
+function report(){
+  if(!heat.rivals.size||prev<heat.sent)return;
+  heat.sent=prev-heat.sent>200?prev:heat.sent;heat.sent+=1000/RATE;
+  party?.send(pack(run));
+}
+function crossed(){
+  const place=heat.place=placeNow(),{mode}=heat.rules;
+  heat.ms=Math.round(run.time*1000);
+  party?.send(pack(run));party?.send(result());
+  done(ordinal(place),mode==='attack'?'Best lap '+fmt(run.best):mode==='drift'?run.score+' points':fmt(heat.ms),place===1);
+}
+// The end of the race for this car, with a word about it before the scores.
+function done(words,more,good){
+  // Away from the line there are walls to roll into, so the car stops sooner.
+  if(!run.finished||heat.rules.mode==='drift'){run.vx*=.25;run.vz*=.25}
+  heat.place??=placeNow();run.finished=true;
+  state='finished';last=null;keys.clear();finishHold=1.8;$('#lights').hidden=true;
+  if(good)game.event({type:'finish'},run);sfx?.medal(good);
+  $('#prompt').textContent=words;$('#prompt').classList.add('hint');$('#hint').textContent=more;
+  pending=()=>backToRoom();
+}
+function backToRoom(){if(heat)heat.on=false;pending=null;sound?.quiet();$('#tags').innerHTML='';toRooms()}
+// The race does not wait for anyone, so this is not a pause.
+function raceMenu(){
+  if(state==='finished')return;
+  keys.clear();
+  show(head('Race menu','The race goes on while this is open.')+'<div class="in"><button class="primary" id="resume">Back to the race</button><button class="secondary" id="giveup">Give up this race</button><button class="text" id="quit">Leave the room</button><div class="rule">'+controls(false)+'</div></div>');
+  bindControls();
+  $('#resume').onclick=hide;
+  $('#giveup').onclick=()=>{party?.send({t:'out'});backToRoom()};
+  $('#quit').onclick=()=>{leaveRoom();toRooms()};
+}
+const invite=code=>(/^https?:$/.test(location.protocol)?location.origin+location.pathname:GAME_URL)+'#room='+code;
+// Inside: the settings before a series, and the scores after each race. Drawn again whenever the server says something.
+function drawRoom(){
+  if(!inside||!roomsOpen()){page('rooms','<div class="body rooms" id="party" tabindex="-1"></div>',toRooms);inside=true;$('#party').focus({preventScroll:true})}
+  // A password being typed stays, whatever else changes meanwhile.
+  const r=party.room,focus=document.activeElement?.id,lost=!party.open,typed=$('#lockWord')?.value??'';
+  if(!r){$('#party').innerHTML='<div class="title"><div><h2>Room '+party.code+'</h2><p>Connecting…</p></div><button class="secondary" id="leave">Cancel</button></div>';$('#leave').onclick=()=>{leaveRoom();door()};return}
+  const {rules}=r,boss=r.host===r.you,host=r.players.find(p=>p.id===r.host),here=r.players.filter(p=>p.here),set=r.phase==='lobby',over=r.phase==='scores',more=r.race<r.order.length-1;
+  const name=id=>maps.find(m=>m.id===id)?.name??id,waiting=text=>'<p class="wait">'+text+'</p>';
+  const act=set?(boss?here.length<DRIVERS.min?waiting('Waiting for another driver.')+'<button class="primary" id="ask">Copy invite link</button>':'<button class="primary" id="go">'+icon('flag')+'Start</button>':waiting('Waiting for '+esc(host?.name??'the host')+' to start.')):
+    over?(boss?(more?'<button class="primary" id="go">'+icon('flag')+'Next: '+name(r.order[r.race+1])+'</button><button class="text" id="again">End the series here</button>':'<button class="primary" id="again">Set up another</button>'):waiting(more?'Next: '+name(r.order[r.race+1])+'. Waiting for '+esc(host?.name??'the host')+'.':'That was the last race. Waiting for '+esc(host?.name??'the host')+'.')):
+    waiting(r.racers[r.you]?'The others are still on the track.':'A race is on. You are in the next one.');
+  $('#party').innerHTML='<div class="title"><div><h2>Room '+r.code+'</h2><p role="status">'+(lost?'Connection lost. Trying again…':set?(boss?'You are the host. Changes show for everyone at once.':esc(host?.name??'The host')+' picks the maps and the rules.'):r.order.length>1?'Race '+(r.race+1)+' of '+r.order.length:'')+'</p></div><div class="pager"><button class="secondary" id="invite">Copy invite link</button><button class="secondary" id="leave">Leave</button></div></div><div id="copy"></div>'+
+    '<div class="party"><section class="sheet">'+(set?rulesForm(rules,boss,here.length):scoreTable(r))+'</section>'+
+    '<section class="sheet crew"><h3>Drivers<small>'+here.length+' of '+rules.size+'</small></h3><ul>'+[...r.players].sort((a,b)=>set?0:b.points-a.points).map(p=>'<li class="'+(p.here?'':'off')+'">'+swatch(p.paint)+'<span>'+esc(p.name)+'</span><small>'+[p.id===r.you&&'You',p.id===r.host&&'Host',!p.here&&'Away'].filter(Boolean).join(', ')+'</small>'+(set?'':'<b>'+p.points+'</b>')+'</li>').join('')+'</ul>'+lockForm(r,boss)+
+      (r.phase==='loading'||r.phase==='racing'?'':'<div class="cars" role="group" aria-label="Your car">'+garage.map(([name,c],i)=>'<button id="car-'+i+'" style="--paint:'+c+'" aria-label="'+name+'" title="'+name+'" aria-pressed="'+(i===paint)+'"></button>').join('')+'<span>'+garage[paint][0]+'</span></div>')+'<div class="act">'+act+'</div></section></div>';
+  for(const b of [$('#invite'),$('#ask')])if(b)b.onclick=()=>copy(invite(r.code),b,'Link copied');
+  $('#leave').onclick=()=>{leaveRoom();door()};
+  if($('#go'))$('#go').onclick=()=>party.send({t:'start'});
+  if($('#again'))$('#again').onclick=()=>party.send({t:'lobby'});
+  if(set||over)garage.forEach((_,i)=>{$('#car-'+i).onclick=()=>{choose(i);drawRoom()}});
+  if(set&&boss)bindRules(rules);
+  if(set&&boss){
+    const lock=password=>party.send({t:'password',password});
+    if(r.locked)$('#unlock').onclick=()=>lock('');
+    else{
+      $('#lockWord').value=typed;$('#lock').onclick=()=>{const word=passwordOf($('#lockWord').value);if(word)lock(word);else $('#lockWord').focus()};
+      $('#lockWord').onkeydown=e=>{if(e.key==='Enter')$('#lock').onclick()};
+    }
+  }
+  if(focus)$('#'+focus)?.focus?.({preventScroll:true});
+}
+// Only the host can set the password. The others are told that there is one. Whoever is in already stays in.
+function lockForm({locked,phase},boss){
+  if(!boss||phase!=='lobby')return locked?'<p class="lock">Protected by a password.</p>':'';
+  return locked?'<div class="lock"><span>Password is on.</span><button class="text" id="unlock">Remove</button></div>':
+    '<div class="name lock"><input type="password" id="lockWord" maxlength="'+SECRET+'" placeholder="Password (optional)" aria-label="Password for the room, optional" autocomplete="new-password"><button class="secondary" id="lock">Set</button></div>';
+}
+function rulesForm(rules,boss,present){
+  const off=boss?'':' disabled';
+  const choice=(id,label,{min,max},value,least=min)=>'<div class="choice"><span>'+label+'</span><div class="tabs" role="group" aria-label="'+label+'">'+Array.from({length:max-min+1},(_,i)=>i+min).map(n=>'<button id="'+id+'-'+n+'" aria-pressed="'+(n===value)+'"'+(n<least?' disabled':off)+'>'+n+'</button>').join('')+'</div></div>';
+  return '<h3 class="mode"><span>Mode</span><small>'+MODES.find(m=>m[0]===rules.mode)[2]+'</small></h3><div class="tabs modes" role="group" aria-label="Mode">'+MODES.map(([id,name])=>'<button id="mode-'+id+'" aria-pressed="'+(id===rules.mode)+'"'+off+'>'+name+'</button>').join('')+'</div><h3>Maps<small>'+rules.maps.length+(rules.maps.length===1?' race':' races')+'</small></h3><div class="picks">'+maps.map(m=>{
+      const n=rules.maps.indexOf(m.id)+1;
+      return '<button class="pick map-'+m.id+'" id="pick-'+m.id+'" style="--tint:'+m.tint+'" aria-pressed="'+!!n+'"'+off+'>'+(n?'<b>'+(rules.shuffle?'✓':n)+'</b>':'')+picture(m)+'<strong>'+m.name+'</strong></button>';
+    }).join('')+'</div><div class="choices2">'+(timed(rules.mode)?choice('minutes','Minutes',MINUTES,rules.minutes):rules.mode==='knockout'?'<div class="choice"><span>Laps</span><p class="about">One fewer than there are drivers.</p></div>':choice('laps','Laps in a race',LAPS,rules.laps))+choice('size','Most drivers',DRIVERS,rules.size,present)+'</div>'+
+    '<div class="knobs">'+SWITCHES.map(([key,label,about])=>toggle('rule-'+key,label,rules[key],about).replace('<input ','<input'+off+' ')).join('')+'</div>';
+}
+function bindRules(rules){
+  const change=more=>party.send({t:'rules',rules:{...rules,...more}});
+  for(const m of maps)$('#pick-'+m.id).onclick=()=>{
+    const list=rules.maps.includes(m.id)?rules.maps.filter(id=>id!==m.id):[...rules.maps,m.id];
+    if(list.length)change({maps:list});
+  };
+  // Against the clock, cars in the way are only a nuisance. The host can still turn collisions back on.
+  for(const [id] of MODES)$('#mode-'+id).onclick=()=>{if(id!==rules.mode)change({mode:id,...(id==='attack'?{bumps:false}:rules.mode==='attack'?{bumps:true}:null)})};
+  for(const [key,{min,max}] of [['laps',LAPS],['minutes',MINUTES],['size',DRIVERS]])for(let n=min;n<=max;n++){const b=$('#'+key+'-'+n);if(b)b.onclick=()=>change({[key]:n})}
+  for(const [key] of SWITCHES)$('#rule-'+key).onchange=()=>change({[key]:$('#rule-'+key).checked});
+}
+// The two columns of the score table that depend on the mode: a heading, and what a driver gets there. `x` is the driver and `lead` the best of them.
+const lapOf=x=>x.best?fmt(x.best):'—',gapTo=ms=>'+'+(ms/1000).toFixed(3);
+const COLUMNS={
+  race:['Best lap',lapOf,'Time',(x,lead)=>x===lead?fmt(x.ms):gapTo(x.ms-lead.ms)],
+  attack:['Laps',x=>x.laps+(x.ms!=null?1:0)||'—','Best lap',(x,lead)=>x===lead?fmt(x.best):gapTo(x.best-lead.best)],
+  knockout:['Best lap',lapOf,'Result',(x,lead,over)=>!x.out?over?'Winner':'Still in':x.out==='last'?'Out, lap '+x.on:'Left'],
+  drift:['Best lap',lapOf,'Score',x=>x.score],
+};
+function scoreTable(r){
+  const {mode,laps,minutes}=r.rules,over=r.phase==='scores',value=x=>worth(mode,x);
+  const list=Object.entries(r.racers).map(([id,x])=>({...x,...r.players.find(p=>p.id===id),id})).filter(x=>x.name).sort((a,b)=>(value(a)??1e9)-(value(b)??1e9));
+  const last=over&&r.race===r.order.length-1,top=[...r.players].sort((a,b)=>b.points-a.points),tied=top.filter(p=>p.points===top[0]?.points),[middle,mid,right,end]=COLUMNS[mode];
+  const title=last&&top[0]?.points?tied.length>1?'A tie at the top':top[0].id===r.you?'You win!':esc(top[0].name)+' wins':maps.find(m=>m.id===r.order[r.race])?.name??'';
+  const what=mode==='race'?laps+(laps===1?' lap':' laps'):modeName(mode)+(timed(mode)?', '+minutes+' min':'');
+  return '<h3>'+title+'<small>'+(last&&r.order.length>1?'After '+r.order.length+' races':what)+'</small></h3><div class="rows"><table><thead><tr><th class="n">Pos</th><th class="who">Driver</th><th class="g">'+middle+'</th><th class="t">'+right+'</th><th class="m">Points</th></tr></thead><tbody>'+
+    list.map((x,i)=>{
+      const none=value(x)===null;
+      return '<tr class="'+(x.id===r.you?'you':'')+'"><td class="n">'+(none||!over&&mode==='knockout'&&!x.out?'–':i+1)+'</td><td class="who">'+swatch(x.paint)+esc(x.name)+'</td><td class="g">'+mid(x)+'</td><td class="t">'+(none?x.out||over?{race:'DNF',attack:'No lap',drift:'0'}[mode]:'Racing…':end(x,list[0],over))+'</td><td class="m">'+(over?'+'+(r.racers[x.id].points??0):'')+'</td></tr>';
+    }).join('')+'</tbody></table></div>';
+}
+addEventListener('hashchange',()=>{const code=codeOf(new URLSearchParams(location.hash.slice(1)).get('room'));if(code&&game&&state==='home'&&online&&party?.code!==code)door('',code)});
 
 // The archive: every daily track so far, newest first. Each is there to drive again, with the best lap on it kept as on a map.
 // Nothing driven here changes the result of its day, and the boards of that day stay as they ended.
@@ -652,7 +996,7 @@ function archive(d,which='daily',picked=true){
   page('past','<div class="body archive'+(picked?' picked':'')+'"><div><div class="title"><div><h2>Archive</h2><p>Replay a past track. The original standings stay locked.</p></div>'+
       (pages>1?'<div class="pager">'+(shelf?'<button class="secondary" id="newer">Newer days</button>':'')+(shelf<pages-1?'<button class="secondary" id="older">Older days</button>':'')+'</div>':'')+'</div><div class="days">'+days.map(card).join('')+'</div></div>'+
     '<section class="sheet day tinted daily-'+c.setting.id+'" style="--tint:'+c.setting.tint+'"><div class="cap"><h2>'+c.name+'</h2><p><b>Daily #'+roundNumber(d)+', '+dateOf(d)+'</b>'+c.setting.name+', '+(c.length*METRES).toFixed(1)+' m, '+c.turns+' turns</p></div><div>'+
-      '<div class="halves"><div class="kv"><span>Your five minutes</span><b id="five"></b></div><div class="kv"><span>Your fastest lap</span><b id="fastest"></b></div></div>'+
+      '<div class="halves"><div class="kv"><span>Your five minutes</span><b id="five"></b></div><div class="kv"><span>Your fastest lap</span><b id="fastest"></b>'+(watchable(from)?'<button class="text" id="watch">Watch it</button>':'')+'</div></div>'+
       (online?'<div class="tabs">'+sides.map(s=>'<button id="tab-'+s.board+'" aria-pressed="'+(s.board===which)+'">'+s.tab+'</button>').join('')+'</div><div id="board"></div>':'')+
       '<button class="primary" id="drive">'+icon('flag')+'<span>Drive this track</span></button><button class="secondary" id="others">Archive</button></div></section></div>',toArchive);
   if(same&&!picked)content.scrollTop=scroll;
@@ -668,6 +1012,7 @@ function archive(d,which='daily',picked=true){
   if(shelf)$('#newer').onclick=()=>{shelf--;toArchive()};
   if(shelf<pages-1)$('#older').onclick=()=>{shelf++;toArchive()};
   $('#drive').onclick=()=>depart(from.id,$('#drive span'));
+  if($('#watch'))$('#watch').onclick=()=>toReplay(from,()=>pastDay(d,which));
   $('#others').onclick=()=>toArchive();
   if(!online)return;
   for(const s of sides)$('#tab-'+s.board).onclick=()=>{pastDay(d,s.board);$('#tab-'+s.board).focus()};
@@ -859,10 +1204,11 @@ function boards(id='race'){
   page('today','<div class="body boards"><h2 class="boards-title">Leaderboards</h2><aside class="rail plate" aria-label="Choose a board"><h3>Today</h3><small>'+daily.name+', Daily #'+roundNumber(day)+'</small><div class="choices">'+tab('race')+tab('free')+'</div><h3>Map pack</h3><small>Your place in each room</small><div class="choices">'+maps.map(m=>tab(m.id)).join('')+'</div>'+
       (day>LAUNCH?'<button data-do="past">Past days'+icon('right')+'</button>':'')+'</aside>'+
     '<section class="sheet tinted" style="--tint:'+(c.tint??c.setting.tint)+'"><div class="cap"><div><h2>'+c.name+'</h2><p>'+about+'</p></div>'+picture(c)+'</div><div class="cols"><div id="board"></div>'+
-      '<div class="side"><div id="join"></div><div id="standing"></div><div id="goals"></div><button class="primary" id="drive">'+icon('flag')+'<span>'+(!today?'Drive '+c.name:!left?'Free play':left<SESSION?'Continue':'Start race')+'</span>'+(today&&left?'<small>'+clockText(left)+' left</small>':'')+'</button></div></div></section></div>',()=>boards(id));
+      '<div class="side"><div id="join"></div><div id="standing"></div><div id="goals"></div>'+(watchable(from)?'<button class="secondary" id="watch">'+WATCH+'</button>':'')+'<button class="primary" id="drive">'+icon('flag')+'<span>'+(!today?'Drive '+c.name:!left?'Free play':left<SESSION?'Continue':'Start race')+'</span>'+(today&&left?'<small>'+clockText(left)+' left</small>':'')+'</button></div></div></section></div>',()=>boards(id));
   const all=['race','free',...maps.map(m=>m.id)];
   for(const i of all)$('#tab-'+i).onclick=()=>boards(i);
   $('#drive').onclick=()=>depart(today?left?'race':'free':id,$('#drive span'));
+  if($('#watch'))$('#watch').onclick=()=>toReplay(from,()=>boards(id));
   $('#tab-'+id).focus();
   goals(from);ranks();
   fillBoard(from,20,true);
@@ -927,8 +1273,14 @@ const drivingKeys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA',
 addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   // Typing a name is not driving. R in a name must not restart the lap.
-  if(e.target?.matches?.('input[type=text]'))return;
-  if(e.code==='KeyR'&&!e.repeat&&(mode!=='race'||clockLeft()>0)&&(modal.open?$('#again')||$('#restart'):['driving','lights','finished'].includes(state))){
+  if(e.target?.matches?.('input[type=text],input[type=password]'))return;
+  if(state==='replay'){
+    const act={Space:()=>hold(),KeyP:()=>hold(),KeyR:spool,Escape:unspool}[e.code];
+    if(!act||e.code==='Space'&&e.target?.closest?.('button'))return;
+    e.preventDefault();if(!e.repeat)act();
+    return;
+  }
+  if(e.code==='KeyR'&&!e.repeat&&mode!=='room'&&(mode!=='race'||clockLeft()>0)&&(modal.open?$('#again')||$('#restart'):['driving','lights','finished'].includes(state))){
     // Going again before the results are up must not keep the lap just driven from the server.
     if(online&&pending)send(track).catch(()=>{});
     onClose=()=>{};if(modal.open)modal.close();pending=null;grid(mode);return;
@@ -961,8 +1313,10 @@ for(const button of document.querySelectorAll('#touch [data-key]:not(#steer *)')
   button.onlostpointercapture=button.onpointerup=button.onpointercancel=()=>{keys.delete(k);button.classList.remove('active')};
   button.oncontextmenu=e=>e.preventDefault();
 }
-addEventListener('blur',()=>{keys.clear();if(state==='driving'||state==='lights')pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(state==='driving'||state==='lights'))pause()});
+// A race in a room goes on without whoever looks away.
+const alone=()=>mode!=='room'&&(state==='driving'||state==='lights');
+addEventListener('blur',()=>{keys.clear();if(alone())pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&alone())pause();if(document.hidden&&reel)hold(true);if(!document.hidden)party?.wake()});
 addEventListener('storage',e=>{if(state==='home'&&e.key===storageKey)homeUI()});
 addEventListener('pagehide',()=>keep(null,false));
 let padHeld=false;
@@ -984,11 +1338,16 @@ function readInput(){
 }
 function onEvent(e){
   game.event(e,run);
-  if(e.type==='cone'){setPip(e.index,'hit');sfx?.cone(e.streak);float(e.streak>1?'Apex ×'+e.streak:'Apex','#ffd23c')}
+  if(e.type==='launch')launched(e.grade);
+  else if(e.type==='cone'){setPip(e.index,'hit');sfx?.cone(e.streak);float(e.streak>1?'Apex ×'+e.streak:'Apex','#ffd23c')}
   else if(e.type==='miss')setPip(e.index,'miss');
   else if(e.type==='charge')sfx?.charge(e.tier);
   else if(e.type==='boost'){sfx?.boost(e.tier);float(['Boost','Big boost','Mega boost'][e.tier-1],['#4cc3ff','#ff9d2e','#d993ff'][e.tier-1])}
   else if(e.type==='wall')sound?.playImpact(Math.min(6,e.force*.6));
+  else if(e.type==='bump')sound?.playImpact(Math.min(6,e.force*.6));
+  else if(e.type==='lap'){last=null;for(let i=0;i<course.corners.length;i++)setPip(i,'');sfx?.light();lapped(e)}
+  else if(e.type==='bank'){sfx?.cone(Math.min(6,1+Math.floor(e.points/150)));float('+'+e.points,e.points>=600?'#d993ff':e.points>=250?'#ff9d2e':'#4cc3ff')}
+  else if(e.type==='spill')float('Lost '+e.points,'#ff9a86');
   else if(e.type==='land')sfx?.land();
   else if(e.type==='split'){
     const rival=chase==='medal'&&rivals[1]?.splits?.length?rivals[1]:rivals.find(Boolean),theirs=rival?.splits?.[e.index];
@@ -999,11 +1358,28 @@ function onEvent(e){
     el.className='';void el.offsetWidth;el.className='show '+(gap<=0?'ahead':'behind');
   }
 }
+// Moves the run on by as many ticks as have gone by, and shows what happens in them.
+function advance(go){
+  while(accum>=tick&&!run.finished){
+    last={h:run.h};for(const k of SMOOTH)last[k]=run[k];
+    go();accum-=tick;
+    if(run.events.length)for(const e of run.events.splice(0))onEvent(e);
+  }
+}
+// Lets the car roll through the line before what comes next. True once that is over.
+function coast(dt){
+  const ease=Math.exp(-dt*2.4);
+  run.x+=run.vx*dt;run.z+=run.vz*dt;run.vx*=ease;run.vz*=ease;run.speed*=ease;
+  sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,0,0);
+  return (finishHold-=dt)<=0;
+}
 function step(dt){
-  const input=readInput();
+  if(state==='replay')return turn(dt);
+  const room=racing(),input=readInput();
+  if(room&&state==='grid'&&heat.green!=null)lights();
   if(state==='lights'){
     const before=clock,gap=LIGHTS/3,lit=Math.min(3,Math.floor((LIGHTS-clock)/gap)+1);
-    clock-=dt;
+    clock=room?(heat.green-prev)/1000:clock-dt;
     [...$('#lights').children].forEach((l,i)=>{if(i<lit&&l.className!=='on'){l.className='on';sfx?.light()}});
     if(clock>0)return;
     state='driving';dt=-clock;clock=0;document.body.classList.add('moving');
@@ -1011,21 +1387,15 @@ function step(dt){
     if(typeof pressedAt==='number'&&(input.z>0||touch))launch(pressedAt);
   }
   if(state==='finished'&&pending){
-    // Let the car roll through the line before the results appear.
-    const ease=Math.exp(-dt*2.4);
-    run.x+=run.vx*dt;run.z+=run.vz*dt;run.vx*=ease;run.vz*=ease;run.speed*=ease;
-    sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,0,0);
-    finishHold-=dt;if(finishHold<=0){const done=pending;pending=null;done()}
+    if(coast(dt)){const done=pending;pending=null;done()}
     return;
   }
   if(state!=='driving')return;
   if(run.time>.7){$('#prompt').textContent='';$('#lights').hidden=true}
-  accum+=dt;
-  while(accum>=tick&&!run.finished){
-    last={h:run.h};for(const k of SMOOTH)last[k]=run[k];
-    tape.add(input);run.step(input);accum-=tick;
-    if(run.events.length)for(const e of run.events.splice(0))onEvent(e);
-  }
+  // In a room the clock is the same for everyone, so a car that was held up catches up at once, with nobody at the wheel.
+  accum=room?(prev-heat.green)/1000-run.ticks*tick:accum+dt;
+  if(room&&accum>.5)Object.assign(input,{x:0,z:0,slide:false});
+  advance(()=>{if(!room)tape.add(input);run.step(input)});
   sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,input.z,run.air?0:game.cars?.[paint]?.driftIntensity??0);
   if(activeId){
     if(Math.floor(run.time)>kept){kept=Math.floor(run.time);keep(null,false)}
@@ -1033,14 +1403,15 @@ function step(dt){
     if(flagged==null&&spent+run.time>=SESSION){flagged=run.time;$('#hint').textContent='Time is up. Finish this lap: it still counts.';$('#retryKey').hidden=true;sfx?.go()}
     else if(flagged!=null&&run.time>flagged+4){flagged=Infinity;$('#hint').textContent=''}
   }
+  if(room&&!run.finished)report();
   setHud();
   if(run.finished)finish();
 }
 function render(t){
   const dt=Math.min(.25,Math.max(0,(t-prev)*.001));prev=t;
-  step(dt);shown=between();
-  game.draw({run:shown,racing:state!=='home'||preview,fov,moving:state==='driving',t:motion?t*.001:0,dt:state==='paused'?0:dt,rivals:ghosts(),shaky:shake,paint});
-  chargeUI();
+  step(dt);shown=between();const cars=others();
+  game.draw({run:shown,racing:state!=='home'||preview,fov,moving:state==='driving'||!!reel&&!reel.held&&!run.finished,t:motion?t*.001:0,dt:state==='paused'||reel?.held?0:dt,rivals:ghosts(),cars,shaky:shake,paint});
+  chargeUI();othersUI(cars);
   requestAnimationFrame(render);
 }
 // Work out medal times in small slices so the title screen stays smooth.
@@ -1049,7 +1420,7 @@ function setPace(target){
   pacing=true;
   const job=search(target.course);
   (function slice(){
-    if(state==='driving'||state==='lights')return setTimeout(slice,400);
+    if(['driving','lights','replay'].includes(state))return setTimeout(slice,400);
     const until=performance.now()+7;let step;
     do step=job.next();while(!step.done&&performance.now()<until);
     if(!step.done)return setTimeout(slice,4);
@@ -1070,7 +1441,9 @@ world($('#scene'),daily).then(value=>{
   game=value;game.detail(looks==='sharp');homeUI();requestAnimationFrame(render);setPace(tracks.race);
   if(online)catchUp().then(()=>glance(['race'],spotUI));
   // A window opened while the track was loading goes first.
-  const first=dare?challenged:online&&newcomer?welcome:null;
+  // So does an invitation to a room. Reloading the page in a room goes straight back in.
+  const code=online&&codeOf(targetParams.get('room')),kept=online&&player&&seat.get()?.code;
+  const first=dare?challenged:kept&&(!code||code===kept)?()=>{join(kept);toRooms()}:code?()=>door('',code):online&&newcomer?welcome:null;
   if(first){
     const close=onClose;
     if(modal.open)onClose=()=>{close();first()};else first();

@@ -25,6 +25,32 @@ Once the five minutes are used, the day's track opens for **free play**: as many
 | Bedroom | Lights out. A fast slalom by headlight and fairy lights. |
 | Attic | The long one, nearly twice a typical daily track. It used to be the practice track, and laps set then still count. |
 
+**Watch your best lap** plays your fastest lap on a track again. It is in the results of a lap, beside each board under Leaderboards, and as Watch it on a past day in the archive. Space holds it, R starts it again and Esc closes it, or use the buttons at the bottom. A lap saved since replays were added is driven again from its tape, so its boosts, slides and knocks are all there. An older best lap is shown from its ghost, which only recorded where the car was, so boosts and wall hits are missing. Nothing in a replay is saved or sent.
+
+**Rooms** are for racing friends live, two to six at a time. Whoever makes a room picks the mode, the maps and the rules, and sends the others its link or its five letters. The maps are driven one after another, with points for each place, and whoever came last starts the next one at the front.
+
+| Mode | Who wins |
+| --- | --- |
+| Race | The first over the line after one to five laps. |
+| Time attack | The fastest single lap in one to five minutes. A lap begun in time may be finished. |
+| Knockout | The last one left. Whoever finishes a lap last is out, every lap. |
+| Drift contest | The most points for sliding in one to five minutes. Fast and long slides score more, and hitting a wall loses the one in progress. |
+
+A room can have a password. The host sets it when making the room, or later in the lobby, and can take it off again. The invite link does not contain it. Whoever already has a seat stays in.
+
+| Setting | What it does |
+| --- | --- |
+| Maps | Any of the map pack, in the order picked, or shuffled |
+| Laps | One to five, in a race |
+| Minutes | One to five, in a time attack or a drift contest |
+| Most drivers | Two to six |
+| Collisions | On, cars knock each other about. Off, they pass through each other. Picking time attack turns them off, and the host can turn them back on |
+| Drift boost | Whether slides charge a boost |
+| Apex markers | Whether they are there to clip |
+| Perfect launch | Whether hitting the gas on green gives a kick |
+
+A race in a room does not pause, and laps there count on no leaderboard. In a race, once someone has finished, the others get 40% of the winner's time to finish too, and at least 20 seconds. A reload or a dropped connection leads back to the same seat. Today's track is not in the list, because it would be practice for the five minutes.
+
 | Action | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
 | Gas | W / Up | Right trigger | Automatic |
@@ -63,7 +89,7 @@ Publish the contents of `dist/` at the root of any static HTTPS site. No build s
 
 Share result copies your best ranked time of the day and a link to the game. The link carries the UTC day and time in the fragment, so opening it sets a time to beat without altering the visitor’s attempts. On file and loopback URLs the link points to `GAME_URL` in `dist/js/online.js`. If the clipboard is blocked, a selectable text field appears instead.
 
-**Challenge a friend**, in the results of any lap, copies a link to your best time on that track. Its preview has the time, the track and your name, if you have one. Opening it leads to the game on that track, with your time to beat. It works for the map pack, today's track and the archive. The game itself is a static page with one preview for every link, so these links go to the leaderboard server, at `/c/`, which writes the preview and sends the visitor on to `GAME_URL`. The pictures are `dist/previews/challenge-*.jpg`, one for each place.
+**Challenge a friend**, in the results of any lap, copies a link to your best time on that track, such as `https://apex-daily.pages.dev/kitchen?by=Tess+T&beat=26913`. Its preview has the time, the track and your name, if you have one, in the text and in the picture. Opening it leads to the game on that track, with your time to beat. It works for the map pack, today's track and the archive. See Challenge links below.
 
 Links to the game show `dist/previews/share.jpg` on social sites. The `og:` tags at the top of `dist/index.html` name it by its full address, so change that along with `GAME_URL` if the game moves.
 
@@ -101,9 +127,46 @@ The server carries its own copy of the tracks and the physics. After changing ei
 
 Browsers may differ in the last digit of their arithmetic. The server allows for a lap that ends a few ticks apart, but this has only been tried in Chrome so far.
 
+## Rooms
+
+Each room is a Durable Object in the same Worker as the leaderboards, in `server/src/room.js`. `npm run deploy` in `server/` sets it up. Deploy the server before publishing a game that needs it.
+
+Every browser drives its own car and sends its position 15 times a second. The server passes that on, and starts everyone on the same green light. In between, the other cars are drawn, and bumped into, where they should be by now. Each browser works out a bump for its own car only, so with a slow connection the two sides can see it a little differently. Results are the browsers' word, checked only against the server's clock. Rooms are for friends.
+
+In a knockout the server decides who is out, from the lap times the browsers send. It waits a moment before it does, for a photo finish. A driver who gives up, or is gone for more than ten seconds, is out too. Of a password the server keeps only a hash, and each guess takes a new connection, of which the server allows a few a minute.
+
+**The free plan is enough.** It allows 100,000 requests a day, and Cloudflare counts 20 messages as one request:
+
+| Drivers | Hours of racing a day, all rooms together |
+| --- | --- |
+| 2 | 18 |
+| 4 | 9 |
+| 6 | 6 |
+
+Only driving counts. A room that waits between races sleeps. Past the limit, rooms stop working until midnight UTC. Cloudflare's pricing page gives the 20 to 1 for billing and does not say outright that it holds for the free limit, so look at the requests of the `Room` object in the dashboard after the first evening. If it does not hold, four drivers have about half an hour a day. The paid plan includes 370 hours of driving a month, counted for each driver, and costs little beyond that.
+
+The most drivers is `DRIVERS` in `dist/js/lobby.js`. Six is what the road has room for, and each driver more costs every other one a car to draw. Raise `TONGUE` there after changing the messages or `race.js`, so that an old game is told to reload. A changed driving model does that by itself.
+
+To try it alone, run `npm run dev` in `server/` and open the game in two windows side by side. A window that is hidden does not drive.
+
+## Challenge links
+
+The game is a static page with one preview for every link, so challenge links go to a small site of their own, in `links/`: Cloudflare Pages Functions, on the free plan. It stores nothing, because all there is to know is in the link. It answers with a page that has the lap in its preview and sends the visitor on to `GAME_URL`.
+
+The picture is made from the link as well. `npm run build` in `links/` draws every place with the game itself in headless Chrome, along with the letters, and cuts them into parts. It takes about half a minute, only when something changed, and needs Chrome on Windows for the typefaces. The site then draws only the words and puts them together with the place into one JPEG, without decoding it. That takes about 1 ms of the 10 ms of CPU the free plan allows, and 6 to 10 ms for the first one after a quiet spell. See `links/src/card.js`. A name in an alphabet other than Latin, Greek or Cyrillic is in the text only.
+
+To try it, run `npm install` and `npm run dev` in `links/`, and open http://localhost:8788/kitchen.jpg?by=Tess&beat=26913. To deploy, in `links/`:
+
+1. `npx wrangler login`
+2. `npx wrangler pages project create apex-daily --production-branch main`
+3. `npm run deploy`
+4. If the address is not `https://apex-daily.pages.dev`, or a domain is added to it in the Cloudflare dashboard, put it in `LINKS` in `dist/js/online.js` and publish the game.
+
+Deploy it again after changing the tracks, the places or their names. The first links went to `/c/` on the leaderboard server, which sends them on. Their pictures are `dist/previews/challenge-*.jpg`, which can go once that server has been deployed again.
+
 ## Development
 
-Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the map pack, driving and medal checks, and `node test-flow.mjs` for launch timing, the race lifecycle, free play, the archive and the leaderboards using a simulated DOM. The latter does not render WebGL, and runs the leaderboard server inside the test. `node server/test.mjs` checks the server by itself. None of them needs `npm install` or a Cloudflare account.
+Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the map pack, driving and medal checks, and `node test-flow.mjs` for launch timing, the race lifecycle, free play, the archive and the leaderboards using a simulated DOM. The latter does not render WebGL, and runs the leaderboard server inside the test. `node server/test-rooms.mjs` checks the rooms and the bumps. `node server/test.mjs` checks the server by itself, and `node links/test.mjs` the challenge links. None of them needs `npm install` or a Cloudflare account.
 
 To regenerate the optional portable HTML run `npm install --no-save rolldown`, then `node bundle.mjs`. The single file embeds Three.js and the audio.
 
@@ -115,7 +178,8 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js`.
 - `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the cars, apex markers and audience. All are built in code from the shapes in `shapes.js`.
 - `dist/js/main.js` handles input, the race flow, the archive, scoring, persistence and sharing. `sfx.js` has the short sound cues.
-- `dist/js/replay.js` tapes a lap and drives a tape again. `dist/js/online.js` talks to the leaderboard server and holds its address. `dist/js/challenge.js` writes and reads challenge links.
+- `dist/js/replay.js` tapes a lap, drives a tape again and plays back a saved lap. `dist/js/online.js` talks to the leaderboard server and holds its address. `dist/js/challenge.js` writes and reads challenge links.
+- `dist/js/lobby.js` has the limits and settings of a room, `dist/js/race.js` the cars in one and how they bump, and `dist/js/party.js` the connection to it.
 - `server/src/index.js` is the leaderboard server. Its tables are in `server/migrations`.
 - `dist/index.html` and `dist/style.css` define the interface.
 

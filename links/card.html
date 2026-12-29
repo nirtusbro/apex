@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- The picture of a challenge without its words, and the letters for them. build.mjs opens this in headless Chrome.
+     The panel has to stay plain, left of 600 pixels, in the rows of blocks that LINES in src/card.js gives to the words. -->
+<html lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<style>
+html,body{margin:0;width:1200px;height:632px;overflow:hidden;background:#11141a}
+canvas{position:fixed;left:0;top:0;width:1200px!important;height:632px!important}
+#panel{position:fixed;inset:0;background:#11141a;clip-path:polygon(0 0,724px 0,604px 100%,0 100%)}
+#edge{position:fixed;inset:0;background:#ff4532;clip-path:polygon(724px 0,738px 0,618px 100%,604px 100%)}
+#logo{position:fixed;left:60px;top:56px;width:380px;height:60px;fill:#fff;stroke:none}
+#place{position:fixed;left:60px;top:512px;font:600 30px/40px "Segoe UI",sans-serif;color:#aeb6c2}
+</style>
+<canvas id="scene"></canvas><div id="panel"></div><div id="edge"></div><svg id="logo" viewBox="0 0 253 40"></svg><div id="place"></div>
+<script type="module">
+import {world} from './js/world.js';
+import {generate, LAUNCH} from './js/course.js';
+import {mapPack} from './js/maps.js';
+import {SETTINGS} from './js/settings.js';
+import {Run} from './js/physics.js';
+const $ = s => document.querySelector(s), maps = mapPack();
+$('#logo').innerHTML = (await (await fetch('./index.html')).text()).match(/<symbol id="logotype"[^>]*>([\s\S]*?)<\/symbol>/)[1];
+const places = [...maps.map(course => ['map-' + course.id, course, 'Map pack']), ...SETTINGS.map(s => ['daily-' + s.id, generate(LAUNCH, s), 'Daily track, ' + s.name.toLowerCase()])];
+const game = await world($('#scene'), places[0][1]), frame = () => new Promise(requestAnimationFrame);
+window.places = places.map(([id]) => id);
+window.setPlace = async i => {
+  const [, course, about] = places[i], run = new Run(course);
+  $('#place').textContent = about; game.show(course); game.reset();
+  for (let n = 0; n < 12; n++) { game.draw({run, racing: false, moving: false, t: 0, dt: .016, fov: 38}); await frame(); }
+};
+// Every letter a name may have, in the typeface that names are shown in. Other alphabets are left out: such a name is still in the text of the preview.
+const range = (from, to) => Array.from({length: to - from + 1}, (_, i) => String.fromCharCode(from + i)), upper = [...' ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+const FACES = {
+  text: {font: '600 38px "Segoe UI"', letters: [...range(0x20, 0x7e), '’', ...[...range(0xa0, 0x24f), ...range(0x370, 0x3ff), ...range(0x400, 0x45f), ...range(0x490, 0x491)].filter(c => /[\p{L}\p{N}]/u.test(c))]},
+  digits: {font: '700 136px Bahnschrift', letters: [...'0123456789:.'], gap: 13},
+  title: {font: '400 48px Impact', letters: upper, space: .5},
+};
+// Gives a typeface in the layout that src/card.js reads, as text.
+window.face = (name, tall) => {
+  const {font, letters, space = 0, gap} = FACES[name], slant = name === 'text' ? 0 : -.14, pad = 24, info = [letters.length, tall], ink = [];
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', {willReadFrequently: true});
+  canvas.width = 220; canvas.height = tall;
+  ctx.font = font; const box = ctx.measureText(name === 'digits' ? '0' : name === 'title' ? 'H' : 'x'), line = name === 'text' ? Math.round(tall * .7) : Math.round((tall + box.actualBoundingBoxAscent) / 2);
+  for (const c of letters) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 220, tall); ctx.font = font; ctx.fillStyle = '#fff';
+    ctx.setTransform(1, 0, slant, 1, pad - slant * line, 0); ctx.fillText(c, 0, line);
+    const {data} = ctx.getImageData(0, 0, 220, tall); let x0 = 220, x1 = -1;
+    for (let y = 0; y < tall; y++) for (let x = 0; x < 220; x++) if (data[(y * 220 + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+    const wide = Math.max(0, x1 - x0 + 1);
+    // The digits of this typeface all take the same room, which leaves holes around a 1. So they get the same gap instead.
+    const m = ctx.measureText(c), start = gap ? Math.round(-m.actualBoundingBoxLeft - gap / 2) : 0, move = gap ? m.actualBoundingBoxRight + m.actualBoundingBoxLeft + gap : m.width + space;
+    info.push(c.charCodeAt(0), Math.round(move * 16), wide ? x0 - pad - start : 0, wide);
+    for (let y = 0; y < tall; y++) for (let x = x0; x <= x1; x++) ink.push(data[(y * 220 + x) * 4 + 3]);
+  }
+  const head = new Uint8Array(new Int16Array(info).buffer), all = new Uint8Array(head.length + ink.length); all.set(head); all.set(ink, head.length);
+  let text = ''; for (let i = 0; i < all.length; i += 8192) text += String.fromCharCode(...all.subarray(i, i + 8192));
+  return btoa(text);
+};
+window.ready = true;
+</script>
+</html>

@@ -7,7 +7,7 @@ import {mapPack, mapById} from './dist/js/maps.js';
 import {SETTINGS, settingOf} from './dist/js/settings.js';
 import {Run, tick} from './dist/js/physics.js';
 import {bestLap, medalsFrom, human, decide} from './dist/js/bot.js';
-import {Tape, snap, replay} from './dist/js/replay.js';
+import {Tape, snap, replay, playback, Reel, Film, RULES} from './dist/js/replay.js';
 
 const day = dayKey(Date.UTC(2026, 11, 28)), DAYS = 366;
 const coneCount = run => run.cones.reduce((a, b) => a + b);
@@ -122,6 +122,24 @@ if (!isMainThread) {
   }
   const again = replay(pack[5], JSON.parse(JSON.stringify(tape.log)));
   assert.ok(taped.finished && tape.steps.length > 4000); assert.equal(again.time, taped.time); assert.deepEqual(again.cones, taped.cones);
+  // Watching a saved lap. Its tape gives the lap itself. Without one, or with one from another driving model, its ghost is close.
+  const saved = {ms: Math.round(taped.time * 1000), cones: taped.cones.join(''), frames: taped.frames, splits: taped.splits, rules: RULES, log: tape.log};
+  const exact = playback(pack[5], saved); assert.ok(exact instanceof Reel);
+  for (const lap of [{...saved, log: undefined}, {...saved, rules: RULES - 1}, {...saved, ms: saved.ms - 40}]) assert.ok(playback(pack[5], lap) instanceof Film);
+  assert.equal(playback(pack[5], {...saved, log: undefined, frames: []}), null); assert.equal(playback(pack[5], null), null);
+  const film = playback(pack[5], {...saved, log: undefined}), heard = {exact: [], film: []};
+  let off = 0, gap = 0, lag = 0;
+  while (!exact.run.finished || !film.run.finished) {
+    for (const [name, {run}] of Object.entries({exact, film})) for (const e of run.events.splice(0)) heard[name].push([e.type, e.index ?? e.grade, run.time]);
+    exact.step(); film.step(); assert.ok(film.run.ticks < 120 * 120);
+    if (exact.run.finished || film.run.finished) continue;
+    off = Math.max(off, Math.hypot(exact.run.x - film.run.x, exact.run.z - film.run.z)); gap = Math.max(gap, Math.abs(exact.run.d - film.run.d)); lag = Math.max(lag, Math.abs(exact.run.y - film.run.y));
+  }
+  assert.ok(off < .15 && gap < .2 && lag < .2, 'the ghost strays from the lap: ' + [off, gap, lag]);
+  assert.equal(exact.run.time, taped.time); assert.equal(Math.round(film.run.time * 1000), saved.ms); assert.deepEqual(film.run.cones, taped.cones); assert.deepEqual(film.run.splits, taped.splits);
+  assert.deepEqual(heard.exact[0].slice(0, 2), ['launch', 2]);
+  const marks = list => list.filter(e => ['cone', 'miss', 'split'].includes(e[0])).map(e => e[0] + e[1]);
+  assert.deepEqual(marks(heard.film), marks(heard.exact));
   // Pins that lap. If the time moves, the driving model changed: raise RULES in replay.js, then put the new time here.
   assert.equal(Math.round(taped.time * 1000), 46218, 'The driving model changed. Raise RULES in replay.js.');
 
