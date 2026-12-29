@@ -13,6 +13,7 @@ import {settingById} from './settings.js';
 import {world} from './world.js';
 import {GameAudio} from './Audio.js';
 import {Sfx} from './sfx.js';
+import {Music,tuneFor} from './music.js';
 
 const $=selector=>document.querySelector(selector);
 // ?room=kitchen shows today's track in another place.
@@ -119,7 +120,7 @@ garage.forEach(([name,c],i)=>{
 });
 choose(0);$('#paint').append(carName);
 const modal=$('#dialog'),content=$('#content'),keys=new Set();
-const storageKey='apex.v3.'+day,mutedKey='apex.muted',volumeKey='apex.volume',fovKey='apex.fov',mapKey='apex.map',chaseKey='apex.ghosts',shakeKey='apex.shake',looksKey='apex.graphics',swapKey='apex.swap',steeringKey='apex.steering';
+const storageKey='apex.v3.'+day,mutedKey='apex.muted',volumeKey='apex.volume',musicKey='apex.music',fovKey='apex.fov',mapKey='apex.map',chaseKey='apex.ghosts',shakeKey='apex.shake',looksKey='apex.graphics',swapKey='apex.swap',steeringKey='apex.steering';
 const memory={};
 let persistent=true;
 try{localStorage.setItem("apex.storageCheck","1");localStorage.removeItem("apex.storageCheck")}catch{persistent=false}
@@ -135,7 +136,7 @@ function save(key,value){
   try{localStorage.setItem(key,JSON.stringify(value));return true}
   catch{persistent=false;return false}
 }
-let runs=load(storageKey,[]),activeId,muted=load(mutedKey,false),sound,sfx,accum=0;
+let runs=load(storageKey,[]),activeId,muted=load(mutedKey,false),sound,sfx,band,accum=0;
 // Vertical field of view of the racing camera, in degrees. The title screen keeps its own.
 const FOV={min:30,max:60,usual:38};
 const within=(value,{min,max,usual})=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):usual;
@@ -145,6 +146,10 @@ const fovText=()=>fov+'°'+(fov===FOV.usual?' (default)':'');
 const VOLUME={min:5,max:100,usual:100};
 let loud=within(load(volumeKey,VOLUME.usual),VOLUME);
 const volumeText=()=>muted?'Muted':loud+'%';
+// The music next to the rest of the sound, in percent. The volume and the mute button go for both.
+const MUSIC={min:0,max:100,usual:60};
+let music=within(load(musicKey,MUSIC.usual),MUSIC);
+const musicText=()=>music?music+'%'+(music===MUSIC.usual?' (default)':''):'Off';
 const mapText=()=>Math.round(mapScale*100)+'%'+(mapScale===MAP.usual?' (default)':'');
 // Which ghosts to show in a race. The gap at each split is to the one that is there, or to the usual one if there is none.
 const CHASE={both:'Best lap and medal',best:'Your best lap',medal:'Next medal',none:'None'};
@@ -176,6 +181,7 @@ const toggle=(id,label,on,about,look='')=>'<label class="slider switch'+look+'">
 const slider=(id,label,text,{min,max,step=1},value,about)=>'<label class="slider"><span>'+label+'<output id="'+id+'Value">'+text+'</output></span><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'">'+note(about)+'</label>';
 const note=text=>text?'<small>'+text+'</small>':'';
 const controls=notes=>'<div class="knobs">'+slider('volume','Volume',volumeText(),{min:0,max:100,step:5},muted?0:loud,notes&&'All the way down is mute.')+
+  slider('music','Music',musicText(),{...MUSIC,step:5},music,notes&&'All the way down turns it off.')+
   slider('mapSize','Map size',mapText(),{min:MAP.min*100,max:MAP.max*100,step:5},Math.round(mapScale*100),notes&&'You can also drag the top left corner of the map.')+
   slider('fov','Field of view',fovText(),FOV,fov,notes&&'Wider shows more track.')+
   picker('chase','Ghosts',CHASE,chase,notes&&'The cars you race against.')+
@@ -188,6 +194,7 @@ function bindControls(){
   // All the way down is mute. Turning the sound on again goes back to how loud it was before.
   const before=loud;
   bind('volume',volumeText,v=>{muted=!v;loud=v||before;volume()},()=>{save(volumeKey,loud);save(mutedKey,muted);sample()});
+  bind('music',musicText,v=>{music=v;if(v)initSound();volume()},()=>save(musicKey,music));
   const size=bind('mapSize',mapText,v=>fitMap(v/100),()=>save(mapKey,mapScale));
   // The slider ends where the map stops growing on this screen.
   size.max=Math.max(100,Math.floor(mostMap()*20)*5);size.value=Math.round(mapScale*100);
@@ -244,6 +251,7 @@ function show(html,close=()=>{},look=''){
   keys.clear();pull=null;modal.className=look;content.innerHTML=html;onClose=close;reopen=redraw=null;content.scrollTop=0;
   if(!modal.open)modal.showModal();
   content.querySelector?.('.primary')?.focus({preventScroll:true});
+  volume();
 }
 function hide(){modal.close();const action=onClose;onClose=()=>{};action();if(state==='home'&&!modal.open)leaveLandscape()}
 const icon=name=>'<svg><use href="#'+name+'"/></svg>';
@@ -265,6 +273,7 @@ content.onclick=e=>{
   else{const back=reopen;$('#'+to).onclick();const close=onClose;onClose=()=>{close();back?.()}}
 };
 modal.oncancel=e=>{e.preventDefault();hide()};
+modal.onclose=()=>volume();
 $('#dismiss').onclick=hide;
 const targetParams=new URLSearchParams(location.hash.slice(1));
 const rival=Number(targetParams.get('beat')),linked=Number(targetParams.get('day')),sameDay=linked===day;
@@ -345,20 +354,23 @@ function nextMedal(ms,pace=track.pace){
   const have=medalFor(ms,pace.map(m=>m.ms));
   return have<0?pace[3]:have>0?pace[have-1]:null;
 }
-// Above zero while the volume slider lets its new setting be heard. The menus are silent otherwise.
+// Above zero while the volume slider lets its new setting be heard. The menus have only the music otherwise.
 let sampling=0;
 function volume(){
   const on=!muted&&(sampling||['driving','lights','finished','replay'].includes(state));
   // Squared, because that is closer to how loud it sounds.
   sound?.listener.setMasterVolume(on?.65*(loud/100)**2:0);
+  const level=muted?0:(loud/100*music/100)**2;
+  if(level)band?.play(tuneFor(course.setting.id));
+  // The drums come in as the lights go green, and wait while a menu is open.
+  band?.mix(level,!modal.open&&!reel?.held&&['driving','finished','replay'].includes(state));
   for(const b of document.querySelectorAll('.audio')){b.innerHTML=icon(muted?'mute':'sound');b.title=muted?'Enable sound':'Mute sound';b.setAttribute('aria-label',b.title)}
 }
 function initSound(){
   if(!sound&&(window.AudioContext||window.webkitAudioContext)){
     try{
-      sound=new GameAudio();sound.init(game.cam,game.cars[paint].container);sfx=new Sfx(sound.listener);
-      sound.listener.context.resume();volume();
-    }catch{sound=sfx=null}
+      sound=new GameAudio();sound.init(game.cam,game.cars[paint].container);sfx=new Sfx(sound.listener);band=new Music(sound.listener.context);
+    }catch{sound=sfx=band=null}
   }
   if(sound){
     const player=game.cars[paint].container;
@@ -368,13 +380,22 @@ function initSound(){
     }
     sound.listener.context.resume();
   }
+  volume();
 }
+// Browsers allow no sound before the first click or key, so the music of the title screen starts with that.
+// Some keys do not count, Escape for one, so it goes on trying until there is sound.
+function firstSound(){
+  if(!game||muted||!music)return;
+  if(sound?.listener.context.state!=='running')return initSound();
+  for(const type of ['click','keydown'])document.removeEventListener(type,firstSound,true);
+}
+for(const type of ['click','keydown'])document.addEventListener(type,firstSound,true);
 function sample(){
   if(muted||!game)return;
   sampling++;initSound();volume();sfx?.cone(1);
   setTimeout(()=>{sampling--;volume()},700);
 }
-$('#audio').onclick=()=>{muted=!muted;save(mutedKey,muted);if(!muted&&game&&state!=='home')initSound();volume()};
+$('#audio').onclick=()=>{muted=!muted;save(mutedKey,muted);if(!muted&&game)initSound();volume()};
 volume();
 // The menus between two maps keep the phone in landscape, so it does not turn twice.
 function toHome(menu=false){
@@ -649,6 +670,7 @@ function spool(){
 function hold(on=!reel.held){
   reel.held=on;$('#replay-hold span').textContent=on?'Play':'Pause';
   if(on)sound?.quiet();
+  volume();
 }
 // Back to where it was picked, with everything as it was.
 function unspool(){
@@ -1444,7 +1466,7 @@ function step(dt){
     [...$('#lights').children].forEach((l,i)=>{if(i<lit&&l.className!=='on'){l.className='on';sfx?.light()}});
     if(clock>0)return;
     state='driving';dt=-clock;clock=0;document.body.classList.add('moving');
-    $('#lights').className='plate go';$('#prompt').textContent='Go!';$('#hint').textContent='';sfx?.go();
+    $('#lights').className='plate go';$('#prompt').textContent='Go!';$('#hint').textContent='';sfx?.go();volume();
     if(typeof pressedAt==='number'&&(input.z>0||touch))launch(pressedAt);
   }
   if(state==='finished'&&pending){

@@ -167,6 +167,22 @@ if (!isMainThread) {
   console.log(mapped.map(m => pack[m.i].name + ': best ' + m.best.toFixed(1) + ' s, bronze ' + m.bronze.toFixed(1) + ' s, clumsy driver ' + m.human.toFixed(1) + ' s').join('\n'));
   const lucky = days.filter(d => d.idle !== null).length;
   assert.ok(lucky < DAYS * .05, lucky + ' circuits can be finished without steering');
+  // Music: every bar is full, every place has a tune, and each one loops without a click or clipping.
+  {
+    const {TUNES, melody, compose, tuneFor} = await import('./dist/js/music.js');
+    for (const place of [...SETTINGS, ...mapPack().map(m => m.setting)]) assert.ok(TUNES[tuneFor(place.id)], place.id);
+    for (const [name, tune] of Object.entries(TUNES)) {
+      for (const part of ['A', 'B']) { assert.equal(tune[part][0].split(' ').length, 8); assert.equal(tune[part][1].length, 8); for (const bar of tune[part][1]) assert.equal(melody(bar).reduce((n, x) => n + x.length, 0), 16, name + ': ' + bar); }
+      for (const row of ['keys', 'kick', 'snare', 'hat']) assert.equal(tune[row].length, 16);
+      const {bed, drums: [beat]} = await compose(name);
+      for (const side of bed) {
+        assert.equal(side.length, beat.length);
+        let peak = 0; for (let i = 0; i < side.length; i++) { const v = Math.abs(side[i] + beat[i]); if (!(v <= peak)) peak = v; }
+        assert.ok(peak > .3 && peak < 1, name + ' peaks at ' + peak);
+        assert.ok(Math.abs(side[0] - side.at(-1)) < .02, name + ' clicks as it starts over');
+      }
+    }
+  }
   // The move from the old address: the first player comes back, and the better lap on a track stays.
   {
     const {merged} = await import('./dist/js/move.js'), both = (key, a, b) => JSON.parse(merged(key, JSON.stringify(a), JSON.stringify(b)));

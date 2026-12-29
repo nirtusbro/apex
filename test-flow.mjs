@@ -297,6 +297,18 @@ a.dom['#options'].onclick(); turn('5'); turn('0'); assert.equal(a.dom['#volumeVa
 a = await launch(); assert.equal(a.get('muted'), true); a.dom['#audio'].onclick(); assert.equal(a.get('muted'), false); assert.equal(a.get('loud'), 50);
 for (const [junk, want] of [['"loud"', 100], ['900', 100], ['0', 5]]) { saved.set('apex.volume', junk); a = await launch(); assert.equal(a.get('loud'), want); }
 saved.delete('apex.volume'); saved.delete('apex.muted');
+// Music: a level of its own that follows the volume and mute, with the drums only while driving and no menu open.
+a = await launch(); a.get('band={play(name){this.name=name},mix(level,racing){this.level=level;this.racing=racing}};tuneFor=id=>id');
+const music = () => a.get('[band.level,band.racing]').join(), playing = () => a.get('band.racing');
+a.dom['#options'].onclick(); assert.match(a.dom['#content'].innerHTML, /id="music" min="0" max="100" step="5" value="60"/);
+a.dom['#music'].value = '50'; a.dom['#music'].oninput(); a.dom['#music'].onchange(); assert.equal(a.dom['#musicValue'].textContent, '50%'); assert.equal(music(), '0.25,false'); assert.equal(a.get('band.name'), a.get('course.setting.id'));
+a.dom['#volume'].value = '50'; a.dom['#volume'].oninput(); assert.equal(music(), '0.0625,false', 'the volume goes for the music too'); a.dom['#ok'].onclick();
+a.dom['#audio'].onclick(); assert.equal(music(), '0,false'); a.dom['#audio'].onclick(); assert.equal(music(), '0.0625,false');
+a.get("grid('attic')"); assert.equal(a.get('band.name'), 'attic', 'each place has its tune'); a.get('start()'); assert.equal(playing(), false);
+a.advance(2.5); assert.equal(a.get('state'), 'driving'); assert.equal(playing(), true); a.get('pause()'); assert.equal(playing(), false); a.dom['#resume'].onclick(); assert.equal(playing(), true);
+a = await launch(); assert.equal(a.get('music'), 50);
+for (const [junk, want] of [['"x"', 60], ['900', 100], ['0', 0]]) { saved.set('apex.music', junk); a = await launch(); assert.equal(a.get('music'), want); }
+saved.delete('apex.music'); saved.delete('apex.muted'); saved.delete('apex.volume');
 // Ghosts: both at first, and what is chosen survives a reload. Only a race shows them.
 a = await launch(); a.get("rivals=[{label:'best'},{label:'medal'}]");
 const chasing = () => a.get("state='driving';var seen=ghosts().map(r=>r?.label??'-').join();state='home';seen");
@@ -586,4 +598,4 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   // A room that is gone says so.
   await quietly(h); now += 20 * 60000; await ROOMS.tick(); const g = await visit('#room=' + code); type(g, '#nick', 'Gil'); type(g, '#code', code); g.dom['#enter'].onclick(); await quietly(g); assert.match(page(g), /does not exist/); assert.equal(g.get('party'), null);
 }
-console.log('Passed the first visit, map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, replays, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, the archive, landscape on phones, the steering pad, steering by dragging, the restart button and multiplayer rooms.');
+console.log('Passed the first visit, map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, replays, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, music, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, the archive, landscape on phones, the steering pad, steering by dragging, the restart button and multiplayer rooms.');
