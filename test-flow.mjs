@@ -134,6 +134,15 @@ for (const fps of [60, 75, 120, 144, 165, 240]) {
 }
 a.key('KeyR'); a.up('KeyW');
 
+// The motor runs only while the car does. It is silent on the results, the grid and the start lights, however the lap before ended.
+a.get('game.cars=[{container:{}}];sound={target:game.cars[0].container,motor:0,listener:{context:{resume(){}},setMasterVolume(){}},update(dt,speed){this.motor=.03+speed},quiet(){this.motor=0},playImpact(){}}');
+const silent = when => assert.equal(a.get('sound.motor'), 0, 'the motor must be silent ' + when);
+a.key('KeyW'); a.up('KeyW'); a.key('KeyW'); a.advance(3); assert.equal(a.get('state'), 'driving'); assert.ok(a.get('sound.motor') > .1);
+a.key('KeyR'); a.up('KeyR'); a.up('KeyW'); silent('on the grid after a restart');
+a.key('KeyW'); a.advance(1); assert.equal(a.get('state'), 'lights'); silent('during the lights'); a.up('KeyW');
+a.key('KeyR'); a.up('KeyR'); drive(a); assert.ok(a.get('modal.open')); silent('on the results');
+a.dom['#again'].onclick(); silent('on the grid of the next lap'); a.get('delete game.cars;sound=null');
+
 // The daily: five minutes on a clock that runs only while a ranked lap is driven.
 const html = () => a.dom['#content'].innerHTML, onBoard = id => db.prepare('SELECT ms FROM laps WHERE board = ?').get(id + '/20815/' + replay.RULES)?.ms ?? null;
 a.key('Escape'); a.dom['#dismiss'].onclick(); assert.match(a.dom['#attempts'].innerHTML, /5:00 left/); assert.equal(a.dom['#start span'].textContent, 'Start race');

@@ -360,6 +360,18 @@ export class GameAudio {
 
 	}
 
+	// Fade out the motor and the skid. update() only runs while the car does, so
+	// without this they would hold their last level until the next lap.
+	quiet() {
+
+		const now = this.listener.context.currentTime;
+
+		this.rpm = 0;
+		this.engineGain.gain.setTargetAtTime( 0, now, 0.05 );
+		this.skidSound.gain.gain.setTargetAtTime( 0, now, 0.05 );
+
+	}
+
 	playImpact( impactVelocity ) {
 
 		if ( ! this.unlocked ) return;

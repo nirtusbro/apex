@@ -289,7 +289,7 @@ function grid(next=mode){
   if(tracks[next].course===daily&&dayKey()!==day){location.reload();return}
   // Free play is for after the five minutes.
   if(next==='free'&&leftOf(load(storageKey,[])))next='race';
-  mode=next;enter(mode);homeUI();
+  mode=next;enter(mode);homeUI();sound?.quiet();
   if(mode==='race'&&!leftOf(runs))return results();
   state='grid';keys.clear();pressedAt=null;accum=0;game.reset();
   $('#race').hidden=false;document.body.classList.add('driving');
@@ -352,7 +352,7 @@ function finish(){
   game.event({type:'finish'},run);sfx?.medal(better||medal>=0&&medal<3);
   $('#prompt').textContent=fmt(ms);$('#prompt').classList.add('hint');$('#hint').textContent='';
   if(better&&run.frames.length<4000){const lap={day:course.day,ms,cones,frames:run.frames,splits:run.splits};if(track.past)shelve(lap);else save(track.ghostKey,lap)}
-  const done=()=>{volume();results(ms,own?.ms??null,cones)};
+  const done=()=>{sound?.quiet();volume();results(ms,own?.ms??null,cones)};
   // Keep the tape of a lap that would move the player up a board. The boards of a past day are closed.
   if(online&&track.board&&![track,track.ranked].some(t=>t&&taped(t)?.ms<=ms))save(tapeKey(track),{day:course.day,rules:RULES,ms,log:tape.log});
   keep({ms,cones});pending=done;
