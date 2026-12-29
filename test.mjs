@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {availableParallelism} from 'node:os';
-import {generate, DAILY, LONG, dayKey, fmt, gapText, reserve, bestOf, shareText, medalFor, KERB, WALL} from './dist/js/course.js';
+import {generate, DAILY, LONG, dayKey, fmt, gapText, reserve, usedOf, leftOf, clockText, bestOf, shareText, medalFor, KERB, WALL} from './dist/js/course.js';
 import {mapPack, mapById} from './dist/js/maps.js';
 import {SETTINGS, settingOf} from './dist/js/settings.js';
 import {Run, tick} from './dist/js/physics.js';
@@ -79,7 +79,10 @@ if (!isMainThread) {
   assert.equal(fmt(59999), '0:59.999'); assert.equal(fmt(60001), '1:00.001');
   assert.equal(gapText(-230), '−0.23'); assert.equal(gapText(410), '+0.41');
   assert.equal(bestOf([{ms: null}, {ms: 36000}, {ms: 27812}]), 27812); assert.equal(bestOf([{ms: null}]), null);
-  assert.equal(reserve([{}, {}, {}], 'fourth'), null);
+  // The daily challenge is five minutes of driving. A lap may begin while any of it is left.
+  assert.equal(usedOf([{t: 100.5, ms: 30000}, {t: 12}, {ms: 26000}, {ms: null}]), 138.5); assert.equal(leftOf([{t: 290}]), 10); assert.equal(leftOf([{t: 290}, {t: 40}]), 0);
+  assert.deepEqual(reserve([{id: 'a', t: 299.9}], 'b'), [{id: 'a', t: 299.9}, {id: 'b', ms: null, t: 0}]); assert.equal(reserve([{t: 280}, {t: 20}], 'late'), null); assert.equal(reserve([{t: 320}], 'late'), null);
+  assert.deepEqual([300, 299.01, 60, 59.5, .2, 0, -3].map(clockText), ['5:00', '5:00', '1:00', '1:00', '0:01', '0:00', '0:00']);
   const times = [20000, 22000, 25000, 29000];
   assert.deepEqual([20000, 21000, 29000, 29001, null].map(t => medalFor(t, times)), [0, 1, 3, -1, -1]);
   const text = shareText(generate(day), [{ms: null}, {ms: 23400, cones: '1011'}, {ms: 26000, cones: '0000'}], times, 'https://example.com');

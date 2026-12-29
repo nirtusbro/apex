@@ -1,4 +1,4 @@
-import {generate,METRES,dayKey,fmt,gapText,bestOf,roundNumber,reserve,shareText,medalFor,MEDALS,angle} from './course.js';
+import {generate,METRES,dayKey,fmt,gapText,bestOf,roundNumber,reserve,SESSION,usedOf,leftOf,clockText,shareText,medalFor,MEDALS,angle} from './course.js';
 import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
 import {search,medalsFrom} from './bot.js';
 import {mapPack} from './maps.js';
@@ -17,18 +17,23 @@ if(!document.fonts?.check('bold 14px Impact') || /Android|Linux|iPhone|iPad/.tes
 // ?room=kitchen shows today's track in another place.
 const day=dayKey(),daily=generate(day,settingById(new URLSearchParams(location.search).get('room')));
 const {marker:apex,name:placeName}=daily.setting;
-// Ranked runs use today's course. The map pack never changes. Each track keeps its own ghost and medal times.
-const maps=mapPack(),tracks={race:{course:daily,ghostKey:'apex.v3.ghost',pace:null}};
+// Ranked laps use today's course. The map pack never changes. Each track keeps its own ghost and medal times.
+// `board` is the track's leaderboard on the server. The daily track has two, each with a `tab` and a `heading` of its own.
+const maps=mapPack(),tracks={race:{course:daily,ghostKey:'apex.v3.ghost',pace:null,board:'daily',tab:'Five minutes',heading:'Best in five minutes'}};
+// Once the five minutes are used, the daily track opens for free play: the same track and medal times, as many laps as you like.
+// Those laps chase the best lap of the day, `ranked` or not, and count on a board of their own.
+tracks.free={course:daily,ghostKey:'apex.v3.free',ranked:tracks.race,paced:true,board:'free',tab:'All laps',heading:'Fastest laps today',get pace(){return tracks.race.pace}};
 // The attic used to be the practice track, and keeps that name in storage so nobody loses their best lap.
 // Medal times for the maps are known in advance. The ghosts that go with them are worked out in the background.
-for(const course of maps)tracks[course.id]={course,ghostKey:course.id==='attic'?'apex.v3.practice':'apex.v3.map.'+course.id,pace:medalsFrom({time:course.pace,frames:[],splits:[]})};
+for(const course of maps)tracks[course.id]={course,board:course.id,ghostKey:course.id==='attic'?'apex.v3.practice':'apex.v3.map.'+course.id,pace:medalsFrom({time:course.pace,frames:[],splits:[]})};
 let track,course,point;
 // Same order as the cars in toys.js.
 const garage=[['Comet','#f0301f'],['Beetle','#ffc21a'],['Vintage racer','#1f9d57'],['Hot rod','#8a4df0']];
-// mode: 'race' for the daily track, otherwise the id of a map
+// mode: 'race' for a ranked lap on the daily track, 'free' for free play there, otherwise the id of a map
 // state: home, grid, starting, lights, driving, finished, paused
 // tape: what the driver does on each tick of this run, so that a lap can be checked by the leaderboard server
 let run,tape,state='home',mode='race',paint=0,game,prev=0,clock=0;
+const onMaps=()=>mode!=='race'&&mode!=='free';
 let rivals=[],pressedAt=null,touch=false,finishHold=0;
 const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 $('#round').textContent='Daily #'+roundNumber(day);
@@ -108,7 +113,7 @@ function save(key,value){
   try{localStorage.setItem(key,JSON.stringify(value));return true}
   catch{persistent=false;return false}
 }
-let runs=load(storageKey,[]),activeId,attempt=0,muted=load(mutedKey,false),sound,sfx,accum=0;
+let runs=load(storageKey,[]),activeId,muted=load(mutedKey,false),sound,sfx,accum=0;
 // Vertical field of view of the racing camera, in degrees. The title screen keeps its own.
 const FOV={min:30,max:60,usual:38};
 const within=(value,{min,max,usual})=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):usual;
@@ -167,19 +172,21 @@ if(Number.isSafeInteger(rival)&&rival>0&&rival<86400000){
 }
 function homeUI(){
   runs=load(storageKey,[]);
-  const left=3-runs.length,b=bestOf(runs);
-  $('#attempts').innerHTML='<i></i>'.repeat(runs.length)+'<i class="left"></i>'.repeat(left)+'<span>'+(left===1?'1 run left':left+' runs left')+'</span>';
-  $('#start span').textContent=left?(left===3?'Start race':'Race again'):'Results';
-  $('#record').hidden=!runs.length||!left;
-  $('#record').textContent=(b==null?'View results':'Best '+fmt(b))+'  ·  Share';
+  const left=leftOf(runs),b=bestOf(runs);
+  // A pip for each minute of the clock, emptying from the right.
+  $('#attempts').innerHTML=[0,1,2,3,4].map(i=>'<i style="--left:'+Math.round(Math.min(1,Math.max(0,left/60-i))*100)+'%"></i>').join('')+'<span>'+(left?clockText(left)+' left':'Time used')+'</span>';
+  $('#start span').textContent=left?(left<SESSION?'Continue':'Start race'):'Free play';
+  $('#record').hidden=!runs.length&&!online;
+  $('#record').textContent=runs.length?(b==null?'View results':'Best '+fmt(b))+'  ·  Share':'Leaderboard';
   $('#start').disabled=$('#pack').disabled=!game;
   medalUI();
   if(!persistent){$('#target').hidden=false;$('#target').textContent='Storage unavailable. Runs last only in this tab.'}
 }
-// Your fastest lap on a track: today's ranked runs, or every lap so far on a map.
+// Your fastest lap on a track: today's ranked laps, or every lap so far on a map.
 function readGhost(from=track){
-  const data=load(from.ghostKey,null);
-  return data?.day===from.course.day&&Array.isArray(data.frames)?data:null;
+  const data=load(from.ghostKey,null),own=data?.day===from.course.day&&Array.isArray(data.frames)?data:null;
+  const ranked=from.ranked?readGhost(from.ranked):null;
+  return ranked&&!(own?.ms<=ranked.ms)?ranked:own;
 }
 function medalUI(){
   const {pace}=tracks.race;
@@ -217,13 +224,14 @@ function initSound(){
 $('#audio').onclick=()=>{muted=!muted;save(mutedKey,muted);if(!muted&&game&&state!=='home')initSound();volume()};
 volume();
 function toHome(){
-  state='home';keys.clear();enter('race');activeId=null;game?.reset();
+  keep();state='home';keys.clear();enter('race');game?.reset();
   document.body.classList.remove('driving');$('#race').hidden=true;
   homeUI();volume();countdown();
 }
 function setPip(i,name){if(pips.children[i])pips.children[i].className=name}
 function setHud(){
   $('#time').textContent=fmt(Math.round(run.time*1000));
+  if(mode==='race'&&state!=='home')$('#trial').textContent=clockLeft()>0?clockText(clockLeft())+' left':'Final lap';
   $('#speed b').textContent=Math.round(run.speed*10);
   $('#progress i').style.width=Math.max(0,run.d/course.length*100)+'%';
   const [x,y]=point(run);
@@ -244,17 +252,20 @@ function chargeUI(){
   [...el.children].forEach((bar,i)=>{const lo=i?CHARGE[i-1]:0;bar.style.setProperty('--f',Math.max(0,Math.min(100,(run.charge-lo)/(CHARGE[i]-lo)*100))+'%')});
 }
 function grid(next=mode){
-  if(next==='race'&&dayKey()!==day){location.reload();return}
+  keep();
+  if(tracks[next].course===daily&&dayKey()!==day){location.reload();return}
+  // Free play is for after the five minutes.
+  if(next==='free'&&leftOf(load(storageKey,[])))next='race';
   mode=next;enter(mode);homeUI();
-  if(mode==='race'&&runs.length>=3)return results();
-  attempt=runs.length+1;state='grid';keys.clear();pressedAt=null;accum=0;game.reset();
+  if(mode==='race'&&!leftOf(runs))return results();
+  state='grid';keys.clear();pressedAt=null;accum=0;game.reset();
   $('#race').hidden=false;document.body.classList.add('driving');
-  $('#retryKey').hidden=mode==='race';
-  $('#trial').textContent=mode==='race'?'Ranked run '+attempt+' / 3':course.name;
+  $('#retryKey').hidden=false;
+  $('#trial').textContent=mode==='race'?'':mode==='free'?'Free play':course.name;
   lineUp();
   $('#prompt').textContent=touch||matchMedia('(pointer: coarse)').matches?'Tap Drift to start':'Press ↑ or W';
   $('#prompt').classList.add('hint');
-  $('#hint').textContent=mode==='race'?'This run counts once the lights start.':course.tip;
+  $('#hint').textContent=mode==='race'?'The clock runs while you drive. Your best lap counts.':mode==='free'?'Free play. Your five minutes stand.':course.tip;
   $('#lights').hidden=true;$('#delta').className='';$('#floats').innerHTML='';
   for(let i=0;i<course.corners.length;i++)setPip(i,'');
   setHud();initSound();
@@ -283,10 +294,9 @@ function start(){
     if(state!=='starting')return;
     if(dayKey()!==day){location.reload();return}
     activeId=Date.now()+'-'+Math.random().toString(36).slice(2);
-    const next=reserve(load(storageKey,[]),activeId);
-    if(!next){toHome();results();return}
-    runs=next;save(storageKey,runs);
-    attempt=runs.length;$('#trial').textContent='Ranked run '+attempt+' / 3';
+    const before=load(storageKey,[]),next=reserve(before,activeId);
+    if(!next){activeId=null;toHome();results();return}
+    runs=next;spent=usedOf(before);kept=0;flagged=null;save(storageKey,runs);
     lights();
   });
 }
@@ -310,16 +320,23 @@ function finish(){
   $('#prompt').textContent=fmt(ms);$('#prompt').classList.add('hint');$('#hint').textContent='';
   if(better&&run.frames.length<4000)save(track.ghostKey,{day:course.day,ms,cones,frames:run.frames,splits:run.splits});
   const done=()=>{volume();results(ms,own?.ms??null,cones)};
-  if(mode!=='race'){
-    if(online&&!(taped(track)?.ms<=ms))save(tapeKey(track),{day:course.day,rules:RULES,ms,log:tape.log});
-    pending=done;return;
-  }
-  locked(()=>{
-    runs=load(storageKey,[]);
-    const item=runs.find(r=>r.id===activeId);
-    if(item){item.ms=ms;item.cones=cones;save(storageKey,runs)}
-    pending=done;
-  });
+  // Keep the tape of a lap that would move the player up a board.
+  if(online&&![track,track.ranked].some(t=>t&&taped(t)?.ms<=ms))save(tapeKey(track),{day:course.day,rules:RULES,ms,log:tape.log});
+  keep({ms,cones});pending=done;
+}
+// The clock of the day's five minutes. It runs while a ranked lap is driven: `spent` is what the laps before this one used.
+let spent=0,kept=0,flagged=null;
+const clockLeft=()=>SESSION-(activeId?spent+run.time:usedOf(load(storageKey,[])));
+// Writes down how much of the clock the ranked lap in progress has used. With `more`, or when the lap is over, that is the last word on it.
+// It is written every second of driving, so closing the tab costs the time already driven and no more.
+function keep(more,over=true){
+  if(!activeId)return;
+  runs=load(storageKey,[]);
+  let item=runs.find(r=>r.id===activeId);
+  if(!item)runs.push(item={id:activeId,ms:null});
+  Object.assign(item,{t:Math.round(run.time*1000)/1000},more);
+  save(storageKey,runs);
+  if(over)activeId=null;
 }
 let pending=null;
 const coneRow=cones=>'<div class="cones">'+[...cones].map(c=>'<i class="'+(c==='1'?'hit':'')+'"></i>').join('')+'<span>'+[...cones].filter(c=>c==='1').length+' / '+cones.length+' apexes</span></div>';
@@ -327,28 +344,37 @@ const coneRow=cones=>'<div class="cones">'+[...cones].map(c=>'<i class="'+(c==='
 function results(score,previous,cones){
   runs=load(storageKey,[]);
   const {pace}=track;
-  const onMap=score!=null&&mode!=='race',best=bestOf(runs),left=3-runs.length,shown=score??best;
+  // A lap on a map or in free play is `loose`: it shows by itself, not with the day's five minutes.
+  const loose=score!=null&&mode!=='race',onMap=loose&&onMaps(),best=bestOf(runs),left=leftOf(runs),shown=score??best;
+  const lines=[...(score!=null&&best!=null?[['Best lap',fmt(best),best===score]]:[]),['Laps finished',runs.filter(r=>r.ms!=null).length],['Time left',clockText(left)]];
   const medal=pace?medalFor(shown,pace.map(m=>m.ms)):-1,goal=nextMedal(shown);
   const headline=score!=null?(previous==null||score<previous?(previous==null?'Lap complete':'New best!'):'Lap complete'):left?'Your laps':'Daily results';
   const notes=[];
   if(score!=null&&previous!=null)notes.push(score===previous?'You matched your best.':(Math.abs(previous-score)/1000).toFixed(3)+' s '+(score<previous?'faster than':'behind')+' your best.');
   if(goal&&shown!=null)notes.push(((shown-goal.ms)/1000).toFixed(2)+' s to '+goal.label+'.');
-  if(!onMap&&sameDay&&rival>0&&best!=null)notes.push(best<rival?'You beat your friend by '+((rival-best)/1000).toFixed(3)+' s.':best===rival?'You tied your friend.':'Your friend is '+((best-rival)/1000).toFixed(3)+' s ahead.');
+  if(!loose&&sameDay&&rival>0&&best!=null)notes.push(best<rival?'You beat your friend by '+((rival-best)/1000).toFixed(3)+' s.':best===rival?'You tied your friend.':'Your friend is '+((best-rival)/1000).toFixed(3)+' s ahead.');
   const row=cones??runs.find(r=>r.ms!=null&&r.ms===best)?.cones;
-  show('<h2>'+headline+'</h2><div>'+(onMap?course.name+' · '+course.idea:course.name+' · #'+roundNumber(day))+'</div><div id="score">'+(shown==null?'No time':fmt(shown))+'</div>'+
+  show('<h2>'+headline+'</h2><div>'+(onMap?course.name+' · '+course.idea:loose?course.name+' · Free play':course.name+' · #'+roundNumber(day))+'</div><div id="score">'+(shown==null?'No time':fmt(shown))+'</div>'+
     (medal>=0?'<div class="medal-line" style="--medal:'+pace[medal].color+'"><i class="disc"></i>'+pace[medal].label+' medal</div>':'')+
     (row?coneRow(row):'')+
     (notes.length?'<p>'+notes.join(' ')+'</p>':'')+
-    (onMap&&online?'<div id="board"></div>':'')+
-    (onMap?'':[0,1,2].map(i=>'<div class="row '+(best!=null&&runs[i]?.ms===best?'winner':'')+'"><span>Run '+(i+1)+'</span><b>'+(runs[i]?fmt(runs[i].ms):'—')+'</b></div>').join(''))+
-    (onMap?'<button class="primary" id="again">Again (R)</button><button class="secondary" id="others">All maps</button>':
-      (left?'<button class="primary" id="again">Start run '+(runs.length+1)+'</button>':'<p>All three runs used. The next track opens somewhere else in the house at midnight UTC. The map pack is always open.</p>')+
-      '<button class="'+(left?'secondary':'primary')+'" id="share">Share result</button><div id="copy"></div>'),()=>{toHome();setHud()});
+    (loose?'':lines.map(([label,value,won])=>'<div class="row'+(won?' winner':'')+'"><span>'+label+'</span><b>'+value+'</b></div>').join(''))+
+    (online?'<div id="board"></div>':'')+
+    (loose?'<button class="primary" id="again">Again (R)</button>'+(onMap?'<button class="secondary" id="others">All maps</button>':'<button class="secondary" id="recap">Today’s results</button>'):
+      (left?'<button class="primary" id="again">'+(score!=null?'Next lap (R)':'Continue')+'</button>':'<p>Your five minutes are used, so today’s track is open for free play. Laps there do not change your result. The next track opens somewhere else in the house at midnight UTC.</p><button class="primary" id="free">Free play</button>')+
+      '<button class="secondary" id="share">Share result</button><div id="copy"></div>'+(left?'<button class="text" id="end">End the session early</button>':'')),()=>{toHome();setHud()});
   const go=next=>()=>{onClose=()=>{};modal.close();grid(next)};
-  if($('#again'))$('#again').onclick=go(mode);
+  if($('#again'))$('#again').onclick=go(loose?mode:'race');
+  if($('#free'))$('#free').onclick=go('free');
+  if($('#recap'))$('#recap').onclick=()=>results();
   if($('#others'))$('#others').onclick=()=>{onClose=()=>{};toMaps()};
   if($('#share'))$('#share').onclick=share;
-  if(onMap&&online)fillBoard(mode,5);
+  // Giving up the rest of the clock posts the best lap and opens free play.
+  if(left&&$('#end'))$('#end').onclick=()=>{
+    $('#end').textContent='Confirm · gives up the '+clockText(left)+' you have left';
+    $('#end').onclick=()=>{const now=load(storageKey,[]);save(storageKey,[...now,{id:'end',ms:null,t:leftOf(now)}]);results()};
+  };
+  if(online)fillBoard(loose?mode:'race',5);
 }
 // Offline and local copies link to the public game.
 const GAME_URL='https://nirtusbro.github.io/apex/';
@@ -364,26 +390,26 @@ async function share(){
   }
 }
 function pause(){
-  if(state==='grid'||state==='starting'){if(mode==='race'){toHome();setHud()}else toMaps();return}
+  if(state==='grid'||state==='starting'){if(onMaps())toMaps();else{toHome();setHud()}return}
   if(!['driving','lights'].includes(state))return;
   const before=state;state='paused';volume();
-  const ranked=mode==='race';
-  show('<h2>Paused</h2><p>'+(ranked?'Ranked run '+attempt+' of 3':course.name)+' · '+fmt(Math.round(run.time*1000))+'</p><button class="primary" id="resume">Resume</button>'+(ranked?'':'<button class="secondary" id="restart">Restart (R)</button><button class="secondary" id="others">All maps</button>')+'<button class="text" id="quit">'+(ranked?'Retire this run':'Back to the title screen')+'</button>'+fovSlider(),()=>{
+  // The clock of the five minutes stands still with the car. Once it has run out, the lap being driven is the last.
+  const ranked=mode==='race',packed=onMaps(),last=ranked&&clockLeft()<=0;
+  keep(null,false);
+  show('<h2>Paused</h2><p>'+(last?'Final lap':ranked?clockText(clockLeft())+' left':packed?course.name:'Free play')+' · '+fmt(Math.round(run.time*1000))+'</p><button class="primary" id="resume">Resume</button>'+(last?'':'<button class="secondary" id="restart">Restart (R)</button>')+(packed?'<button class="secondary" id="others">All maps</button>':'')+'<button class="text" id="quit">'+(last?'Give up the final lap':'Back to the title screen')+'</button>'+fovSlider(),()=>{
     prev=performance.now();state=before;volume();
   });
   bindFov();
   $('#resume').onclick=hide;
   const leave=action=>{onClose=()=>{};modal.close();action()};
-  if(!ranked){$('#restart').onclick=()=>leave(()=>grid(mode));$('#others').onclick=()=>{onClose=()=>{};toMaps()}}
-  $('#quit').onclick=()=>{
-    if(!ranked)return leave(()=>{toHome();setHud()});
-    $('#quit').textContent='Confirm retirement · counts as DNF';
-    $('#quit').onclick=()=>leave(()=>{state='finished';results()});
-  };
+  if(!last)$('#restart').onclick=()=>leave(()=>grid(mode));
+  if(packed)$('#others').onclick=()=>{onClose=()=>{};toMaps()};
+  const quit=()=>leave(()=>{toHome();setHud()});
+  $('#quit').onclick=last?()=>{$('#quit').textContent='Confirm · this lap will not count';$('#quit').onclick=quit}:quit;
 }
 $('#stop').onclick=pause;
-$('#record').onclick=()=>results();
-$('#start').onclick=()=>grid('race');
+$('#record').onclick=()=>runs.length?results():boards('race');
+$('#start').onclick=()=>grid(leftOf(runs)?'race':'free');
 // The map menu. A lap in progress on a map is dropped, since nothing there is ranked.
 function toMaps(){
   toHome();setHud();
@@ -404,16 +430,44 @@ function toMaps(){
 }
 $('#pack').onclick=toMaps;
 
-// Leaderboards for the map pack. A player is a key made in this browser, and the name they chose.
-const playerKey='apex.player',tapeKey=from=>'apex.v3.tape.'+from.course.id;
+// Leaderboards: one for each map, and two for the daily track. A player is a key made in this browser, and the name they chose.
+const playerKey='apex.player',tapeKey=from=>'apex.v3.tape.'+from.board;
 let player=load(playerKey,null);
 if(typeof player?.key!=='string'||!nameOf(player.name))player=null;
 const esc=text=>String(text).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-// The fastest lap on a map that this browser has a tape of. It keeps its `log` until the server has the lap.
+// The fastest lap on a track that this browser has a tape of. It keeps its `log` until the server has the lap.
 // Best laps from before the leaderboards have no tape, so this can be slower than the ghost.
 function taped(from){
   const lap=load(tapeKey(from),null);
   return lap?.day===from.course.day&&lap.rules===RULES&&Number.isFinite(lap.ms)?lap:null;
+}
+// A taped lap that has yet to go to the server. The best ranked lap waits until the five minutes are used.
+function owed(from){
+  const lap=taped(from);
+  return lap?.log&&(from!==tracks.race||!leftOf(load(storageKey,[])))?lap:null;
+}
+// Posts it, once the player has a name. Gives back the board as `data` if the server took the lap, or a `note` if it turned the lap away.
+async function send(from){
+  const lap=owed(from);
+  if(!player||!lap)return {};
+  // A lap is only ever replaced by a faster one, so the same time means nobody has driven a better lap meanwhile.
+  const settle=left=>{if(taped(from)?.ms===lap.ms)save(tapeKey(from),left)};
+  try{
+    const data=await(posting=submit(from.board,from.course,player,lap).finally(()=>posting=null));
+    player.id=data.id;delete player.renamed;save(playerKey,player);
+    settle({...lap,log:undefined});
+    return {data};
+  }catch(e){
+    // 409: this copy of the game is out of date, so the lap waits. 410 and 422: the server will never take it, so forget it.
+    if(e.status===409)return {note:'Reload the game to post your time.'};
+    if(e.status===410){settle(null);return {note:'That day is over, so the lap was not posted.'}}
+    if(e.status===422){settle(null);return {note:'That lap could not be checked, so it was not posted.'}}
+    throw e;
+  }
+}
+// Laps on the daily track that never reached the server: the tab was closed, or the server was away. Their boards close at midnight.
+async function catchUp(){
+  try{for(const from of [tracks.race,tracks.free])await send(from)}catch{}
 }
 function setName(text){
   const name=nameOf(text);
@@ -441,39 +495,33 @@ async function glance(){
   for(const m of maps){const el=$('#world-'+m.id);if(el)el.innerHTML=worldLine(glimpse[m.id])}
 }
 const boardRow=(rank,name,ms,mine,apart)=>'<div class="row'+(mine?' winner':'')+(apart?' apart':'')+'"><span><i>'+rank+'</i>'+esc(name)+'</span><b>'+fmt(ms)+'</b></div>';
-// Fills #board in the open dialog with the fastest `rows` laps on a map. The player's own best goes to the server first, if it is not there yet.
+// Fills #board in the open dialog with the fastest `rows` laps on a track. The player's own best goes to the server first, if it is not there yet.
 async function fillBoard(id,rows){
   const el=$('#board'),from=tracks[id],there=()=>modal.open&&$('#board')===el;
+  // The best ranked lap counts on both of the day's boards, so it goes ahead of a lap from free play.
+  const queue=from.ranked?[from.ranked,from]:[from];
   el.innerHTML='<small>Loading the leaderboard…</small>';
   let data,note='';
   try{
-    const lap=taped(from);
-    if(player&&lap?.log){
-      // A lap is only ever replaced by a faster one, so the same time means nobody has driven a better lap meanwhile.
-      const settle=left=>{if(taped(from)?.ms===lap.ms)save(tapeKey(from),left)};
-      try{
-        data=await(posting=submit(from.course,player,lap).finally(()=>posting=null));
-        player.id=data.id;delete player.renamed;save(playerKey,player);
-        settle({...lap,log:undefined});
-      }catch(e){
-        // 409: this copy of the game is out of date, so the lap waits. 422: the server will never take it, so forget it.
-        if(e.status===409)note='Reload the game to post your time.';
-        else if(e.status===422){note='That lap could not be checked, so it was not posted.';settle(null)}
-        else throw e;
-      }
-    }
+    for(const q of queue){const sent=await send(q);if(q===from)data=sent.data;note||=sent.note??''}
     await sendName();
-    data??=await board(from.course,player?.id);
+    data??=await board(from.board,from.course,player?.id);
   }catch{if(there())el.innerHTML='<small>The leaderboard is out of reach.</small>';return}
   if(!there())return;
-  const list=data.top.slice(0,rows),mine=data.me,waiting=!player&&taped(from)?.log;
-  el.innerHTML='<h3>'+(rows<20?'Leaderboard':'Fastest laps')+'<small>'+data.total+(data.total===1?' driver':' drivers')+'</small></h3>'+
+  const list=data.top.slice(0,rows),mine=data.me,waiting=player?null:queue.map(owed).filter(Boolean).sort((a,b)=>a.ms-b.ms)[0];
+  // What it takes to get on this board.
+  const left=leftOf(load(storageKey,[])),name=player?'':', then pick a name';
+  const way=from===tracks.race?(left?'Your best lap goes on this board once your five minutes are used.':''):
+    from===tracks.free?(left?'Free play opens once your five minutes are used.':'Finish a lap in free play'+name+' to join the board.'):'Finish a lap here'+name+' to join the board.';
+  // The daily track has a second board to look at, however short this one is.
+  const more=rows<20&&(rows<data.total||from.tab);
+  el.innerHTML='<h3>'+(from.heading??(rows<20?'Leaderboard':'Fastest laps'))+'<small>'+data.total+(data.total===1?' driver':' drivers')+'</small></h3>'+
     (list.length?list.map(r=>boardRow(r.rank,r.name,r.ms,r.you)).join(''):'<small>No times yet.</small>')+
     (mine&&mine.rank>list.length?boardRow(mine.rank,player.name,mine.ms,true,true):'')+
     (note?'<small>'+note+'</small>':'')+
-    (waiting?'<div class="join"><input type="text" id="nick" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname"><button class="secondary" id="post">Post '+fmt(taped(from).ms)+'</button></div><small id="nickNote"></small>':
-      mine||note?'':'<small>'+(player?'Finish a lap here to join the board.':'Finish a lap here, then pick a name to join the board.')+'</small>')+
-    (rows<data.total&&rows<20?'<button class="text" id="more">Full leaderboard</button>':'');
+    (waiting?'<div class="join"><input type="text" id="nick" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname"><button class="secondary" id="post">Post '+fmt(waiting.ms)+'</button></div><small id="nickNote"></small>':
+      mine||note||!way?'':'<small>'+way+'</small>')+
+    (more?'<button class="text" id="more">'+(from.tab?'Both leaderboards':'Full leaderboard')+'</button>':'');
   if(waiting){
     $('#post').onclick=()=>{
       if(setName($('#nick').value))fillBoard(id,rows);
@@ -481,26 +529,30 @@ async function fillBoard(id,rows){
     };
     $('#nick').onkeydown=e=>{if(e.key==='Enter')$('#post').onclick()};
   }
-  if(rows<data.total&&rows<20)$('#more').onclick=()=>{onClose=()=>{};boards(id)};
+  if(more)$('#more').onclick=()=>{onClose=()=>{};boards(id)};
 }
-// Every map's leaderboard, a tab for each.
+// Leaderboards in full, a tab for each: the two of the daily track, or every map's.
 function boards(id=maps[0].id){
   if(state!=='home'){toHome();setHud()}
-  show('<h2>Leaderboards</h2><div class="tabs">'+maps.map(m=>'<button id="tab-'+m.id+'" aria-pressed="'+(m.id===id)+'">'+m.name+'</button>').join('')+'</div><div id="board"></div><button class="secondary" id="others">All maps</button>');
-  for(const m of maps)$('#tab-'+m.id).onclick=()=>boards(m.id);
+  const today=!!tracks[id].tab,ids=today?['race','free']:maps.map(m=>m.id);
+  show('<h2>'+(today?'Today’s leaderboards':'Leaderboards')+'</h2>'+(today?'<p>'+daily.name+' · #'+roundNumber(day)+'</p>':'')+
+    '<div class="tabs">'+ids.map(i=>'<button id="tab-'+i+'" aria-pressed="'+(i===id)+'">'+(tracks[i].tab??tracks[i].course.name)+'</button>').join('')+'</div><div id="board"></div>'+
+    (today?(runs.length?'<button class="secondary" id="recap">Today’s results</button>':''):'<button class="secondary" id="others">All maps</button>'));
+  for(const i of ids)$('#tab-'+i).onclick=()=>boards(i);
   $('#tab-'+id).focus();
-  $('#others').onclick=()=>{onClose=()=>{};toMaps()};
+  if(today){if(runs.length)$('#recap').onclick=()=>results()}
+  else $('#others').onclick=()=>{onClose=()=>{};toMaps()};
   fillBoard(id,20);
 }
 $('#how').onclick=()=>{
-  show('<h2>How to play</h2><p>Toy cars, one new track a day, laid out somewhere different around the house. Everyone gets the same one. Set your fastest lap in three ranked runs.</p><p><b>The map pack</b> has six maps that never change, one for each room. Learn them, race your own ghost and collect the medals.</p><div class="row">Accelerate <b>↑ / W</b></div><div class="row">Steer <b>← → / A D</b></div><div class="row">Brake <b>↓ / S</b></div><div class="row">Drift <b>Hold Space</b></div><div class="row">Restart a map <b>R</b></div><div class="row">Pause <b>Esc</b></div>'+
-  '<p><b>Launch.</b> Hit the gas just as the lights go green.</p><p><b>Clip the '+apex.many+'.</b> Each one marks an apex and gives you a nudge of speed.</p><p><b>Drift the tight corners.</b> The longer you hold a slide, the bigger the boost: blue, orange, purple. Let go when your nose points at the exit.</p><p><b>Stay out of the '+daily.setting.slow+'.</b> It slows you down, and hitting the '+daily.setting.barrier+' hard loses your boost.</p><p>On touchscreens the gas is automatic. Gamepads work too: right trigger, left trigger, and A to drift.</p><p>A ranked run counts once the lights start. Quitting or reloading then is a DNF. Runs are stored in this browser.</p><button class="primary" id="ok">Got it</button>');
+  show('<h2>How to play</h2><p>Toy cars, one new track a day, laid out somewhere different around the house. Everyone gets the same one. You have five minutes on it, and your fastest lap counts. After that the track stays open for free play.</p><p><b>The map pack</b> has six maps that never change, one for each room. Learn them, race your own ghost and collect the medals.</p><div class="row">Accelerate <b>↑ / W</b></div><div class="row">Steer <b>← → / A D</b></div><div class="row">Brake <b>↓ / S</b></div><div class="row">Drift <b>Hold Space</b></div><div class="row">Restart the lap <b>R</b></div><div class="row">Pause <b>Esc</b></div>'+
+  '<p><b>Launch.</b> Hit the gas just as the lights go green.</p><p><b>Clip the '+apex.many+'.</b> Each one marks an apex and gives you a nudge of speed.</p><p><b>Drift the tight corners.</b> The longer you hold a slide, the bigger the boost: blue, orange, purple. Let go when your nose points at the exit.</p><p><b>Stay out of the '+daily.setting.slow+'.</b> It slows you down, and hitting the '+daily.setting.barrier+' hard loses your boost.</p><p>On touchscreens the gas is automatic. Gamepads work too: right trigger, left trigger, and A to drift.</p><p>The five minutes run only while you drive. A lap begun before they run out can be finished, and still counts. Your laps are stored in this browser.</p><button class="primary" id="ok">Got it</button>');
   $('#ok').onclick=hide;
 };
 // Shows the grid through the racing camera, so the slider has something to change.
 $('#options').onclick=()=>{
   preview=true;document.body.classList.add('preview');
-  show('<h2>Settings</h2>'+fovSlider()+(online?'<label class="slider"><span>Leaderboard name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote">Shown next to your times on the map leaderboards.</small></label>':'')+'<button class="primary" id="ok">Done</button>',()=>{preview=false;document.body.classList.remove('preview')});
+  show('<h2>Settings</h2>'+fovSlider()+(online?'<label class="slider"><span>Leaderboard name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote">Shown next to your times on the leaderboards.</small></label>':'')+'<button class="primary" id="ok">Done</button>',()=>{preview=false;document.body.classList.remove('preview')});
   bindFov();$('#ok').onclick=hide;
   if(online)$('#nick').onchange=()=>{
     const fine=setName($('#nick').value);
@@ -533,7 +585,7 @@ addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   // Typing a name is not driving. R in a name must not restart the lap.
   if(e.target?.matches?.('input[type=text]'))return;
-  if(e.code==='KeyR'&&!e.repeat&&mode!=='race'&&(modal.open?$('#again')||$('#restart'):['driving','lights','finished'].includes(state))){
+  if(e.code==='KeyR'&&!e.repeat&&(mode!=='race'||clockLeft()>0)&&(modal.open?$('#again')||$('#restart'):['driving','lights','finished'].includes(state))){
     onClose=()=>{};if(modal.open)modal.close();pending=null;grid(mode);return;
   }
   // A key still held from driving must not press the button that just took focus.
@@ -553,6 +605,7 @@ for(const button of document.querySelectorAll('[data-key]')){
 addEventListener('blur',()=>{keys.clear();if(state==='driving'||state==='lights')pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(state==='driving'||state==='lights'))pause()});
 addEventListener('storage',e=>{if(state==='home'&&e.key===storageKey)homeUI()});
+addEventListener('pagehide',()=>keep(null,false));
 let padHeld=false;
 function readInput(){
   const has=(...k)=>k.some(x=>keys.has(x));
@@ -614,6 +667,12 @@ function step(dt){
     if(run.events.length)for(const e of run.events.splice(0))onEvent(e);
   }
   sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,input.z,run.air?0:game.cars?.[paint]?.driftIntensity??0);
+  if(activeId){
+    if(Math.floor(run.time)>kept){kept=Math.floor(run.time);keep(null,false)}
+    // The clock has run out. This lap may still be finished.
+    if(flagged==null&&spent+run.time>=SESSION){flagged=run.time;$('#hint').textContent='Time is up. Finish this lap: it still counts.';$('#retryKey').hidden=true;sfx?.go()}
+    else if(flagged!=null&&run.time>flagged+4){flagged=Infinity;$('#hint').textContent=''}
+  }
   setHud();
   if(run.finished)finish();
 }
@@ -635,7 +694,7 @@ function setPace(target){
     target.paced=true;
     if(step.value){
       target.pace=medalsFrom(step.value,target.course.pace);medalUI();
-      if(target===track&&state==='grid')lineUp();
+      if(target.course===course&&state==='grid')lineUp();
     }
     // The map being played goes first, then the rest of the pack.
     const next=[track,...Object.values(tracks)].find(t=>!t.paced);
@@ -644,6 +703,7 @@ function setPace(target){
 }
 world($('#scene'),daily).then(value=>{
   game=value;homeUI();requestAnimationFrame(render);setPace(tracks.race);
+  if(online)catchUp();
 }).catch(err=>{console.error(err);$('#start span').textContent='3D unavailable';$('#target').hidden=false;$('#target').textContent='Open in a browser with WebGL 2 enabled.'});
 
 

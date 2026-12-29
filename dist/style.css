@@ -23,7 +23,7 @@ h1{margin:17px 0 13px -.035em;filter:drop-shadow(0 6px 0 #10233b45);white-space:
 .primary{--flag:var(--yellow);background:var(--yellow);box-shadow:0 5px 0 #d78c14,0 11px 23px #07122246;color:var(--ink);font:900 clamp(1.1rem,1.65vw,1.7rem)/1 var(--bold);text-transform:uppercase;letter-spacing:-.045em;min-height:clamp(58px,5vw,78px);padding:0 clamp(23px,2.35vw,42px);transform:skew(-10deg);border-radius:7px;white-space:nowrap}
 .primary svg{stroke:none;width:1.18em;height:1.18em}.primary:hover{transform:skew(-10deg) translateY(-3px);background:#ffe565}
 #attempts{gap:5px;flex-wrap:wrap;max-width:106px;font-size:1rem;text-shadow:0 1px 3px #071222}
-#attempts i{height:9px;width:27px;transform:skew(-17deg);background:#ffffff49;border-radius:1px}#attempts .left{background:white}#attempts span{width:100%}
+#attempts i{height:9px;width:17px;transform:skew(-17deg);background:linear-gradient(90deg,white var(--left,0%),#ffffff49 0);border-radius:1px}#attempts span{width:100%}
 #record{margin-top:20px;text-decoration:underline;text-underline-offset:5px}
 #route{position:absolute;bottom:6vh;right:var(--pad);display:grid;justify-items:center;gap:15px;filter:drop-shadow(0 2px 4px #06102480)}
 /* --w is the usual width for the screen, --map the player's own scale and --most keeps it off the rest of the screen. */
@@ -51,9 +51,10 @@ body.driving #shade{background:linear-gradient(#0a193465,transparent 22%,transpa
 #prompt{top:28%;left:50%;transform:translate(-50%,-50%) skew(-10deg);font-size:clamp(56px,10vw,135px);white-space:nowrap}
 #keys{bottom:30px;left:50%;transform:translateX(-50%);display:flex;gap:20px;white-space:nowrap}
 #touch{display:none}
-dialog{padding:35px;border:none;border-radius:18px;color:white;background:var(--ink);width:min(420px,92vw);overflow:auto;max-height:91dvh;box-shadow:0 20px 70px #04122366}
+dialog{--py:35px;--px:35px;padding:var(--py) var(--px);border:none;border-radius:18px;color:white;background:var(--ink);width:min(420px,92vw);overflow:auto;max-height:91dvh;box-shadow:0 20px 70px #04122366}
 dialog::backdrop{background:#0c1c386b;backdrop-filter:blur(6px)}
-#dismiss{position:absolute;right:19px;top:19px;width:36px;height:36px}
+/* Sits 19px in from the corner, stays there while a long dialog scrolls, and goes above the slanted headings and buttons, which would otherwise take its clicks. Sticky offsets count from inside the padding. */
+#dismiss{position:sticky;top:calc(19px - var(--py));z-index:1;display:flex;width:36px;height:36px;margin:calc(19px - var(--py)) calc(19px - var(--px)) calc(var(--py) - 55px) auto}
 h2{font-size:2.55rem;margin:0 0 20px}
 p{font-weight:500;color:#e2eaf5}
 .row{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff25;padding:12px 0;gap:12px;font-variant-numeric:tabular-nums}
@@ -82,7 +83,7 @@ textarea{width:100%;min-height:154px;font:16px/1.4 Arial;margin-top:14px}
 .driving #route,#speed{bottom:132px}.driving #map{--w:117px;--most:45vw}
 #speed b{font-size:38px}#speed{font-size:16px}
 }
-@media(max-width:1050px){.cta{gap:18px}#event{gap:12px}#attempts{font-size:.9rem}#attempts i{width:22px}#keys{font-size:14px;gap:9px}h1{font-size:min(10vw,15vh)}}
+@media(max-width:1050px){.cta{gap:18px}#event{gap:12px}#attempts{font-size:.9rem}#keys{font-size:14px;gap:9px}h1{font-size:min(10vw,15vh)}}
 @media(max-width:899px) and (orientation:portrait){
 :root{--pad:6vw}
 header{top:max(3vh,env(safe-area-inset-top))}nav{gap:5px}nav button{width:37px;height:37px}nav svg{width:20px}#logo svg{width:34vw}
@@ -149,7 +150,7 @@ main{top:46%}.cta{margin-top:20px}.primary{min-height:43px;font-size:1rem}#detai
 @media(prefers-reduced-motion:reduce){#delta.show{animation:none;opacity:1}}
 
 /* Map pack */
-dialog.wide{width:min(980px,94vw);padding:24px 30px}dialog.wide h2{margin-bottom:4px}dialog.wide p{margin:0 0 14px}
+dialog.wide{width:min(980px,94vw);--py:24px;--px:30px}dialog.wide h2{margin-bottom:4px}dialog.wide p{margin:0 0 14px}
 .maps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .map-card{display:grid;grid-template-columns:1fr;justify-items:start;gap:1px;text-align:left;padding:10px 16px;border-radius:12px;border:2px solid #ffffff2b;background:linear-gradient(170deg,var(--tint),color-mix(in srgb,var(--tint) 45%,var(--ink)));font-size:.92rem;font-weight:600;line-height:1.35}
 .map-card:hover,.map-card:focus-visible{border-color:var(--yellow);transform:translateY(-3px);outline:none}
@@ -159,7 +160,7 @@ dialog.wide{width:min(980px,94vw);padding:24px 30px}dialog.wide h2{margin-bottom
 .record{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:5px;padding-top:5px;border-top:1px solid #ffffff38;font-variant-numeric:tabular-nums}
 .record b{font-size:1.02rem}.discs{display:flex;gap:5px}.disc.open{background:#0003;box-shadow:inset 0 0 0 2px #ffffff80}
 .busy .map-card{cursor:wait}
-@media(max-width:800px){dialog.wide{padding:22px 16px}.maps{grid-template-columns:repeat(2,1fr);gap:10px}.map-card{padding:10px 11px;font-size:.84rem}.map-card strong{font-size:1.25rem}.map-card>svg{height:84px}}
+@media(max-width:800px){dialog.wide{--py:22px;--px:16px}.maps{grid-template-columns:repeat(2,1fr);gap:10px}.map-card{padding:10px 11px;font-size:.84rem}.map-card strong{font-size:1.25rem}.map-card>svg{height:84px}}
 @media(prefers-reduced-motion:reduce){.map-card:hover{transform:none}}
 
 /* Leaderboards */

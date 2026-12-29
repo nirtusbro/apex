@@ -59,9 +59,10 @@ body.driving #shade{background:linear-gradient(#0a193465,transparent 22%,transpa
 #prompt{top:28%;left:50%;transform:translate(-50%,-50%) skew(-10deg);font-size:clamp(56px,10vw,135px);white-space:nowrap}
 #keys{bottom:30px;left:50%;transform:translateX(-50%);display:flex;gap:20px;white-space:nowrap}
 #touch{display:none}
-dialog{padding:35px;border:none;border-radius:18px;color:white;background:var(--ink);width:min(420px,92vw);overflow:auto;max-height:91dvh;box-shadow:0 20px 70px #04122366}
+dialog{--py:35px;--px:35px;padding:var(--py) var(--px);border:none;border-radius:18px;color:white;background:var(--ink);width:min(420px,92vw);overflow:auto;max-height:91dvh;box-shadow:0 20px 70px #04122366}
 dialog::backdrop{background:#0c1c386b;backdrop-filter:blur(6px)}
-#dismiss{position:absolute;right:19px;top:19px;width:36px;height:36px}
+/* Sits 19px in from the corner, stays there while a long dialog scrolls, and goes above the slanted headings and buttons, which would otherwise take its clicks. Sticky offsets count from inside the padding. */
+#dismiss{position:sticky;top:calc(19px - var(--py));z-index:1;display:flex;width:36px;height:36px;margin:calc(19px - var(--py)) calc(19px - var(--px)) calc(var(--py) - 55px) auto}
 h2{font-size:2.55rem;margin:0 0 20px}
 p{font-weight:500;color:#e2eaf5}
 .row{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff25;padding:12px 0;gap:12px;font-variant-numeric:tabular-nums}
@@ -157,7 +158,7 @@ main{top:46%}.cta{margin-top:20px}.primary{min-height:43px;font-size:1rem}#detai
 @media(prefers-reduced-motion:reduce){#delta.show{animation:none;opacity:1}}
 
 /* Map pack */
-dialog.wide{width:min(980px,94vw);padding:24px 30px}dialog.wide h2{margin-bottom:4px}dialog.wide p{margin:0 0 14px}
+dialog.wide{width:min(980px,94vw);--py:24px;--px:30px}dialog.wide h2{margin-bottom:4px}dialog.wide p{margin:0 0 14px}
 .maps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .map-card{display:grid;grid-template-columns:1fr;justify-items:start;gap:1px;text-align:left;padding:10px 16px;border-radius:12px;border:2px solid #ffffff2b;background:linear-gradient(170deg,var(--tint),color-mix(in srgb,var(--tint) 45%,var(--ink)));font-size:.92rem;font-weight:600;line-height:1.35}
 .map-card:hover,.map-card:focus-visible{border-color:var(--yellow);transform:translateY(-3px);outline:none}
@@ -167,7 +168,7 @@ dialog.wide{width:min(980px,94vw);padding:24px 30px}dialog.wide h2{margin-bottom
 .record{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:5px;padding-top:5px;border-top:1px solid #ffffff38;font-variant-numeric:tabular-nums}
 .record b{font-size:1.02rem}.discs{display:flex;gap:5px}.disc.open{background:#0003;box-shadow:inset 0 0 0 2px #ffffff80}
 .busy .map-card{cursor:wait}
-@media(max-width:800px){dialog.wide{padding:22px 16px}.maps{grid-template-columns:repeat(2,1fr);gap:10px}.map-card{padding:10px 11px;font-size:.84rem}.map-card strong{font-size:1.25rem}.map-card>svg{height:84px}}
+@media(max-width:800px){dialog.wide{--py:22px;--px:16px}.maps{grid-template-columns:repeat(2,1fr);gap:10px}.map-card{padding:10px 11px;font-size:.84rem}.map-card strong{font-size:1.25rem}.map-card>svg{height:84px}}
 @media(prefers-reduced-motion:reduce){.map-card:hover{transform:none}}
 </style>
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {database} from './d1.mjs';
 import worker from './src/index.js';
 import {mapPack} from '../dist/js/maps.js';
+import {generate} from '../dist/js/course.js';
 import {Run} from '../dist/js/physics.js';
 import {decide} from '../dist/js/bot.js';
 import {Tape, snap, RULES, check, replay} from '../dist/js/replay.js';
@@ -118,6 +119,40 @@ assert.equal(r.improved, true); assert.equal(r.top[0].ms, quick.ms);
 assert.equal(trusting.DB.raw.prepare('SELECT checked FROM laps').get().checked, 0);
 assert.equal((await call('/v1/laps', {map: 'bathroom', seed: bathroom.day, rules: RULES, key: keys.ben, name: 'ben', ms: 9000, log: quick.log}, trusting)).status, 422);
 
+// The daily track has two boards, with the UTC day as their seed: `daily` for the best lap of a player's five ranked minutes, `free` for any lap.
+// The clock here is noon on a day of its own, a millisecond on at each look.
+const real = Date.now, today = 20900;
+let clock = today * 86400000 + 43200000;
+Date.now = () => clock++;
+const track = generate(today), ranked = {id: 'daily', day: today}, free = {id: 'free', day: today}, brisk = lap(track), steady = lap(track, 3.4);
+assert.ok(steady.ms > brisk.ms + 500);
+// A ranked lap is a lap of the day as well, so it goes on both.
+r = await post(ranked, 'ada', steady); assert.equal(r.improved, true); assert.deepEqual(r.me, {ms: steady.ms, rank: 1});
+assert.deepEqual((await boardOf(free, ada)).me, {ms: steady.ms, rank: 1});
+// A faster lap in free play moves the player up the board of every lap, and leaves the ranked board alone.
+r = await post(free, 'ada', brisk); assert.equal(r.improved, true); assert.equal(r.me.ms, brisk.ms);
+assert.equal((await boardOf(ranked, ada)).me.ms, steady.ms);
+// A ranked lap slower than the player's free one counts where it is ranked only. A faster one counts on both.
+await post(free, 'ben', brisk); r = await post(ranked, 'ben', steady); assert.equal(r.improved, true); assert.deepEqual(r.me, {ms: steady.ms, rank: 2});
+r = await boardOf(free); assert.deepEqual(r.top.map(t => [t.name, t.ms]), [['ada', brisk.ms], ['ben', brisk.ms]]);
+await post(free, 'cy', steady); r = await post(ranked, 'cy', brisk); assert.deepEqual(r.top.map(t => t.name), ['cy', 'ada', 'ben']);
+r = await boardOf(free); assert.deepEqual(r.top.map(t => [t.name, t.ms]), [['ada', brisk.ms], ['ben', brisk.ms], ['cy', brisk.ms]]);
+r = await glance([ranked, free], ada); assert.deepEqual(r.boards.map(b => [b.map, b.total, b.me.ms]), [['daily', 3, steady.ms], ['free', 3, brisk.ms]]);
+// The tape is driven on that day's track. A lap of another day's does not finish there.
+assert.equal((await post(ranked, 'ada', {ms: 1000, log: lap(generate(today - 1)).log})).status, 422);
+// A day's boards take laps on that day only. They can be read at any time.
+for (const seed of [today - 1, today + 1, today - 400]) for (const c of [ranked, free]) assert.equal((await post(c, 'ada', brisk, {seed})).status, 410, c.id + ' ' + seed);
+assert.equal((await call('/v1/boards/daily?seed=' + (today - 1) + '&rules=' + RULES)).status, 200);
+// A lap begun before midnight UTC may arrive a little after it.
+clock = (today + 1) * 86400000 + 9 * 60000; assert.equal((await post(free, 'ada', brisk)).status, 200);
+clock = (today + 1) * 86400000 + 11 * 60000; assert.equal((await post(free, 'ada', brisk)).status, 410);
+// With checking off the day still has to be right, and a ranked lap still goes on both boards.
+clock = today * 86400000 + 43200000;
+const daily = seed => call('/v1/laps', {map: 'daily', seed, rules: RULES, key: keys.cy, name: 'cy', ...brisk}, trusting);
+assert.equal((await daily(today - 1)).status, 410); assert.equal((await daily(today)).improved, true);
+assert.deepEqual(trusting.DB.raw.prepare('SELECT board FROM laps WHERE board LIKE ? ORDER BY board').all('%/' + today + '/%').map(l => l.board), ['daily', 'free'].map(b => b + '/' + today + '/' + RULES));
+Date.now = real;
+
 r = await call('/');
 assert.deepEqual([r.rules, r.checks], [RULES, true]);
-console.log('Passed boards, ranks, ties, records at a glance, server timing, refused tapes, outdated games, names, rate limit and unchecked mode. Laps: ' + laps.map((l, i) => pack[i].name + ' ' + (l.ms / 1000).toFixed(1) + ' s, ' + l.log.steps.length / 4 + ' steps').join('; ') + '.');
+console.log('Passed boards, ranks, ties, records at a glance, server timing, refused tapes, outdated games, names, rate limit, unchecked mode and the daily boards. Laps: ' + laps.map((l, i) => pack[i].name + ' ' + (l.ms / 1000).toFixed(1) + ' s, ' + l.log.steps.length / 4 + ' steps').join('; ') + '.');

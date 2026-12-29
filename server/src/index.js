@@ -5,11 +5,19 @@
 //   GET  /v1/boards?map=id:seed&map=…&rules=&me=   the record on each of several maps, and where `me` stands
 //   POST /v1/laps      {map, seed, rules, key, name, ms, log}   post a lap, get the board back
 //   POST /v1/players   {key, name}                              change a name
+//
+// A map is one from the map pack, with its own seed, or one of the two boards of a day's track, with the UTC day as the seed:
+// `daily` has each player's best lap from their five minutes of ranked driving, and `free` the fastest lap each player drove there that day.
 import {mapById} from '../../dist/js/maps.js';
+import {generate, dayKey} from '../../dist/js/course.js';
 import {RULES, check, replay} from '../../dist/js/replay.js';
 import {nameOf} from '../../dist/js/online.js';
 
 const TOP = 20, MOST = 400000, GLANCE = 12;   // rows on a board, the most characters in a post, the most boards in one glance
+const RANKED = 'daily', FREE = 'free', LATE = 10 * 60000;
+const ofDay = map => map === RANKED || map === FREE;
+// A day's track takes laps on that day, and for a few minutes more: a lap begun before midnight UTC ends after it.
+const open = seed => { const now = Date.now(), day = dayKey(now); return seed === day || seed === day - 1 && now - day * 86400000 < LATE; };
 // The game is a static page that anyone may host, and nothing here uses cookies, so every origin is welcome.
 const CORS = {'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400'};
 const json = (data, status = 200) => new Response(JSON.stringify(data), {status, headers: {...CORS, 'content-type': 'application/json', 'cache-control': 'no-store'}});
@@ -17,8 +25,13 @@ class Refusal extends Error { constructor(status, message) { super(message); thi
 const refuse = (status, message) => { throw new Refusal(status, message); };
 
 // Tracks are laid out the first time someone posts a lap on them, then kept for as long as this instance lives.
+// Of the daily tracks only the latest is kept.
 const courses = new Map();
-const courseOf = id => { if (!courses.has(id)) courses.set(id, mapById(id)); return courses.get(id); };
+function courseOf(map, seed) {
+  if (!ofDay(map)) { if (!courses.has(map)) courses.set(map, mapById(map)); return courses.get(map); }
+  if (courses.get(RANKED)?.day !== seed) courses.set(RANKED, generate(seed));
+  return courses.get(RANKED);
+}
 
 // A changed track or a changed driving model gets a board of its own.
 function boardOf(map, seed, rules) {
@@ -63,27 +76,31 @@ async function postLap(request, env) {
   if (!Number.isSafeInteger(ms) || ms < 1) refuse(400, 'No time');
   let ticks;
   try { ticks = check(log); } catch { refuse(422, 'That is not a lap'); }
-  const driven = env.VERIFY !== 'off', course = driven ? courseOf(map) : null;
   // The game and this server have to agree on the track and the rules, or the tape means something else here.
-  if (rules !== RULES || driven && course?.day !== seed) refuse(409, 'The game has been updated. Reload it to post times.');
+  const outdated = () => refuse(409, 'The game has been updated. Reload it to post times.');
+  if (rules !== RULES) outdated();
+  if (ofDay(map) && !open(seed)) refuse(410, 'That day is over.');
+  const driven = env.VERIFY !== 'off', course = driven ? courseOf(map, seed) : null;
+  if (driven && course?.day !== seed) outdated();
   const db = env.DB, id = await idOf(key);
   await enrol(db, id, nameOf(name));
-  const old = await db.prepare('SELECT ms FROM laps WHERE board = ? AND player = ?').bind(board, id).first();
+  // A ranked lap is also a lap of the day, so it counts on both of the day's boards.
+  const boards = map === RANKED ? [board, boardOf(FREE, seed, rules)] : [board];
+  const olds = (await db.batch(boards.map(b => db.prepare('SELECT ms FROM laps WHERE board = ? AND player = ?').bind(b, id)))).map(found => found.results[0]?.ms ?? Infinity);
   let improved = false;
   // A lap that claims no improvement is not worth driving.
-  if (!old || ms < old.ms) {
+  if (olds.some(old => ms < old)) {
     let time = ms, cones = '';
     if (driven) {
       let run;
       try { run = replay(course, log); } catch { refuse(422, 'That lap does not finish here'); }
       time = Math.round(run.time * 1000); cones = run.cones.join('');
     } else if (ms > Math.ceil(ticks * 1000 / 120) || ms < (ticks - 1) * 1000 / 120 - 1) refuse(422, 'That is not a lap');   // the line is crossed during the last tick
-    if (!old || time < old.ms) {
-      await db.prepare('INSERT INTO laps (board, player, ms, cones, checked, log, at) VALUES (?, ?, ?, ?, ?, ?, ?) ' +
-        'ON CONFLICT (board, player) DO UPDATE SET ms = excluded.ms, cones = excluded.cones, checked = excluded.checked, log = excluded.log, at = excluded.at WHERE excluded.ms < laps.ms')
-        .bind(board, id, time, cones, driven ? 1 : 0, JSON.stringify(log), Date.now()).run();
-      improved = true;
-    }
+    const better = boards.filter((_, i) => time < olds[i]), tape = JSON.stringify(log), at = Date.now();
+    if (better.length) await db.batch(better.map(b => db.prepare('INSERT INTO laps (board, player, ms, cones, checked, log, at) VALUES (?, ?, ?, ?, ?, ?, ?) ' +
+      'ON CONFLICT (board, player) DO UPDATE SET ms = excluded.ms, cones = excluded.cones, checked = excluded.checked, log = excluded.log, at = excluded.at WHERE excluded.ms < laps.ms')
+      .bind(b, id, time, cones, driven ? 1 : 0, tape, at)));
+    improved = time < olds[0];
   }
   return json({id, improved, ...await standing(db, board, id)});
 }

@@ -208,9 +208,18 @@ export function bestOf(runs) {
   const valid = runs.map(r => r.ms).filter(Number.isFinite);
   return valid.length ? Math.min(...valid) : null;
 }
+// The daily challenge is five minutes on the day's track. The clock runs while a ranked lap is being driven,
+// and a lap begun before it runs out may be finished.
+// `runs` holds the day's ranked laps: {id, ms, cones, t}. `t` is the seconds of clock the lap used, and `ms` its time if it was finished.
+export const SESSION = 300;
+// Days from before the clock have laps with no `t`. Those count for as long as they took.
+export const usedOf = runs => runs.reduce((sum, r) => sum + (Number.isFinite(r.t) ? r.t : Number.isFinite(r.ms) ? r.ms / 1000 : 0), 0);
+export const leftOf = runs => Math.max(0, SESSION - usedOf(runs));
+// Time on the session clock, as 4:07. A started second shows until it is over.
+export const clockText = seconds => { const s = Math.ceil(Math.max(0, seconds) - 1e-6); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 export function reserve(runs, id) {
-  if (runs.length >= 3) return null;
-  return runs.concat({id, ms: null});
+  if (!leftOf(runs)) return null;
+  return runs.concat({id, ms: null, t: 0});
 }
 export const MEDALS = [
   {id: 'apex', label: 'Apex', icon: '🏆', color: '#c58bff'},

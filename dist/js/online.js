@@ -11,17 +11,18 @@ async function call(path, body) {
   const reply = await fetch(API + path, {signal: AbortSignal.timeout(10000),
     ...body && {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}});
   const data = await reply.json();
-  // 409: this copy of the game and the server disagree about the track or the rules. 422: the lap was refused.
+  // 409: this copy of the game and the server disagree about the track or the rules. 410: the lap is for a day that is over. 422: the lap was refused.
   if (!reply.ok) throw Object.assign(Error(data.error), {status: reply.status});
   return data;
 }
 
-// A board comes back as {total, top: [{rank, name, ms, you}], me: {rank, ms} or null}. `me` is the id the server gave this player.
-export const board = (course, me) => call('/v1/boards/' + course.id + '?seed=' + course.day + '&rules=' + RULES + (me ? '&me=' + me : ''));
+// A board is known by its `id` and the track it is on: the id of a map, or `daily` or `free` on a day's track.
+// It comes back as {total, top: [{rank, name, ms, you}], me: {rank, ms} or null}. `me` is the id the server gave this player.
+export const board = (id, course, me) => call('/v1/boards/' + id + '?seed=' + course.day + '&rules=' + RULES + (me ? '&me=' + me : ''));
 // Several boards at a glance: {boards: [{map, total, best: {name, ms, you} or null, me}]}, in the order asked.
 export const records = (courses, me) => call('/v1/boards?rules=' + RULES + courses.map(c => '&map=' + c.id + ':' + c.day).join('') + (me ? '&me=' + me : ''));
 // Post a lap. The answer is the board, with `id` and whether this lap `improved` the player's time on it.
-export const submit = (course, {key, name}, {ms, log}) => call('/v1/laps', {map: course.id, seed: course.day, rules: RULES, key, name, ms, log});
+export const submit = (id, course, {key, name}, {ms, log}) => call('/v1/laps', {map: id, seed: course.day, rules: RULES, key, name, ms, log});
 export const rename = ({key, name}) => call('/v1/players', {key, name});
 
 // A name as it will be shown, or null if it will not do. The server applies the same rule.

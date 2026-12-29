@@ -8,7 +8,9 @@ It is built on [mrdoob/Starter-Kit-Racing](https://github.com/mrdoob/Starter-Kit
 
 The included standalone HTML runs offline in a current desktop browser with WebGL 2 enabled. To play the same challenge with friends, send everyone the same HTML or host the static files together. Everyone gets the same track for that UTC date.
 
-Set your fastest lap in three ranked runs. A ranked run counts once the start lights begin. Closing the tab, refreshing or retiring after that records a DNF.
+You get five minutes on the day's track, and your fastest lap in that time is your result. The clock runs only while you are driving a lap: waiting on the grid, the start lights and the pause menu cost nothing. Drive as many laps as fit, and press R to start one again. A lap begun before the clock runs out can be finished and still counts. It is then the last, with no restart. Closing the tab or refreshing loses the lap being driven and the time it had used, nothing more. The results can end the session early, which gives up the time that is left.
+
+Once the five minutes are used, the day's track opens for **free play**: as many laps as you like until the next track arrives at midnight UTC, with R to restart. You race your best lap of the day and the same medal times. Laps in free play never change your result or what Share result copies.
 
 **The map pack** has six maps that never change, one for each room. Drive them as often as you like. Your best lap on each is kept and races you as a ghost, and each has its own medals.
 
@@ -27,7 +29,7 @@ Set your fastest lap in three ranked runs. A ranked run counts once the start li
 | Brake, reverse | S / Down | Left trigger | Brake |
 | Steer | A D / Left Right | Left stick | Arrows |
 | Drift | Hold Space | A or right bumper | Drift |
-| Restart a map | R | | |
+| Restart the lap | R | | |
 | Pause | Esc | | |
 
 Where the time is:
@@ -51,15 +53,24 @@ Publish the contents of `dist/` at the root of any static HTTPS site. No build s
 
 Share result copies your best ranked time of the day and a link to the game. The link carries the UTC day and time in the fragment, so opening it sets a time to beat without altering the visitor’s attempts. On file and loopback URLs the link points to `GAME_URL` in `dist/js/main.js`. If the clipboard is blocked, a selectable text field appears instead.
 
-The clock and the daily runs are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results are unsigned. There are no accounts, and the daily track has no leaderboard.
+The clock and the five minutes are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results are unsigned. There are no accounts.
 
 ## Leaderboards
 
 Each map in the map pack has a leaderboard: every player's fastest lap. The map menu shows the record on each map and where you stand. It needs the server in `server/`, a Cloudflare Worker with a D1 database. Without a server the game plays as it always has.
 
+The daily track has two leaderboards, which start again with each day's track:
+
+| Board | What is on it |
+| --- | --- |
+| Five minutes | Each player's best lap from their five minutes. It is posted once the five minutes are used. |
+| All laps | Each player's fastest lap of the day, ranked or in free play. |
+
+A ranked lap goes on both. Both show under the day's results, and the title screen links to them before the first run. The server takes laps for a day's track on that UTC day, and for ten minutes after for a lap that began before midnight. It cannot time the five minutes: that limit is the browser's.
+
 The game tapes what the driver does on every physics tick. The server drives that tape through the same `physics.js` and times the lap itself, so a time cannot simply be made up. It can still come from a bot. The time on the board is the server's.
 
-A player is a random key kept in the browser, and a name picked when posting the first lap. Settings changes the name. Clearing site data makes a new player. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one.
+A player is a random key kept in the browser, and a name picked when posting the first lap. Settings changes the name. Clearing site data makes a new player. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one. A lap on the daily track that did not reach the server is sent the next time the game is opened that day.
 
 To try it, run `npm install` and then `npm run dev` in `server/`. That starts the Worker on http://localhost:8787 with a database on disk. A copy of the game served from localhost finds it there.
 
@@ -72,13 +83,13 @@ To deploy, with a Cloudflare account, in `server/`:
 
 Driving a tape takes about 20 ms of CPU for a 40 second lap. The Workers free plan allows 10 ms a request, so checked laps need the paid plan. To try things out on the free plan set `VERIFY` to `"off"` in `wrangler.jsonc`. The browser's time is then taken on trust, and the lap is stored as unchecked.
 
-The server carries its own copy of the tracks and the physics. After changing either, deploy the server and publish the game together. A board belongs to a map's `seed` and to `RULES` in `dist/js/replay.js`, so a changed track or driving model starts a fresh board. A game that disagrees with the server about either is told to reload. Raise `RULES` whenever the driving model changes. `node test.mjs` fails until that is done.
+The server carries its own copy of the tracks and the physics. After changing either, deploy the server and publish the game together. A board belongs to a map's `seed` and to `RULES` in `dist/js/replay.js`, so a changed track or driving model starts a fresh board. The daily boards are `daily` and `free`, with the UTC day as the seed. A game that disagrees with the server about either is told to reload. Raise `RULES` whenever the driving model changes. `node test.mjs` fails until that is done.
 
 Browsers may differ in the last digit of their arithmetic. The server allows for a lap that ends a few ticks apart, but this has only been tried in Chrome so far.
 
 ## Development
 
-Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the map pack, driving and medal checks, and `node test-flow.mjs` for launch timing, the race lifecycle and the leaderboards using a simulated DOM. The latter does not render WebGL, and runs the leaderboard server inside the test. `node server/test.mjs` checks the server by itself. None of them needs `npm install` or a Cloudflare account.
+Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the map pack, driving and medal checks, and `node test-flow.mjs` for launch timing, the race lifecycle, free play and the leaderboards using a simulated DOM. The latter does not render WebGL, and runs the leaderboard server inside the test. `node server/test.mjs` checks the server by itself. None of them needs `npm install` or a Cloudflare account.
 
 To regenerate the optional portable HTML run `npm install --no-save rolldown`, then `node bundle.mjs`. The single file embeds Three.js and the audio.
 
