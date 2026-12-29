@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#15181d">
-<title>Apex Daily — Toy car racing. One track a day, five minutes that count.</title>
+<title>Apex Drifters — Toy car racing. One track a day, five minutes that count.</title>
 <meta name="description" content="Race wind-up toy cars around the house. A new track every day, and five minutes to set your best lap.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Apex Daily">
-<meta property="og:title" content="Apex Daily: toy car racing, a new track every day">
+<meta property="og:site_name" content="Apex Drifters">
+<meta property="og:title" content="Apex Drifters: toy car racing, a new track every day">
 <meta property="og:description" content="Race wind-up toy cars around the house. You get five minutes to set your best lap.">
 <meta property="og:image" content="https://nirtusbro.github.io/apex/previews/share.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -30,7 +30,7 @@
 <svg class="wheel" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17.6" fill="#3a404a" stroke="#3a404a" stroke-width="4" stroke-dasharray="5 2.9"/><circle cx="20" cy="20" r="10.5" fill="#e4e6e9" stroke="none"/><path d="M20 20V11M20 20l8.6-2.8M20 20l5.3 7.3M20 20l-5.3 7.3M20 20l-8.6-2.8" stroke="#8d949d" stroke-width="3"/><circle cx="20" cy="20" r="2.8" fill="#fff" stroke="none"/></svg><svg class="wheel front" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17.6" fill="#3a404a" stroke="#3a404a" stroke-width="4" stroke-dasharray="5 2.9"/><circle cx="20" cy="20" r="10.5" fill="#e4e6e9" stroke="none"/><path d="M20 20V11M20 20l8.6-2.8M20 20l5.3 7.3M20 20l-5.3 7.3M20 20l-8.6-2.8" stroke="#8d949d" stroke-width="3"/><circle cx="20" cy="20" r="2.8" fill="#fff" stroke="none"/></svg>
 </div>
 <div class="tape" aria-hidden="true"><i></i></div>
-<svg class="logo" viewBox="0 0 253 40" aria-hidden="true"><use href="#logotype"/></svg>
+<svg class="logo" viewBox="0 0 300 40" aria-hidden="true"><use href="#logotype"/></svg>
 </div>
 <canvas id="scene" aria-label="Toy car race track"></canvas>
 <div id="shade"></div>
@@ -42,22 +42,24 @@
 <symbol id="help" viewBox="0 0 24 24"><path d="M8 8c0-5 8-5 8 0 0 3-4 3-4 6m0 4v.5" stroke-width="2.8"/></symbol>
 <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><g fill="currentColor" stroke="none"><circle cx="15" cy="8" r="3.2"/><circle cx="9" cy="16" r="3.2"/></g></symbol>
 <symbol id="pause" viewBox="0 0 24 24"><path d="M8 6v12m8-12v12" stroke-width="4"/></symbol>
+<symbol id="redo" viewBox="0 0 24 24"><path d="M6.5 7.5a7.5 7.5 0 1 1-2 5.5" stroke-width="3"/><path d="M3.5 3v7h7z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="right" viewBox="0 0 24 24"><path d="M8 4v16l10-8z" fill="currentColor"/></symbol>
-<symbol id="logotype" viewBox="0 0 253 40"><g transform="translate(13 3) skewX(-17)">
+<symbol id="logotype" viewBox="0 0 300 40"><g transform="translate(13 3) skewX(-17)">
 <path fill="#ff4428" d="M0 34 12 0h9L9 34zm14 0L26 0h9L23 34Z"/>
 <path fill-rule="evenodd" d="M27 34 39 0h15l8 34H50l-1-6h-9l-2 6zm16-14h5l-1.6-11ZM65 34V0h24l6 6v12l-6 6H76v10zm11-18h8V8h-8zM98 0h27v8h-16v5h14v8h-14v5h16v8H98zm29 0h12l5 9 6-9h12l-12 16 11 18h-12l-6-10-6 10h-12l12-18z"/>
-<path fill-rule="evenodd" d="M168 34V8h10l4 4v18l-4 4zm5-5h4V13h-4zm10 5 5-26h7l4 26h-5l-.6-5h-4l-1 5zm7-10h3l-1.3-11zm11-16h5v26h-5zm8 0h5v21h6v5h-11zm9 0h5l3 10 3-10h5l-5.5 16v10h-5V24z"/>
+<path fill-rule="evenodd" d="M168 34V8h10l4 4v18l-4 4zm5-5h4V13h-4zM185 34V8h10l4 4v8l-3 3 4 11h-5.2l-3.4-10H190v10zm5-15h4v-6h-4zM203 8h5v26h-5zM211 8h12v5h-7v6h6v5h-6v10h-5zM224 8h14v5h-4.5v21h-5V13H224zM240 8h12v5h-7v5.5h6v5h-6V29h7v5h-12zM255 34V8h10l4 4v8l-3 3 4 11h-5.2l-3.4-10H260v10zm5-15h4v-6h-4zM286 8v5h-9v5h5l4 4v8l-4 4h-10v-5h9v-5h-5l-4-4v-8l4-4z"/>
 </g></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
 </svg>
 <header>
-<div id="logo" aria-label="Apex Daily"><svg class="logo" viewBox="0 0 253 40" aria-hidden="true"><use href="#logotype"/></svg></div>
+<div id="logo" aria-label="Apex Drifters"><svg class="logo" viewBox="0 0 300 40" aria-hidden="true"><use href="#logotype"/></svg></div>
 <nav class="places" aria-label="Main"><button aria-current="page">Today</button><button id="pack" disabled>Map pack</button><button id="rooms" hidden disabled>Rooms</button><button id="past" hidden disabled>Archive</button><button id="today" hidden disabled>Leaderboards</button></nav>
 <div class="tools">
 <button id="audio" class="audio" aria-label="Mute sound" title="Sound"><svg><use href="#sound"/></svg></button>
 <button id="stats" aria-label="Last 30 days" title="Last 30 days"><svg><use href="#chart"/></svg></button>
 <button id="options" aria-label="Settings" title="Settings"><svg><use href="#sliders"/></svg></button>
 <button id="how" aria-label="How to play" title="How to play"><svg><use href="#help"/></svg></button>
+<button id="retry" aria-label="Restart the lap" title="Restart the lap" hidden><svg><use href="#redo"/></svg></button>
 <button id="stop" aria-label="Pause" title="Pause"><svg><use href="#pause"/></svg></button>
 </div>
 </header>
@@ -82,7 +84,7 @@
 <div id="floats" aria-hidden="true"></div>
 <div id="keys"><span><b>← →</b> Steer</span><span><b>↑</b> Gas</span><span><b>↓</b> Brake</span><span><b>Space</b> Hold to drift</span><span id="retryKey"><b>R</b> Restart</span></div>
 <div id="reel"><button id="replay-hold"><b>Space</b><span>Pause</span></button><button id="replay-rewind"><b>R</b><span>From the start</span></button><button id="replay-leave"><b>Esc</b><span>Close</span></button></div>
-<div id="touch"><div id="steer"><button data-key="ArrowLeft" aria-label="Steer left">◀</button><button data-key="ArrowRight" aria-label="Steer right">▶</button></div><div><button data-key="ArrowDown">Brake</button><button data-key="Space">Drift</button></div></div>
+<div id="touch"><div id="steer"><button data-key="ArrowLeft" aria-label="Steer left">◀</button><button data-key="ArrowRight" aria-label="Steer right">▶</button></div><div><button data-key="ArrowDown">Brake</button><button data-key="Space">Drift</button></div><div id="thumb" aria-hidden="true"><i></i><span>Drag to steer</span></div></div>
 </div>
 <dialog id="dialog"><button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button><div id="content"></div></dialog>
 <div role="status" id="toast" hidden></div>

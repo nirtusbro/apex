@@ -235,5 +235,5 @@ export const MEDALS = [
 export const medalFor = (ms, times) => ms == null ? -1 : times.findIndex(t => ms <= t);
 export function shareText(course, runs, times, url) {
   const best = bestOf(runs), icon = best === null ? '❌' : MEDALS[medalFor(best, times)]?.icon ?? '🏁';
-  return 'Apex Daily #' + roundNumber(course.day) + ' ' + icon + ' ' + fmt(best) + '\n' + url;
+  return 'Apex Drifters #' + roundNumber(course.day) + ' ' + icon + ' ' + fmt(best) + '\n' + url;
 }

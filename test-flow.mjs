@@ -241,7 +241,7 @@ assert.equal(a.dom['#today'].hidden, false); a.dom['#today'].onclick(); assert.m
 a.dom['#record'].onclick(); assert.match(html(), /Daily results/); assert.ok(html().includes('id="free"'));
 await until(() => shown().includes('Tess T'), 'the results show the daily board'); assert.ok(shown().includes(course.fmt(ranked)));
 await a.dom['#share'].onclick();
-assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard.includes('beat=' + a.get('bestOf(runs)'))); assert.ok(clipboard.includes(course.fmt(a.get('bestOf(runs)')))); assert.equal(clipboard.split('\n').length, 2); assert.match(clipboard, /^Apex Daily #1 /);
+assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard.includes('beat=' + a.get('bestOf(runs)'))); assert.ok(clipboard.includes(course.fmt(a.get('bestOf(runs)')))); assert.equal(clipboard.split('\n').length, 2); assert.match(clipboard, /^Apex Drifters #1 /);
 // The best lap also makes a challenge link, with the player's name in it. It goes through the server, which has the preview.
 a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LINKS + '/20815?by=Tess+T&beat=' + ranked); assert.equal(a.dom['#dare'].textContent, 'Challenge link copied');
 // Free play: the day's track with no limit on laps, once the five minutes are used. Nothing there changes the result.
@@ -445,6 +445,20 @@ a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(aw
   pad.onpointerdown(at(2, 200)); assert.equal(x(), 1); pad.onpointerup(at(1, 5)); assert.equal(x(), 1); pad.onpointerup(at(2, 200)); assert.ok(x() === 0); assert.equal(lit(), 'false,false');
   pad.onpointermove(at(1, 60)); assert.ok(x() === 0, 'a lifted finger does not steer');
   a.key('Escape'); a.dom['#dismiss'].onclick();
+  // Dragging instead: the middle is wherever the thumb lands, further steers harder, and turning back works at once.
+  a.dom['#options'].onclick(); a.dom['#steering'].value = 'drag'; a.dom['#steering'].onchange(); a.dom['#ok'].onclick();
+  a.dom['#thumb'].classList.toggle = () => {};
+  practise(); pad.onpointerdown(at(1, 100)); assert.ok(x() === 0); pad.onpointermove(at(1, 104)); assert.ok(x() === 0, 'a resting thumb goes straight');
+  pad.onpointermove(at(1, 125)); assert.equal(x(), .44); pad.onpointermove(at(1, 75)); assert.equal(x(), -.44); assert.equal(a.get('state'), 'grid');
+  pad.onpointermove(at(1, 300)); assert.equal(x(), 1); pad.onpointermove(at(1, 275)); assert.equal(x(), .44, 'the middle came along');
+  pad.onpointerup(at(1, 275)); assert.ok(x() === 0); pad.onpointermove(at(1, 400)); assert.ok(x() === 0);
+  // A menu lets go of the wheel.
+  pad.onpointerdown(at(1, 100)); pad.onpointermove(at(1, 200)); assert.equal(x(), 1); a.key('Escape'); assert.ok(x() === 0); a.dom['#dismiss'].onclick(); pad.onpointerup(at(1, 200));
+  a = await launch(); assert.equal(a.get('steering'), 'drag'); saved.set('apex.steering', '"toString"'); a = await launch(); assert.equal(a.get('steering'), 'arrows'); saved.delete('apex.steering'); a = await launch();
+  // The restart button does what R does.
+  practise(); assert.equal(a.dom['#retry'].hidden, false); a.dom['#retry'].onclick(); assert.equal(a.get('state'), 'grid');
+  a.key('KeyW'); a.advance(3); assert.equal(a.get('state'), 'driving'); a.dom['#retry'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('run.time'), 0);
+  a.key('Escape'); a.dom['#dismiss'].onclick();
 }
 // A challenge link opens the game on its track, says who it is from, and waits for a tap before the race.
 const arrive = (lap, more = {}) => launch({location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: new URL(challenge.gameLink(lap)).hash}, ...more});
@@ -572,4 +586,4 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   // A room that is gone says so.
   await quietly(h); now += 20 * 60000; await ROOMS.tick(); const g = await visit('#room=' + code); type(g, '#nick', 'Gil'); type(g, '#code', code); g.dom['#enter'].onclick(); await quietly(g); assert.match(page(g), /does not exist/); assert.equal(g.get('party'), null);
 }
-console.log('Passed the first visit, map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, replays, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, the archive, landscape on phones, the steering pad and multiplayer rooms.');
+console.log('Passed the first visit, map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, replays, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, the archive, landscape on phones, the steering pad, steering by dragging, the restart button and multiplayer rooms.');

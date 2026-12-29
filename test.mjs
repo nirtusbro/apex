@@ -88,7 +88,7 @@ if (!isMainThread) {
   const times = [20000, 22000, 25000, 29000];
   assert.deepEqual([20000, 21000, 29000, 29001, null].map(t => medalFor(t, times)), [0, 1, 3, -1, -1]);
   const text = shareText(generate(day), [{ms: null}, {ms: 23400, cones: '1011'}, {ms: 26000, cones: '0000'}], times, 'https://example.com');
-  assert.match(text, /^Apex Daily #1 🥈 0:23\.400\nhttps:\/\/example\.com$/u);
+  assert.match(text, /^Apex Drifters #1 🥈 0:23\.400\nhttps:\/\/example\.com$/u);
   assert.match(shareText(generate(day), [{ms: null}], times, ''), /DNF/);
 
   // The place changes every day, visits all seven in a week, and never touches the shape of the track.

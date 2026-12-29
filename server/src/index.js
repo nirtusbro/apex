@@ -149,7 +149,7 @@ async function enterRoom(request, env, text) {
 async function route(request, env) {
   const url = new URL(request.url), {pathname} = url, post = request.method === 'POST', get = request.method === 'GET';
   if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
-  if (get && pathname === '/') return json({game: 'Apex Daily', rules: RULES, checks: env.VERIFY !== 'off'});
+  if (get && pathname === '/') return json({game: 'Apex Drifters', rules: RULES, checks: env.VERIFY !== 'off'});
   const dared = pathname.match(/^\/c\/([a-z0-9]{1,24})$/)?.[1];
   if (dared && (get || request.method === 'HEAD')) return challenge(dared, url.searchParams);
   const map = pathname.match(/^\/v1\/boards\/([^/]+)$/)?.[1];

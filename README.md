@@ -1,4 +1,4 @@
-# Apex Daily
+# Apex Drifters
 
 Wind-up toy car racing around the house: a daily time trial, and a map pack that is always open. Each day's track is laid out somewhere different around the house: bathroom floor, kitchen floor, dining table, study desk, playroom carpet, garage workbench or garden patio. All seven come up every seven days, in a shuffled order. Track and place are both generated from the date.
 
@@ -55,10 +55,12 @@ A race in a room does not pause, and laps there count on no leaderboard. In a ra
 | --- | --- | --- | --- |
 | Gas | W / Up | Right trigger | Automatic |
 | Brake, reverse | S / Down | Left trigger | Brake |
-| Steer | A D / Left Right | Left stick | Arrows. Slide between them without lifting |
+| Steer | A D / Left Right | Left stick | Arrows, or drag |
 | Drift | Hold Space | A or right bumper | Drift |
-| Restart the lap | R | | |
+| Restart the lap | R | | Restart button, next to Pause |
 | Pause | Esc | | Pause button |
+
+There are two ways to steer by touch, and Settings has the choice. With **Arrows** the thumb can slide from one to the other without lifting. With **Drag** it goes down anywhere on that side of the screen, and the further it slides the harder the car turns, like the stick of a gamepad.
 
 On Android a race goes full screen and stays in landscape until you leave it. iPhones do not let a page do that, so turn the phone yourself.
 
@@ -79,9 +81,12 @@ The place never affects the handling.
 - **Ghosts.** Your best lap, the next medal, both or none. The gap shown at each split is to your best lap, or to the medal if only that ghost is on.
 - **Camera shake.** The jolt on hits and landings. It starts off if your device asks for reduced motion.
 - **Graphics.** Smoother draws fewer pixels and coarser shadows, for a phone or laptop that cannot keep up.
+- **Touch steering.** Arrows, which are the default, or Drag. Only shown on touchscreens.
 - **Steer on the right.** Swaps the sides of the touch buttons. Only shown on screens that have them.
 
 Bronze, silver, gold and the hidden Apex medal come from a bot that drives the day's circuit through the same physics while the title screen is open. The maps get their medal times the same way. You race the bot's ghost for the next medal, plus your own best lap in cyan.
+
+The game was called Apex Daily until 29 December 2026. The addresses, the Cloudflare projects and the `apex.` keys in the browser's storage keep their old names, so that links, leaderboards and saved laps go on working.
 
 ## Host
 

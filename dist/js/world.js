@@ -138,8 +138,8 @@ function layOut(scene, course, look) {
   }
   const brand = tex(1024, 96, (ctx, w, h) => {
     ctx.fillStyle = look.accent; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#fff';
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 8; i++) if ((i + j) % 2) { ctx.fillRect(i * 32, j * 32, 32, 32); ctx.fillRect(w - 256 + i * 32, j * 32, 32, 32); }
-    ctx.textAlign = 'center'; ctx.font = 'italic 900 68px Arial'; ctx.fillText('APEX DAILY', 512, 72);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) if ((i + j) % 2) { ctx.fillRect(i * 32, j * 32, 32, 32); ctx.fillRect(w - 192 + i * 32, j * 32, 32, 32); }
+    ctx.textAlign = 'center'; ctx.font = 'italic 900 68px Arial'; ctx.fillText('APEX DRIFTERS', 512, 72, 600);
   });
   const post = look.post(new Model());
   for (const s of [-1, 1]) { const g = post.group(); g.position.set(s * (5.5 + extra), 0, 0); scene.add(g); }

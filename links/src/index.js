@@ -25,7 +25,7 @@ async function picture(env, {place, words}) {
 function page(origin, lap, {title, about}) {
   const tag = (key, value, by = 'property') => '<meta ' + by + '="' + key + '" content="' + esc(value) + '">\n', ask = '?' + query(lap);
   return new Response('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + esc(title) + '</title>\n' +
-    tag('robots', 'noindex', 'name') + tag('description', about, 'name') + tag('theme-color', '#ff4532', 'name') + tag('og:type', 'website') + tag('og:site_name', 'Apex Daily') + tag('og:title', title) + tag('og:description', about) +
+    tag('robots', 'noindex', 'name') + tag('description', about, 'name') + tag('theme-color', '#ff4532', 'name') + tag('og:type', 'website') + tag('og:site_name', 'Apex Drifters') + tag('og:title', title) + tag('og:description', about) +
     tag('og:url', origin + '/' + lap.id + ask) + tag('og:image', origin + '/' + lap.id + '.jpg' + ask) + tag('og:image:type', 'image/jpeg') + tag('og:image:width', WIDTH) + tag('og:image:height', HEIGHT) + tag('og:image:alt', title) + tag('twitter:card', 'summary_large_image', 'name') +
     '<style>body{margin:0;min-height:100vh;display:grid;place-content:center;background:#15181d;font:600 1.25rem/1.4 sans-serif;text-align:center}a{color:#fff}</style>\n</head>\n' +
     '<body><a id="go" href="' + esc(gameLink(lap)) + '">' + esc(title) + '</a><script>location.replace(document.getElementById("go").href)</script></body></html>',

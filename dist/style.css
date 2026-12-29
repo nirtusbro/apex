@@ -21,7 +21,7 @@ h1,h2,h3,p{margin:0}
    moving part is an element of its own that only changes its transform, which keeps it going. */
 #loader{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(38rem 26rem at 50% 44%,#2b313b,var(--ink));transition:opacity .5s,display .5s allow-discrete}
 #loader[hidden]{opacity:0}
-#loader .logo{width:11rem;margin-top:2.6rem}
+#loader .logo{width:13rem;margin-top:2.6rem}
 .toy{position:relative;z-index:1;width:18rem;aspect-ratio:200/88}
 .toy svg{position:absolute;height:auto;will-change:transform}
 .toy .shell{width:100%;left:0;top:0;animation:rattle .34s ease-in-out infinite alternate}
@@ -40,7 +40,7 @@ background:linear-gradient(#0000 86%,#0003 0),repeating-linear-gradient(90deg,#d
 header{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 body>header{position:absolute;top:max(env(safe-area-inset-top),1.75rem);left:var(--pad);right:var(--pad);z-index:2;pointer-events:none}
 body>header>*{pointer-events:auto}
-.logo{width:12.875rem;height:auto;fill:currentColor;stroke:none}
+.logo{width:15.25rem;height:auto;fill:currentColor;stroke:none}
 .places{display:flex;gap:.55rem;text-shadow:0 2px 6px #080d16}
 .places button{height:3.25rem;position:relative;padding:0 1.15rem;color:#e3e6ea;font-weight:600;font-size:1.125rem;white-space:nowrap;text-shadow:inherit}
 .places button:hover,.places [aria-current]{color:#fff}
@@ -165,9 +165,9 @@ body.driving:not(.moving) #shade{background:radial-gradient(26rem 12rem at 0 0,#
 #floats{inset:0;overflow:hidden}
 #floats b{position:absolute;translate:-50% -50%;font:italic 700 1.6rem/1 var(--tall);white-space:nowrap;animation:float 1s both ease-out}
 @keyframes float{0%{opacity:0;transform:translateY(10px)}12%,45%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-44px)}}
-#touch{display:none}#stop{display:none}
+#touch,#stop,#retry,#touch>#thumb{display:none}
 /* Steering on the right. Drift stays on the outside, under the thumb. */
-.swapped #touch,.swapped #touch>div:last-child{flex-direction:row-reverse}
+.swapped #touch,.swapped #steer+div{flex-direction:row-reverse}
 #toast{position:absolute;left:50%;top:13%;transform:translateX(-50%);background:var(--ink);padding:.7rem 1rem;border-radius:var(--r);z-index:5}
 
 /* Dialogs. Everything behind one is put away, so only the room shows through. */
@@ -310,7 +310,7 @@ dialog.page{width:100vw;height:100dvh;max-height:none;margin:0;border-radius:0;b
 #goals h3{font-size:1.44rem;line-height:1.2}.goal{display:flex;align-items:center;gap:.625rem;min-height:2.4rem;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.goal b{font-weight:600}.goal span:last-child{margin-left:auto;font-size:.9375rem;color:var(--mute)}
 
 @media(max-width:1180px){#keys{font-size:.8rem;gap:.8rem}#keys b{font-size:.78rem;padding:.1rem .35rem}}
-@media(max-width:1000px){#keys{display:none}.logo{width:9.5rem}.places button{padding:3px .8rem 0;font-size:1rem}}
+@media(max-width:1000px){#keys{display:none}.logo{width:11.25rem}.places button{padding:3px .8rem 0;font-size:1rem}}
 
 .map-bathroom{--preview:url("./previews/map-bathroom.webp")}
 .map-kitchen{--preview:url("./previews/map-kitchen.webp")}
@@ -448,11 +448,11 @@ dialog.solo{width:min(39rem,94vw)}
 .cols .spot{grid-template-columns:auto 1fr;gap:0 .875rem;padding:.75rem 1.125rem}.cols .rank{font-size:3.2rem;grid-row:1/3}.cols .of{display:none}.cols .time{all:unset;font-weight:600;align-self:end;line-height:1.35}.cols .gapto{grid-column:2;margin:0;color:var(--dim);align-self:start}
 }
 @media(pointer:coarse),(max-width:800px){
-#keys{display:none}.driving #stop{display:inline-flex}
+#keys{display:none}.driving #stop,.driving.moving:not(.replay) #retry:not([hidden]){display:inline-flex}
 #touch{display:flex;justify-content:space-between;align-items:flex-end;bottom:max(1.25rem,env(safe-area-inset-bottom));left:4%;right:4%}
-#touch>div{display:flex;gap:.625rem}
+#touch>div{display:flex;align-items:flex-end;gap:.625rem}
 #touch button{width:clamp(63px,11vw,94px);height:88px;border-radius:6px;background:#11141973;border:1px solid #ffffff59;font:700 1.56rem/1 var(--tall);touch-action:none}
-#touch button[data-key=Space]{width:clamp(88px,15vw,124px);background:#db2f17b3}#touch button.active{opacity:.6}
+#touch button[data-key=Space]{width:clamp(100px,17vw,148px);background:#db2f17b3}#touch button[data-key=ArrowDown]{width:52px;height:52px}#touch button.active{opacity:.6}
 /* The arrows, with room around them that counts as a press. The room stops short of Brake. */
 #steer{position:relative;touch-action:none}#steer::before{content:"";position:absolute;inset:-30px -8px -40px -60px}
 #touch #steer button{width:min(104px,(92vw - 183px)/2);font-family:var(--body);font-size:1.6rem}
@@ -466,7 +466,7 @@ dialog.solo{width:min(39rem,94vw)}
 @media(max-width:899px) and (orientation:portrait){
 html{font-size:clamp(14px,4.1vw,20px)}:root{--pad:1rem;--edge:.75rem;--title:5.125rem}
 #shade{background:linear-gradient(#111419db,#11141999 24%,#11141900 42%)}
-body>header{top:max(1.25rem,env(safe-area-inset-top))}.logo{width:7.75rem}.tools button{width:2.75rem;height:2.75rem}
+body>header{top:max(1.25rem,env(safe-area-inset-top))}.logo{width:9.2rem}.tools button{width:2.75rem;height:2.75rem}
 /* The places move to the bottom, in reach of a thumb. */
 .places{position:fixed;left:.75rem;right:.75rem;bottom:max(.875rem,env(safe-area-inset-bottom));padding:5px;gap:2px;z-index:3;background:var(--ink)}
 .places button{flex:1 1 auto;height:3.125rem;padding:0 .3rem;border:0;border-radius:var(--r);font-size:.9375rem}.places [aria-current]{background:#fff;color:var(--ink)}
@@ -486,7 +486,7 @@ main{left:0;right:0;top:5.75rem;bottom:5.75rem;width:auto;max-width:none;padding
 /* A phone on its side */
 @media(max-height:570px) and (orientation:landscape){
 html{font-size:clamp(13px,4.1vh,18px)}:root{--pad:max(1.75rem,env(safe-area-inset-left));--edge:max(1.75rem,env(safe-area-inset-left),env(safe-area-inset-right));--title:4.6rem}
-body>header{top:.875rem}.logo{width:8.4rem}.places button{height:2.75rem;font-size:.9375rem;padding:3px .75rem 0}.tools button{width:2.75rem;height:2.75rem}.page #content{padding-top:.875rem;padding-bottom:1rem}
+body>header{top:.875rem}.logo{width:9.95rem}.places button{height:2.75rem;font-size:.9375rem;padding:3px .75rem 0}.tools button{width:2.75rem;height:2.75rem}.page #content{padding-top:.875rem;padding-bottom:1rem}
 main{top:4.6rem;gap:.5rem;width:30rem}#event{font-size:.9375rem}#yours{width:25.5rem;margin:0}#spot i{display:none}#sofar{margin-bottom:.4rem;min-height:0}#mine b{font-size:1.6rem}
 #medals{min-height:3.5rem}.ladder b{font-size:1.4rem;margin-top:.2rem}.ladder>div{padding-top:.4rem}
 .cta .primary{min-height:3.4rem;font-size:1.6rem;padding:0 1.4rem}#attempts{padding:0 1rem;gap:.35rem .5rem}#attempts b{font-size:1.5rem}#attempts span{font-size:.875rem}
@@ -498,11 +498,11 @@ main{top:4.6rem;gap:.5rem;width:30rem}#event{font-size:.9375rem}#yours{width:25.
 .boards .rail{margin-bottom:-.25rem}
 }
 @media(max-height:570px) and (orientation:landscape) and (pointer:coarse){
-#touch{left:max(4%,env(safe-area-inset-left));right:max(4%,env(safe-area-inset-right))}#touch #steer button{width:104px;height:92px}#touch button{height:92px;width:92px}#touch button[data-key=Space]{width:124px}
+#touch{left:max(4%,env(safe-area-inset-left));right:max(4%,env(safe-area-inset-right))}#touch #steer button{width:104px;height:92px}#touch button[data-key=Space]{width:148px;height:100px}#touch button[data-key=ArrowDown]{width:60px;height:52px}
 #speed{left:50%;transform:translateX(-50%);bottom:1.25rem}
 .driving #route{top:4.3rem;bottom:auto}.driving #map{--w:6.6rem;--most:30vw}.driving #resize,.slider:has(#mapSize) small{display:none}
 }
-@media(max-height:570px) and (max-width:760px) and (orientation:landscape){.logo{width:6.6rem}.places button{padding:3px .5rem 0;font-size:.875rem}main{width:25rem}#yours{width:24rem}.cta .primary{padding:0 1rem}#paint button{width:2.3rem;height:2.3rem}}
+@media(max-height:570px) and (max-width:760px) and (orientation:landscape){.logo{width:7.8rem}.places button{padding:3px .5rem 0;font-size:.875rem}main{width:25rem}#yours{width:24rem}.cta .primary{padding:0 1rem}#paint button{width:2.3rem;height:2.3rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}#delta.show{animation:none;opacity:1}}
 
 /* Ensure tall title lettering and the persistent car picker never overlap. */
@@ -639,6 +639,7 @@ main{top:4.6rem;gap:.5rem;width:30rem}#event{font-size:.9375rem}#yours{width:25.
 @media(pointer:coarse),(max-width:800px){
  #touch button,#touch button[data-key=Space]{border-radius:.88rem;font:400 1.6rem/1 var(--display);text-transform:uppercase;background:#11161d72;text-shadow:0 2px 5px #0009}
  #touch button[data-key=Space]{background:#f33c24b5;font-size:1.9rem}
+ #touch button[data-key=ArrowDown]{font-size:.95rem;border-color:#ffffff38}
  #touch #steer button{font:700 0/1 var(--body)}
  #steer button::after{content:"";width:1.25rem;height:1.25rem;border:solid white;border-width:4px 4px 0 0;transform:rotate(45deg);filter:drop-shadow(0 1px 3px #0007)}
  #steer button:first-child::after{transform:rotate(-135deg)}
@@ -661,6 +662,7 @@ main{top:4.6rem;gap:.5rem;width:30rem}#event{font-size:.9375rem}#yours{width:25.
  #attempts span{font-size:.78rem}
  #car{display:none}
 }
+@media(max-height:570px) and (max-width:700px) and (orientation:landscape){body>header{gap:.5rem}.logo{width:6.6rem}.places{gap:.1rem}.places button{padding:3px .3rem 0}}
 @media(max-height:370px) and (orientation:landscape){
  .tools button{width:2.2rem;height:2.2rem}
  .places button{height:2.3rem}
@@ -747,3 +749,19 @@ body:has(dialog[open]) .pin{visibility:hidden}
 .kv .text{padding:0;margin-top:.35rem;min-height:1.75rem;font-size:.9375rem}
 @media(pointer:coarse),(max-width:800px){#reel b{display:none}#reel{bottom:max(1rem,env(safe-area-inset-bottom))}.driving.replay #speed{bottom:max(4.4rem,calc(env(safe-area-inset-bottom) + 3.4rem))}}
 @media(max-height:570px) and (orientation:landscape) and (pointer:coarse){.driving.replay #speed{left:max(4%,env(safe-area-inset-left));bottom:1.25rem;transform:none}}
+/* Steering by dragging. That whole side of the screen takes the thumb, and a thin line shows how far it has gone.
+   The line waits on the grid to say what to do, and once the car moves it is only there under a thumb. */
+@media(pointer:coarse),(max-width:800px){
+.drag-steer #touch{left:0;right:0;bottom:0;padding:0 max(4%,env(safe-area-inset-right)) max(1.25rem,env(safe-area-inset-bottom)) max(4%,env(safe-area-inset-left))}
+.drag-steer #steer{position:absolute;left:0;bottom:0;width:48%;height:60dvh}.drag-steer.swapped #steer{left:auto;right:0}
+.drag-steer #steer::before,.drag-steer #steer button{display:none}
+.drag-steer #steer+div{margin-left:auto}.drag-steer.swapped #steer+div{margin:0 auto 0 0}
+.drag-steer #touch>#thumb{display:block;position:absolute;left:calc(max(4%,env(safe-area-inset-left)) + 80px);bottom:calc(max(1.25rem,env(safe-area-inset-bottom)) + 44px);width:0;height:0;pointer-events:none;transition:opacity .15s}
+.drag-steer.swapped #touch>#thumb:not(.on){left:auto;right:calc(max(4%,env(safe-area-inset-right)) + 80px)}
+.drag-steer #touch>#thumb.on{left:var(--x);right:auto;bottom:calc(100dvh - var(--y))}
+#thumb::before{content:"";position:absolute;left:-50px;width:100px;top:-1.5px;height:3px;border-radius:2px;background:#ffffffb3;box-shadow:0 1px 4px #000a}
+#thumb i{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;border:2px solid #fff;background:#11161d72;box-shadow:0 1px 5px #0008}
+#thumb.on i{transform:translateX(var(--off,0))}
+#thumb span{position:absolute;top:28px;left:0;transform:translateX(-50%);white-space:nowrap;font-size:.875rem;font-weight:600}
+#thumb.on span,.moving #thumb span{display:none}.moving #thumb:not(.on){opacity:0}
+}

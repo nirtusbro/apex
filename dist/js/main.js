@@ -118,7 +118,7 @@ garage.forEach(([name,c],i)=>{
 });
 choose(0);$('#paint').append(carName);
 const modal=$('#dialog'),content=$('#content'),keys=new Set();
-const storageKey='apex.v3.'+day,mutedKey='apex.muted',volumeKey='apex.volume',fovKey='apex.fov',mapKey='apex.map',chaseKey='apex.ghosts',shakeKey='apex.shake',looksKey='apex.graphics',swapKey='apex.swap';
+const storageKey='apex.v3.'+day,mutedKey='apex.muted',volumeKey='apex.volume',fovKey='apex.fov',mapKey='apex.map',chaseKey='apex.ghosts',shakeKey='apex.shake',looksKey='apex.graphics',swapKey='apex.swap',steeringKey='apex.steering';
 const memory={};
 let persistent=true;
 try{localStorage.setItem("apex.storageCheck","1");localStorage.removeItem("apex.storageCheck")}catch{persistent=false}
@@ -161,7 +161,15 @@ if(!Object.hasOwn(LOOKS,looks))looks='sharp';
 let swap=load(swapKey,false)===true;
 const swapTouch=()=>document.body.classList[swap?'add':'remove']('swapped');
 swapTouch();
-const picker=(id,label,list,value,about)=>'<label class="slider"><span>'+label+'</span><select id="'+id+'">'+Object.entries(list).map(([key,name])=>'<option value="'+key+'"'+(key===value?' selected':'')+'>'+name+'</option>').join('')+'</select>'+note(about)+'</label>';
+// Touch steering: two arrows, or a thumb that drags. The further it goes from where it came down, the harder the car turns.
+const STEERING={arrows:'Arrows',drag:'Drag'};
+let steering=load(steeringKey,'arrows');
+if(!Object.hasOwn(STEERING,steering))steering='arrows';
+// How far the dragging thumb steers, from -1 to 1. Null while there is no such thumb.
+let pull=null;
+const steerTouch=()=>{pull=null;document.body.classList[steering==='drag'?'add':'remove']('drag-steer')};
+steerTouch();
+const picker=(id,label,list,value,about,look='')=>'<label class="slider'+look+'"><span>'+label+'</span><select id="'+id+'">'+Object.entries(list).map(([key,name])=>'<option value="'+key+'"'+(key===value?' selected':'')+'>'+name+'</option>').join('')+'</select>'+note(about)+'</label>';
 const toggle=(id,label,on,about,look='')=>'<label class="slider switch'+look+'"><span>'+label+'<input type="checkbox" role="switch" id="'+id+'"'+(on?' checked':'')+'></span>'+note(about)+'</label>';
 // The controls of the settings and the pause menu. The pause menu is a long one, so there they go without their notes.
 const slider=(id,label,text,{min,max,step=1},value,about)=>'<label class="slider"><span>'+label+'<output id="'+id+'Value">'+text+'</output></span><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'">'+note(about)+'</label>';
@@ -172,6 +180,7 @@ const controls=notes=>'<div class="knobs">'+slider('volume','Volume',volumeText(
   picker('chase','Ghosts',CHASE,chase,notes&&'The cars you race against.')+
   picker('looks','Graphics',LOOKS,looks,notes&&'Smoother runs faster.')+
   toggle('shake','Camera shake',shake,notes&&'Hits and landings.')+
+  picker('steering','Touch steering',STEERING,steering,notes&&'With Drag, put your thumb anywhere on that side and slide it. The further, the harder the turn.',' touch-only')+
   toggle('swap','Steer on the right',swap,notes&&'Swaps the sides of the touch buttons.',' touch-only')+'</div>';
 function bindControls(){
   const bind=(id,text,input,change)=>{const el=$('#'+id);el.oninput=()=>{input(Number(el.value));$('#'+id+'Value').textContent=text()};el.onchange=change;return el};
@@ -185,6 +194,7 @@ function bindControls(){
   $('#chase').onchange=()=>{chase=$('#chase').value;save(chaseKey,chase)};
   $('#shake').onchange=()=>{shake=$('#shake').checked;save(shakeKey,shake)};
   $('#looks').onchange=()=>{looks=$('#looks').value;save(looksKey,looks);game?.detail(looks==='sharp')};
+  $('#steering').onchange=()=>{steering=$('#steering').value;save(steeringKey,steering);steerTouch()};
   $('#swap').onchange=()=>{swap=$('#swap').checked;save(swapKey,swap);swapTouch()};
 }
 // Android can hold the page in landscape, but only in full screen and only from a tap. iPhones cannot, so they are left alone.
@@ -230,7 +240,7 @@ grip.onkeydown=e=>{
 // The dialog holds a small window, or with the look `page` a menu as big as the screen. `reopen` shows the menu that is open again.
 let onClose=()=>{},reopen=null;
 function show(html,close=()=>{},look=''){
-  keys.clear();modal.className=look;content.innerHTML=html;onClose=close;reopen=redraw=null;content.scrollTop=0;
+  keys.clear();pull=null;modal.className=look;content.innerHTML=html;onClose=close;reopen=redraw=null;content.scrollTop=0;
   if(!modal.open)modal.showModal();
   content.querySelector?.('.primary')?.focus({preventScroll:true});
 }
@@ -240,7 +250,7 @@ const head=(title,sub='')=>'<div class="head"><h2>'+title+'</h2>'+(sub?'<p>'+sub
 // A menu has the same bar across the top as the title screen. Its buttons say where they go in `data-do`.
 function page(on,body,again){
   const place=(to,label)=>'<button data-do="'+to+'"'+(to===on?' aria-current="page"':'')+'>'+label+'</button>',tool=(to,label,look)=>'<button data-do="'+to+'" aria-label="'+label+'" title="'+label+'"'+(to==='audio'?' class="audio"':'')+'>'+icon(look)+'</button>';
-  show('<header><svg class="logo" viewBox="0 0 253 40" aria-hidden="true"><use href="#logotype"/></svg><nav class="places" aria-label="Main">'+place('home','Today')+place('pack','Map pack')+(online?place('rooms',roomsLabel()):'')+(day>LAUNCH?place('past','Archive'):'')+(online?place('today','Leaderboards'):'')+'</nav>'+
+  show('<header><svg class="logo" viewBox="0 0 300 40" aria-hidden="true"><use href="#logotype"/></svg><nav class="places" aria-label="Main">'+place('home','Today')+place('pack','Map pack')+(online?place('rooms',roomsLabel()):'')+(day>LAUNCH?place('past','Archive'):'')+(online?place('today','Leaderboards'):'')+'</nav>'+
     '<div class="tools">'+tool('audio',muted?'Enable sound':'Mute sound',muted?'mute':'sound')+tool('stats','Last 30 days','chart')+tool('options','Settings','sliders')+tool('how','How to play','help')+'</div></header>'+body,()=>{},'page');
   reopen=again;
 }
@@ -415,7 +425,7 @@ function grid(next=mode){
   state='grid';keys.clear();pressedAt=null;accum=0;game.reset();
   $('#race').hidden=false;document.body.classList.add('driving');document.body.classList.remove('moving');
   // Show the controls on the grid, then clear them when the car starts moving.
-  $('#retryKey').hidden=false;
+  $('#retryKey').hidden=$('#retry').hidden=false;
   clockUI(true);lineUp();
   $('#prompt').textContent=touch||matchMedia('(pointer: coarse)').matches?'Tap Drift to start':'Press ↑ or W to start';
   $('#prompt').classList.add('hint');
@@ -798,7 +808,7 @@ function raceUp(r,key){
   mode='room';state='grid';keys.clear();pressedAt=null;accum=0;rivals=[];run=shown=new Run(course);last=null;
   $('#race').hidden=false;document.body.classList.add('driving');document.body.classList.remove('moving');
   $('#prompt').textContent=next.name;$('#prompt').classList.add('hint');$('#hint').textContent='Loading…';
-  $('#lights').hidden=$('#retryKey').hidden=true;$('#delta').className='';$('#floats').innerHTML=$('#tags').innerHTML='';
+  $('#lights').hidden=$('#retryKey').hidden=$('#retry').hidden=true;$('#delta').className='';$('#floats').innerHTML=$('#tags').innerHTML='';
   $('#best').innerHTML='<span>'+next.name+'</span>'+(rules.mode==='race'?'':'<span>'+modeName(rules.mode)+'</span>')+(mine.of>1?'<span>Race <b>'+mine.race+' of '+mine.of+'</b></span>':'');
   setTimeout(()=>{
     if(heat!==mine||!racing())return;
@@ -1254,7 +1264,7 @@ $('#how').onclick=()=>{
     tip(ring(168),'Watch the clock','It runs only while you drive. A lap begun in time still counts. After that the track stays open for free play.')+
     '<p class="fine"><b>The map pack</b> has six maps that never change, and <b>the archive</b> every daily track so far. Drive them as often as you like. Your laps are stored in this browser.</p></div><div>'+
     row('Gas','↑','W')+row('Brake','↓','S')+row('Steer','← →','A D')+row('Drift','Hold Space')+row('Restart the lap','R')+row('Pause','Esc')+
-    '<p class="fine">Stay out of the '+daily.setting.slow+': it slows you down, and hitting the '+daily.setting.barrier+' hard loses your boost. Gamepads work too: triggers for gas and brake, A to drift. On touchscreens the gas is automatic.</p><button class="primary" id="ok">Got it</button></div></div>',()=>{},'guide');
+    '<p class="fine">Stay out of the '+daily.setting.slow+': it slows you down, and hitting the '+daily.setting.barrier+' hard loses your boost. Gamepads work too: triggers for gas and brake, A to drift. On touchscreens the gas is automatic, and Settings has a choice of arrows or dragging to steer.</p><button class="primary" id="ok">Got it</button></div></div>',()=>{},'guide');
   $('#ok').onclick=hide;
 };
 // Shows the grid through the racing camera, with the map where it is in a race, so the controls have something to change.
@@ -1299,6 +1309,15 @@ function press(k,button=false){
   if(!gas||!fresh)return;
   if(state==='grid')start();else gasPressed();
 }
+// Back to the grid for another go. False when there is nothing to restart, or no time left to do it in.
+function retry(){
+  if(mode==='room'||mode==='race'&&clockLeft()<=0||!(modal.open?$('#again')||$('#restart'):['driving','lights','finished'].includes(state)))return false;
+  // Going again before the results are up must not keep the lap just driven from the server.
+  if(online&&pending)send(track).catch(()=>{});
+  onClose=()=>{};if(modal.open)modal.close();pending=null;grid(mode);
+  return true;
+}
+$('#retry').onclick=retry;
 const drivingKeys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space'];
 addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
@@ -1310,11 +1329,7 @@ addEventListener('keydown',e=>{
     e.preventDefault();if(!e.repeat)act();
     return;
   }
-  if(e.code==='KeyR'&&!e.repeat&&mode!=='room'&&(mode!=='race'||clockLeft()>0)&&(modal.open?$('#again')||$('#restart'):['driving','lights','finished'].includes(state))){
-    // Going again before the results are up must not keep the lap just driven from the server.
-    if(online&&pending)send(track).catch(()=>{});
-    onClose=()=>{};if(modal.open)modal.close();pending=null;grid(mode);return;
-  }
+  if(e.code==='KeyR'&&!e.repeat&&retry())return;
   // A key still held from driving must not press the button that just took focus.
   if(modal.open){if(e.repeat&&(e.code==='Space'||e.code==='Enter'))e.preventDefault();return}
   // Without preventDefault the same Escape press goes on to close the menu it just opened.
@@ -1325,7 +1340,21 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code));
 // The two arrows are one pad, so a thumb can slide between them or land just beside them. The newest finger steers.
 const pad=$('#steer'),thumbs=new Map();
+// Dragging needs no arrows. Full lock is REACH pixels from the middle, which starts under the thumb and is towed along
+// beyond that, so that turning back works at once. SLACK keeps a resting thumb straight.
+const REACH=50,SLACK=5,middles=new Map(),mark=$('#thumb');
+function tow(){
+  const [id,x]=[...thumbs].at(-1)??[],held=id!=null;
+  mark.classList.toggle('on',held);
+  if(!held){pull=null;return}
+  let {from,y}=middles.get(id);
+  from=Math.min(x+REACH,Math.max(x-REACH,from));middles.set(id,{from,y});
+  const off=x-from;
+  pull=Math.sign(off)*Math.max(0,Math.abs(off)-SLACK)/(REACH-SLACK);touch=true;
+  for(const [k,v] of [['--x',from],['--y',y],['--off',off]])mark.style.setProperty(k,v+'px');
+}
 function aim(){
+  if(steering==='drag')return tow();
   const x=[...thumbs.values()].at(-1),{left,width}=pad.getBoundingClientRect(),way=x==null?null:x<left+width/2?'ArrowLeft':'ArrowRight';
   for(const arrow of pad.children){
     const k=arrow.dataset.key,on=k===way;
@@ -1333,9 +1362,9 @@ function aim(){
     if(!on)keys.delete(k);else if(!keys.has(k))press(k,true);
   }
 }
-pad.onpointerdown=e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);thumbs.set(e.pointerId,e.clientX);aim()};
+pad.onpointerdown=e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);thumbs.set(e.pointerId,e.clientX);middles.set(e.pointerId,{from:e.clientX,y:e.clientY});aim()};
 pad.onpointermove=e=>{if(thumbs.has(e.pointerId)){thumbs.set(e.pointerId,e.clientX);aim()}};
-pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>{if(thumbs.delete(e.pointerId))aim()};
+pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>{middles.delete(e.pointerId);if(thumbs.delete(e.pointerId))aim()};
 pad.oncontextmenu=e=>e.preventDefault();
 for(const button of document.querySelectorAll('#touch [data-key]:not(#steer *)')){
   const k=button.dataset.key;
@@ -1345,7 +1374,7 @@ for(const button of document.querySelectorAll('#touch [data-key]:not(#steer *)')
 }
 // A race in a room goes on without whoever looks away.
 const alone=()=>mode!=='room'&&(state==='driving'||state==='lights');
-addEventListener('blur',()=>{keys.clear();if(alone())pause()});
+addEventListener('blur',()=>{keys.clear();pull=null;if(alone())pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&alone())pause();if(document.hidden&&reel)hold(true);if(!document.hidden)party?.wake()});
 addEventListener('storage',e=>{if(state==='home'&&e.key===storageKey)homeUI()});
 addEventListener('pagehide',()=>keep(null,false));
@@ -1353,6 +1382,7 @@ let padHeld=false;
 function readInput(){
   const has=(...k)=>k.some(x=>keys.has(x));
   let x=Number(has('ArrowRight','KeyD'))-Number(has('ArrowLeft','KeyA')),brake=Number(has('ArrowDown','KeyS')),gas=Number(has('ArrowUp','KeyW')),slide=has('Space');
+  if(pull!=null)x=pull;
   const pad=navigator.getGamepads?.()?.find?.(Boolean);
   if(pad){
     const axis=pad.axes[0]||0,rt=pad.buttons[7]?.value||0,lt=pad.buttons[6]?.value||0;
@@ -1430,7 +1460,7 @@ function step(dt){
   if(activeId){
     if(Math.floor(run.time)>kept){kept=Math.floor(run.time);keep(null,false)}
     // The clock has run out. This lap may still be finished.
-    if(flagged==null&&spent+run.time>=SESSION){flagged=run.time;$('#hint').textContent='Time is up. Finish this lap: it still counts.';$('#retryKey').hidden=true;sfx?.go()}
+    if(flagged==null&&spent+run.time>=SESSION){flagged=run.time;$('#hint').textContent='Time is up. Finish this lap: it still counts.';$('#retryKey').hidden=$('#retry').hidden=true;sfx?.go()}
     else if(flagged!=null&&run.time>flagged+4){flagged=Infinity;$('#hint').textContent=''}
   }
   if(room&&!run.finished)report();
