@@ -27,7 +27,7 @@ Once the five minutes are used, the day's track opens for **free play**: as many
 
 **Watch your best lap** plays your fastest lap on a track again. It is in the results of a lap, above each board under Leaderboards, and as Watch it on a past day in the archive. Space holds it, R starts it again and Esc closes it, or use the buttons at the bottom. A lap saved since replays were added is driven again from its tape, so its boosts, slides and knocks are all there. An older best lap is shown from its ghost, which only recorded where the car was, so boosts and wall hits are missing. Nothing in a replay is saved or sent.
 
-**Rooms** are for racing friends live, two to six at a time. Whoever makes a room picks the mode, the maps and the rules, and sends the others its link or its five letters. The maps are driven one after another, with points for each place, and whoever came last starts the next one at the front.
+**Rooms** are for racing others live, two to six at a time. Whoever makes a room picks the mode, the maps and the rules. The Rooms page lists every room with someone in it, and anyone can join from there. The link or the five letters of a room work too. The maps are driven one after another, with points for each place, and whoever came last starts the next one at the front.
 
 | Mode | Who wins |
 | --- | --- |
@@ -36,7 +36,7 @@ Once the five minutes are used, the day's track opens for **free play**: as many
 | Knockout | The last one left. Whoever finishes a lap last is out, every lap. |
 | Drift contest | The most points for sliding in one to five minutes. Fast and long slides score more, and hitting a wall loses the one in progress. |
 
-A room can have a password. The host sets it when making the room, or later in the lobby, and can take it off again. The invite link does not contain it. Whoever already has a seat stays in.
+A room can have a password. The host sets it when making the room, or later in the lobby, and can take it off again. The room is still in the list, marked as having one. The invite link does not contain it. Whoever already has a seat stays in.
 
 | Setting | What it does |
 | --- | --- |
@@ -131,7 +131,9 @@ Browsers may differ in the last digit of their arithmetic. The server allows for
 
 Each room is a Durable Object in the same Worker as the leaderboards, in `server/src/room.js`. `npm run deploy` in `server/` sets it up. Deploy the server before publishing a game that needs it.
 
-Every browser drives its own car and sends its position 15 times a second. The server passes that on, and starts everyone on the same green light. In between, the other cars are drawn, and bumped into, where they should be by now. Each browser works out a bump for its own car only, so with a slow connection the two sides can see it a little differently. Results are the browsers' word, checked only against the server's clock. Rooms are for friends.
+Every browser drives its own car and sends its position 15 times a second. The server passes that on, and starts everyone on the same green light. In between, the other cars are drawn, and bumped into, where they should be by now. Each browser works out a bump for its own car only, so with a slow connection the two sides can see it a little differently. Results are the browsers' word, checked only against the server's clock.
+
+Every room is public. While someone is in it, a room keeps a row in the `rooms` table of the leaderboard database: its code, the host's name, the mode, the maps and how many are there. `GET /v1/rooms` reads that table, and the Rooms page asks for it every eight seconds, which counts as a request each time. A host cannot remove a driver, so a password is the only way to choose who gets in.
 
 In a knockout the server decides who is out, from the lap times the browsers send. It waits a moment before it does, for a photo finish. A driver who gives up, or is gone for more than ten seconds, is out too. Of a password the server keeps only a hash, and each guess takes a new connection, of which the server allows a few a minute.
 

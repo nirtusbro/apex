@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import worker from './src/index.js';
 import {rooms} from './rooms.mjs';
+import {database} from './d1.mjs';
 import {rulesOf, codeOf, newCode, worth, passwordOf, DRIVERS, LAPS, MINUTES, SECRET, TONGUE, POINTS} from '../dist/js/lobby.js';
 import {Racer, Rival, pack, unpack, slotOf, BYTES} from '../dist/js/race.js';
 import {Run} from '../dist/js/physics.js';
@@ -23,7 +24,7 @@ for (const bad of ['', 'ABCDE', 'KRTW', 'KRTWBB', null]) assert.equal(codeOf(bad
 
 // --- Rooms ---
 const real = Date.now; let clock = Date.UTC(2026, 11, 29, 12); Date.now = () => clock;
-const ROOMS = rooms(), env = {ROOMS}, settle = async () => { for (let i = 0; i < 30; i++) { await new Promise(r => setImmediate(r)); if (i % 10 === 5) await ROOMS.idle(); } };
+const DB = database(), ROOMS = rooms({DB}), env = {ROOMS, DB}, settle = async () => { for (let i = 0; i < 30; i++) { await new Promise(r => setImmediate(r)); if (i % 10 === 5) await ROOMS.idle(); } };
 const later = async ms => { clock += ms; await ROOMS.tick(); await settle(); };
 const ask = async (path, init) => { const reply = await worker.fetch(new Request('https://api.test' + path, init), env); return {status: reply.status, ...await reply.json()}; };
 async function make(rules = {}) { const r = await ask('/v1/rooms', {method: 'POST', body: JSON.stringify(rules)}); assert.equal(r.status, 200); assert.equal(codeOf(r.code), r.code); return r.code; }
@@ -161,6 +162,29 @@ assert.equal(worth('race', {ms: null, out: 'left'}), null); assert.ok(worth('kno
   b.socket.close(); await settle(); assert.equal((await enter(code, 'Ben', {pass: b.pass})).room.players.length, 2);
   await a.say({t: 'password', password: ''}); assert.equal(a.room.locked, false); assert.equal(names((await enter(code, 'Cy')).room), 'Ada,Ben,Cy');
 }
+// --- The public list ---
+{
+  for (let i = 0; i < 3; i++) await later(80 * 60000);
+  const list = async () => (await ask('/v1/rooms')).rooms, find = async code => (await list()).find(r => r.code === code), count = () => DB.raw.prepare('SELECT COUNT(*) AS n FROM rooms').get().n;
+  assert.deepEqual(await list(), []); assert.equal(count(), 0, 'closed rooms take their rows with them');
+  // A room is there as soon as someone is in it, with what one would want to know, and nothing that lets anyone take a seat.
+  const code = await make({maps: ['attic'], laps: 3, size: 2}); assert.deepEqual(await list(), []);
+  const a = await enter(code, 'Ada'), about = {code, host: 'Ada', mode: 'race', maps: ['attic'], laps: 3, minutes: 3, size: 2, here: 1, racing: false, locked: false}; assert.deepEqual(await list(), [about]);
+  clock += 1000; const safe = await make({password: 'tajna'}), c = await enter(safe, 'Cy', {password: 'tajna'}); clock += 1000; const free = await make(), d = await enter(free, 'Dee');
+  assert.equal((await find(safe)).locked, true); assert.ok(!JSON.stringify(DB.raw.prepare('SELECT * FROM rooms').all()).match(new RegExp('tajna|' + a.pass + '|[0-9a-f]{64}')));
+  // Where anyone can walk in comes first, then the newest. A full room and a locked one come after.
+  assert.deepEqual((await list()).map(r => r.code), [free, code, safe]);
+  const b = await enter(code, 'Ben'); assert.equal((await find(code)).here, 2); assert.deepEqual((await list()).map(r => r.code), [free, safe, code]);
+  await a.say({t: 'start'}); assert.equal((await find(code)).racing, true);
+  // Nothing is written while nothing changes that the list shows.
+  const {seen} = DB.raw.prepare('SELECT seen FROM rooms WHERE code = ?').get(code); clock += 500; await a.say({t: 'ready'}); await b.say({t: 'ready'}); assert.equal(DB.raw.prepare('SELECT seen FROM rooms WHERE code = ?').get(code).seen, seen);
+  // The host goes, and the one who is left is named instead. With nobody there it is off the list, and back when someone returns.
+  await a.say({t: 'leave'}); assert.equal((await find(code)).host, 'Ben'); b.socket.close(); await settle(); assert.equal(await find(code), undefined);
+  ROOMS.sleep(code); const back = await enter(code, 'Ben', {pass: b.pass}); assert.equal((await find(code)).here, 1);
+  // A room that could not say it was closing is not believed for ever, and a database that is down does not stop a room.
+  const {prepare} = DB, {error} = console; DB.prepare = () => { throw Error('down'); }; console.error = () => {}; await back.say({t: 'rules', rules: {laps: 5}}); await back.say({t: 'leave'}); DB.prepare = prepare; console.error = error;
+  assert.equal(back.closed, 1000); assert.ok(await find(code)); clock += 81 * 60000; assert.equal(await find(code), undefined);
+}
 // Not a room, not a WebSocket, and a server without rooms.
 assert.equal((await ask('/v1/rooms/ABCDE')).status, 404); assert.equal((await ask('/v1/rooms/' + code)).status, 426);
 assert.equal((await worker.fetch(new Request('https://api.test/v1/rooms', {method: 'POST', body: '{}'}), {})).status, 503);
@@ -246,4 +270,4 @@ for (const lag of [0, .05, .1]) {
   }
   assert.ok(front.speed > back.speed, 'the one in front is pushed on, lag ' + lag); before = 12 * Math.exp(-1.21); assert.ok(Math.abs(total() - before) < .9, 'lag ' + lag + ': ' + total().toFixed(2) + ' of ' + before.toFixed(2)); assert.ok(front.d - back.d > 1.5);
 }
-console.log('Passed room settings, codes, seats, hosts, reconnecting, the start, positions, a flood, finishing, points, dropping out, idle rooms, the four modes, passwords, laps, rules and bumps. A minute of sliding scores ' + scores[0] + ', of tidy driving ' + scores[1] + ', and of donuts ' + scores[2] + '. At 50 ms other cars are drawn ' + (Math.max(...report) * 100 / 1.62).toFixed(0) + '% of a car length off at most, usually.');
+console.log('Passed room settings, codes, seats, hosts, reconnecting, the start, positions, a flood, finishing, points, dropping out, idle rooms, the four modes, passwords, the public list, laps, rules and bumps. A minute of sliding scores ' + scores[0] + ', of tidy driving ' + scores[1] + ', and of donuts ' + scores[2] + '. At 50 ms other cars are drawn ' + (Math.max(...report) * 100 / 1.62).toFixed(0) + '% of a car length off at most, usually.');

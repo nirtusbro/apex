@@ -23,6 +23,15 @@
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
 <body>
+<div id="loader" role="status" aria-label="Loading">
+<div class="toy" aria-hidden="true">
+<svg class="key" viewBox="0 0 44 50"><path d="M22 48V26" stroke="#a8741a" stroke-width="6"/><path d="M22 27C12 34 3 27 3 17S14 3 22 14C30 3 41 7 41 17S32 34 22 27Z" fill="none" stroke="#e0ab3c" stroke-width="6"/></svg>
+<svg class="shell" viewBox="0 0 200 84"><g stroke="none"><path fill="#a51f12" d="M16 26h7l5 16h-8z"/><rect fill="#f0301f" x="2" y="21" width="34" height="7" rx="3.5"/><path fill="#f0301f" d="M10 60Q7 43 24 40L52 37Q70 11 104 11 134 11 150 37 180 39 191 50 197 57 193 66 191 71 184 71H18Q11 71 10 60Z"/><path fill="#a51f12" d="M10.5 62H194Q193 71 184 71H18Q11 71 10.5 62Z"/><path fill="#fff" opacity=".92" d="M84 13.5Q94 11 104 11 112 11 119 13L118 18H86Z"/><path fill="#232a36" d="M64 38Q78 19 100 19V38ZM107 19Q128 20 139 38H107Z"/><path fill="#fff" opacity=".16" d="M80 38 92 20.5Q95 19 100 19L88 38Z"/><circle fill="#fff" cx="102" cy="53" r="13"/><path fill="#15181d" d="M96 45h13v4l-6 13h-5l6-12h-8z"/><path fill="#ffeeb8" d="M180 44Q190 47 193 55L184 56Q179 51 180 44Z"/><circle fill="#101317" cx="48" cy="67" r="20"/><circle fill="#101317" cx="154" cy="67" r="20"/></g></svg>
+<svg class="wheel" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17.6" fill="#3a404a" stroke="#3a404a" stroke-width="4" stroke-dasharray="5 2.9"/><circle cx="20" cy="20" r="10.5" fill="#e4e6e9" stroke="none"/><path d="M20 20V11M20 20l8.6-2.8M20 20l5.3 7.3M20 20l-5.3 7.3M20 20l-8.6-2.8" stroke="#8d949d" stroke-width="3"/><circle cx="20" cy="20" r="2.8" fill="#fff" stroke="none"/></svg><svg class="wheel front" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17.6" fill="#3a404a" stroke="#3a404a" stroke-width="4" stroke-dasharray="5 2.9"/><circle cx="20" cy="20" r="10.5" fill="#e4e6e9" stroke="none"/><path d="M20 20V11M20 20l8.6-2.8M20 20l5.3 7.3M20 20l-5.3 7.3M20 20l-8.6-2.8" stroke="#8d949d" stroke-width="3"/><circle cx="20" cy="20" r="2.8" fill="#fff" stroke="none"/></svg>
+</div>
+<div class="tape" aria-hidden="true"><i></i></div>
+<svg class="logo" viewBox="0 0 253 40" aria-hidden="true"><use href="#logotype"/></svg>
+</div>
 <canvas id="scene" aria-label="Toy car race track"></canvas>
 <div id="shade"></div>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">

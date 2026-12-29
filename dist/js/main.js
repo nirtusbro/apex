@@ -3,7 +3,7 @@ import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
 import {search,medalsFrom} from './bot.js';
 import {mapPack} from './maps.js';
 import {Tape,snap,playback,RULES} from './replay.js';
-import {online,board,records,submit,rename,nameOf,newKey,makeRoom,GAME_URL} from './online.js';
+import {online,board,records,submit,rename,nameOf,newKey,makeRoom,openRooms,GAME_URL} from './online.js';
 import {rulesOf,codeOf,passwordOf,timed,worth,DRIVERS,LAPS,MINUTES,MODES,SECRET,RATE,SWITCHES} from './lobby.js';
 import {Racer,Rival,pack,unpack} from './race.js';
 import {Party} from './party.js';
@@ -665,7 +665,7 @@ for(const [id,act] of [['hold',()=>hold()],['rewind',spool],['leave',unspool]]){
 
 // Multiplayer rooms. A `party` is the connection to a room, and `heat` the race being driven there. The server says what happens next
 // and everyone's browser follows: each time it speaks, `onRoom` gets the whole state of the room. Nothing driven here counts anywhere else.
-const rulesKey='apex.room.rules',seatKey='apex.room';
+const rulesKey='apex.room.rules',seatKey='apex.room',LOOK=8000;
 const racing=()=>mode==='room'&&state!=='home';
 // The seat belongs to this tab, so a reload gets it back while a second tab is another driver.
 const seat={
@@ -691,10 +691,14 @@ $('#rooms').onclick=()=>toRooms();
 function door(problem='',invite='',locked=false){
   inside=false;
   const back=seat.get()?.code,code=invite||(back??'');
-  page('rooms','<div class="body rooms"><div class="title"><div><h2>Rooms</h2><p>Race your friends live, '+DRIVERS.min+' to '+DRIVERS.max+' drivers.</p></div></div><p class="notice" id="notice" role="status">'+esc(problem)+'</p>'+
-    '<section class="sheet doors"><label class="slider"><span>Your name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status"></small></label>'+
-    '<div class="door"><h3>'+(locked?'Password needed':invite?'You’re invited':'Join a room')+'</h3><p>'+(locked?'Ask whoever sent you the code.':invite?'Your friend’s room is waiting.':'Type the five letters, or open the link you were sent.')+'</p><div class="name"><input type="text" id="code" maxlength="8" value="'+esc(code)+'" placeholder="Code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="'+(invite?'primary':'secondary')+'" id="enter">Join</button></div>'+(locked?'<input type="password" id="word" maxlength="'+SECRET+'" placeholder="Password" aria-label="Password of the room" autocomplete="off">':'')+'</div>'+
-    '<div class="door"><h3>Make a room</h3><p>Pick the maps and the rules, then send the link to your friends.</p><input type="password" id="newWord" maxlength="'+SECRET+'" placeholder="Password (optional)" aria-label="Password for the room, optional" autocomplete="new-password"><button class="'+(invite?'secondary':'primary')+'" id="make">Create room</button></div></section></div>',toRooms);
+  page('rooms','<div class="body rooms"><div class="title"><div><h2>Rooms</h2><p>Race others live, '+DRIVERS.min+' to '+DRIVERS.max+' drivers.</p></div></div><p class="notice" id="notice" role="status">'+esc(problem)+'</p>'+
+    '<div class="outside'+(code?' asked':'')+'"><section class="sheet lounge"><h3>Open rooms</h3><div id="list"><p class="quiet">Looking for rooms…</p></div></section><section class="sheet doors"><label class="slider"><span>Your name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status"></small></label>'+
+    '<div class="door"><h3>'+(locked?'Password needed':invite?'You’re invited':'Join a room')+'</h3><p>'+(locked?'Ask the host for it.':invite?'Your friend’s room is waiting.':'Type the five letters, if a friend gave you some.')+'</p><div class="name"><input type="text" id="code" maxlength="8" value="'+esc(code)+'" placeholder="Code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="'+(invite?'primary':'secondary')+'" id="enter">Join</button></div>'+(locked?'<input type="password" id="word" maxlength="'+SECRET+'" placeholder="Password" aria-label="Password of the room" autocomplete="off">':'')+'</div>'+
+    '<div class="door"><h3>Make a room</h3><p>It shows under Open rooms, where anyone can join. With a password, only those who know it can.</p><input type="password" id="newWord" maxlength="'+SECRET+'" placeholder="Password (optional)" aria-label="Password for the room, optional" autocomplete="new-password"><button class="'+(invite?'secondary':'primary')+'" id="make">Create room</button></div></section></div></div>',toRooms);
+  look(room=>{
+    if(!named())return;
+    if(room.locked)door('',room.code,true);else join(room.code);
+  });
   const named=()=>setName($('#nick').value)||($('#nickNote').textContent='Names are 2 to 16 letters, digits or spaces.',$('#nick').focus(),false);
   $('#enter').onclick=()=>{
     const code=codeOf($('#code').value);
@@ -709,6 +713,32 @@ function door(problem='',invite='',locked=false){
     try{const {code}=await makeRoom({...rulesOf(load(rulesKey,null)),password});if(roomsOpen()&&!party)join(code,password)}
     catch(e){if(roomsOpen()&&!party)door(e.status===429?'Too many tries. Wait a minute.':'The room server is out of reach. Try again in a moment.')}
   };
+}
+// The list of open rooms, asked for again every few seconds for as long as it is on the screen.
+let asking=0;
+async function look(enter){
+  const mine=++asking,here=()=>mine===asking&&roomsOpen()&&!party;
+  let shown;
+  const draw=html=>{
+    if(html===shown)return;
+    const focus=document.activeElement?.id;
+    $('#list').innerHTML=shown=html;
+    if(focus?.startsWith('join-'))$('#'+focus)?.focus?.({preventScroll:true});
+  };
+  while(here()){
+    if(!document.hidden)try{
+      const {rooms}=await openRooms();
+      if(!here())return;
+      draw(rooms.length?'<ul>'+rooms.map(roomRow).join('')+'</ul>':'<p class="quiet">Nobody has a room open right now. Make one and it shows up here.</p>');
+      for(const r of rooms)$('#join-'+r.code).onclick=()=>enter(r);
+    }catch{if(here())draw('<p class="quiet">The list of rooms is out of reach. Trying again…</p>')}
+    await new Promise(done=>setTimeout(done,LOOK));
+  }
+}
+function roomRow({code,host,mode,maps:ids,laps,minutes,size,here,racing,locked}){
+  const names=ids.map(id=>maps.find(m=>m.id===id)?.name??id),full=here>=size;
+  const rules=[MODES.find(m=>m[0]===mode)?.[1],timed(mode)?minutes+' min':mode==='race'&&laps+(laps===1?' lap':' laps'),names.length>3?names.length+' maps':names.join(', ')].filter(Boolean).join(' · ');
+  return '<li><div><strong>'+esc(host)+'</strong><small>'+esc(rules)+'</small></div><div class="state"><b>'+here+' of '+size+'</b><small>'+[locked&&'Password',racing?'Racing now':'In the lobby'].filter(Boolean).join(', ')+'</small></div><button class="secondary" id="join-'+code+'" aria-label="Join the room of '+esc(host)+'"'+(full?' disabled':'')+'>'+(full?'Full':'Join')+'</button></li>';
 }
 function join(code,password=null){
   leaveRoom();
@@ -1438,7 +1468,7 @@ function setPace(target){
   })();
 }
 world($('#scene'),daily).then(value=>{
-  game=value;game.detail(looks==='sharp');homeUI();requestAnimationFrame(render);setPace(tracks.race);
+  game=value;game.detail(looks==='sharp');homeUI();$('#loader').hidden=true;requestAnimationFrame(render);setPace(tracks.race);
   if(online)catchUp().then(()=>glance(['race'],spotUI));
   // A window opened while the track was loading goes first.
   // So does an invitation to a room. Reloading the page in a room goes straight back in.
@@ -1448,4 +1478,4 @@ world($('#scene'),daily).then(value=>{
     const close=onClose;
     if(modal.open)onClose=()=>{close();first()};else first();
   }
-}).catch(err=>{console.error(err);$('#start span').textContent='3D unavailable';$('#target').hidden=false;$('#target').textContent='Open in a browser with WebGL 2 enabled.'});
+}).catch(err=>{console.error(err);$('#loader').hidden=true;$('#start span').textContent='3D unavailable';$('#target').hidden=false;$('#target').textContent='Open in a browser with WebGL 2 enabled.'});

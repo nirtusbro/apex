@@ -31,6 +31,8 @@ export const rename = ({key, name}) => call('/v1/players', {key, name});
 
 // Multiplayer. Making a room takes its settings and gives {code}. Everything after that goes over a socket: see party.js.
 export const makeRoom = rules => call('/v1/rooms', rules);
+// The rooms with someone in them: {rooms: [{code, host, mode, maps, laps, minutes, size, here, racing, locked}]}, the ones anyone can walk into first.
+export const openRooms = () => call('/v1/rooms');
 export const roomSocket = code => new WebSocket(API.replace(/^http/, 'ws') + '/v1/rooms/' + code);
 
 // A name as it will be shown, or null if it will not do. The server applies the same rule.

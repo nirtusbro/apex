@@ -18,6 +18,8 @@ const rest = ms => Math.max(20000, ms * .4); // what is left for the others once
 const TAIL = 75000;                          // to finish the lap in progress when a time attack is over
 const WORD = 600;                            // for the news of a close finish to get here, before a knockout decides
 const EMPTY = 15 * 60000, IDLE = 60 * 60000; // how long a room is kept with nobody in it, and with nothing happening
+const FRESH = 10 * 60000;                    // how often a room that has not changed still says that it is there
+export const LISTED = IDLE + 2 * FRESH;      // and how long the public list believes it
 const GRACE = 10000;                         // how long a dropped connection may take to come back before its race is over
 const TALK = 2000;                           // the most characters in a message
 const PAINTS = 4;
@@ -29,8 +31,8 @@ async function seal(code, password) {
 }
 
 export class Room {
-  constructor(ctx) {
-    this.ctx = ctx; this.pace = new Map();
+  constructor(ctx, env) {
+    this.ctx = ctx; this.db = env?.DB; this.listing = Promise.resolve(); this.pace = new Map();
     ctx.blockConcurrencyWhile(async () => { this.s = await ctx.storage.get('room') ?? null; });
     // Answered without waking the room. Keeps connections open that would close for being quiet.
     if (globalThis.WebSocketRequestResponsePair) ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
@@ -213,6 +215,7 @@ export class Room {
     if (!this.running) s.until = Date.now() + (this.here.length ? IDLE : EMPTY);
     await this.keep();
     this.tell();
+    await this.list(s.code);
   }
   async keep() {
     this.s.until ||= Date.now() + EMPTY;
@@ -235,6 +238,29 @@ export class Room {
     for (const ws of this.ctx.getWebSockets()) { this.say(ws, '{"t":"no","why":"idle"}'); ws.close(4000, 'idle'); }
     this.s = null;
     await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll();
+    await this.list(s.code);
+  }
+
+  // --- The public list: every room with someone in it has a row in the database ---
+  get about() {
+    const {s} = this, here = s ? this.here : [];
+    if (!here.length) return null;
+    const {mode, maps, laps, minutes, size} = s.rules;
+    return {host: s.players.find(p => p.id === this.host).name, mode, maps, laps, minutes, size, here: here.length, racing: this.running, locked: !!s.lock};
+  }
+  // One write at a time, each with the room as it is by then, and only when the list would change.
+  list(code) { return this.listing = this.listing.then(() => this.post(code)); }
+  async post(code) {
+    if (!this.db) return;
+    const {about} = this, text = about && JSON.stringify(about), now = Date.now();
+    if (text === this.listed && (!text || now - this.seen < FRESH)) return;
+    // The race goes on without the list. The next change tries again.
+    try {
+      if (!text) await this.db.prepare('DELETE FROM rooms WHERE code = ?').bind(code).run();
+      else await this.db.prepare('INSERT INTO rooms (code, about, open, made, seen) VALUES (?, ?, ?, ?, ?) ON CONFLICT (code) DO UPDATE SET about = excluded.about, open = excluded.open, seen = excluded.seen')
+        .bind(code, text, about.locked || about.here >= about.size ? 0 : 1, now, now).run();
+      this.listed = text; this.seen = now;
+    } catch (e) { console.error(e); }
   }
 
   // --- Positions ---

@@ -5,6 +5,7 @@
 //   GET  /v1/boards?map=id:seed&map=…&rules=&me=   the record on each of several maps, and where `me` stands
 //   POST /v1/laps      {map, seed, rules, key, name, ms, log}   post a lap, get the board back
 //   POST /v1/players   {key, name}                              change a name
+//   GET  /v1/rooms     the multiplayer rooms with someone in them
 //   POST /v1/rooms     the settings of a multiplayer room        make a room, get its {code} back
 //   GET  /v1/rooms/:code   a WebSocket to that room, which is a Durable Object. See room.js
 //   GET  /c/:track?by=&beat=   an old challenge link, sent on to the site in links/
@@ -16,10 +17,11 @@ import {generate, dayKey} from '../../dist/js/course.js';
 import {RULES, check, replay} from '../../dist/js/replay.js';
 import {nameOf, GAME_URL} from '../../dist/js/online.js';
 import {newCode, codeOf} from '../../dist/js/lobby.js';
+import {LISTED} from './room.js';
 export {Room} from './room.js';
 import {readChallenge, challengeLink} from '../../dist/js/challenge.js';
 
-const TOP = 20, MOST = 400000, GLANCE = 12;   // rows on a board, the most characters in a post, the most boards in one glance
+const TOP = 20, MOST = 400000, GLANCE = 12, DOORS = 40;   // rows on a board, the most characters in a post, the most boards in one glance, the most rooms in the list
 const RANKED = 'daily', FREE = 'free', LATE = 10 * 60000;
 const ofDay = map => map === RANKED || map === FREE;
 // A day's track takes laps on that day, and for a few minutes more: a lap begun before midnight UTC ends after it.
@@ -130,6 +132,12 @@ async function makeRoom(request, env) {
   }
   refuse(503, 'No room free. Try again.');
 }
+// Every room is public. The ones anyone can walk into come first, and none of them moves about while someone reads the list.
+async function listRooms(env) {
+  if (!env.ROOMS) refuse(503, 'There are no rooms on this server.');
+  const {results} = await env.DB.prepare('SELECT code, about FROM rooms WHERE seen > ? ORDER BY open DESC, made DESC, code LIMIT ?').bind(Date.now() - LISTED, DOORS).all();
+  return json({rooms: results.map(({code, about}) => ({code, ...JSON.parse(about)}))});
+}
 async function enterRoom(request, env, text) {
   const code = codeOf(text);
   if (!code || !env.ROOMS) refuse(404, 'No such room');
@@ -154,6 +162,7 @@ async function route(request, env) {
     const found = await glance(env.DB, maps.map(([id, seed = '']) => boardOf(id, number(seed), rules)), me);
     return json({boards: found.map(({total, top, me}, i) => ({map: maps[i][0], total, best: top[0] ?? null, me}))});
   }
+  if (get && pathname === '/v1/rooms') return listRooms(env);
   if (post && pathname === '/v1/rooms') return makeRoom(request, env);
   const room = pathname.match(/^\/v1\/rooms\/([^/]+)$/)?.[1];
   if (get && room) return enterRoom(request, env, room);

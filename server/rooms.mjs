@@ -17,7 +17,8 @@ class Socket {
   serializeAttachment(value) { this.attachment = structuredClone(value); }
   deserializeAttachment() { return structuredClone(this.attachment); }
 }
-export function rooms() {
+// `env` is what the rooms get to use: {DB} for the public list.
+export function rooms(env) {
   const all = new Map();
   function open(code) {
     if (!all.has(code)) all.set(code, {data: new Map(), alarm: null, sockets: new Set(), room: null});
@@ -29,7 +30,7 @@ export function rooms() {
       blockConcurrencyWhile: work => it.ready = work(),
       getWebSockets: () => [...it.sockets].filter(ws => ws.readyState === 1),
     };
-    it.room ??= new Room(ctx);
+    it.room ??= new Room(ctx, env);
     return it;
   }
   return {

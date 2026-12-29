@@ -17,6 +17,25 @@ h1,h2,h3,p{margin:0}
 .plate{background:var(--plate);border-radius:var(--r);color:#fff}
 .tall,h2,h3,.primary,#attempts b,#mine b,.ladder b,#trial,.kv b,.rank,.time{font-family:var(--tall);font-weight:700;font-variant-numeric:tabular-nums}
 
+/* While the game loads: a wind-up car on a tape measure. The browser is busy building the track for much of that time, so every
+   moving part is an element of its own that only changes its transform, which keeps it going. */
+#loader{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(38rem 26rem at 50% 44%,#2b313b,var(--ink));transition:opacity .5s,display .5s allow-discrete}
+#loader[hidden]{opacity:0}
+#loader .logo{width:11rem;margin-top:2.6rem}
+.toy{position:relative;z-index:1;width:18rem;aspect-ratio:200/88}
+.toy svg{position:absolute;height:auto;will-change:transform}
+.toy .shell{width:100%;left:0;top:0;animation:rattle .34s ease-in-out infinite alternate}
+.toy .key{width:18%;left:14.5%;top:-3%;animation:wind 1.5s linear infinite}
+.toy .wheel{width:17.5%;left:15.25%;bottom:0;animation:roll .8s linear infinite}.toy .front{left:68.25%}
+.tape{width:min(30rem,86vw);height:1.5rem;overflow:hidden;border-radius:2px;mask:linear-gradient(90deg,transparent,#000 22% 78%,transparent)}
+.tape i{display:block;width:calc(100% + 7.5rem);height:100%;will-change:transform;animation:tape .92s linear infinite;
+background:linear-gradient(#0000 86%,#0003 0),repeating-linear-gradient(90deg,#d8331f 0 .19rem,#0000 0 7.5rem) 0 0/100% 72% no-repeat,repeating-linear-gradient(90deg,#23262c 0 .13rem,#0000 0 1.5rem) 0 0/100% 42% no-repeat,#f7c531}
+@keyframes rattle{to{transform:translateY(-1.6%) rotate(-.5deg)}}
+@keyframes wind{50%{transform:scaleX(-1)}to{transform:scaleX(1)}}
+@keyframes roll{to{transform:rotate(1turn)}}
+@keyframes tape{to{transform:translateX(-7.5rem)}}
+@media (prefers-reduced-motion:reduce){#loader *{animation:none}}
+
 /* Headers, navigation and daily event */
 header{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 body>header{position:absolute;top:max(env(safe-area-inset-top),1.75rem);left:var(--pad);right:var(--pad);z-index:2;pointer-events:none}
@@ -668,9 +687,14 @@ main{top:4.6rem;gap:.5rem;width:30rem}#event{font-size:.9375rem}#yours{width:25.
 .rooms h3 small{font:600 1rem/1 var(--body);text-transform:none;transform:skew(9deg);color:var(--mute);white-space:nowrap}
 .rooms .mode{transform:none}.mode span{transform:skew(-9deg);transform-origin:bottom left}.rooms .mode small{transform:none;white-space:normal;text-align:right;line-height:1.3}
 .notice{padding:.7rem 1rem;border-radius:var(--r);background:#ffb35c;color:var(--ink);font-weight:600}.notice:empty{display:none}
-.doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.75rem 3rem;width:min(60rem,100%);padding:2rem 2.3rem 2.3rem}
-.doors>.slider{grid-column:1/-1}.doors .slider small:empty{display:none}
-.door{display:flex;flex-direction:column;align-items:flex-start;gap:.7rem;border-top:1px solid var(--line);padding-top:1.5rem}.door p{color:var(--mute);line-height:1.35;min-height:2.7em}
+.outside{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 25rem;gap:1.25rem}
+.outside>.sheet{min-height:0;overflow:auto;padding:1.5rem 2rem;scrollbar-width:thin;scrollbar-color:#a9b0ba transparent}
+.lounge ul{list-style:none;margin:.6rem 0 0;padding:0}.lounge li{display:flex;align-items:center;gap:1.25rem;min-height:4.4rem;border-bottom:1px solid var(--line)}
+.lounge li>div{min-width:0}.lounge li>div:first-child{flex:1}.lounge :is(strong,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lounge strong{font-size:1.125rem}.lounge small{color:var(--mute);margin-top:.15rem}
+.lounge .state{flex:none;text-align:right}.lounge .state b{font:700 1.2rem/1 var(--digits)}.lounge .secondary{flex:none;min-width:5.5rem;min-height:2.75rem}.lounge .secondary:disabled{color:var(--mute);background:var(--mist);border-color:var(--line);cursor:default}
+.quiet{margin-top:1rem;color:var(--mute);line-height:1.35}
+.doors{display:flex;flex-direction:column;gap:1.4rem}.doors .slider small:empty{display:none}
+.door{display:flex;flex-direction:column;align-items:flex-start;gap:.7rem;border-top:1px solid var(--line);padding-top:1.4rem}.door p{color:var(--mute);line-height:1.35}
 .door .name{width:100%;gap:.75rem;margin:0}.door .name input{flex:1}.door .name .secondary{min-width:6rem}
 .door .primary{min-height:3.25rem;font-size:1.45rem}#code{text-transform:uppercase;letter-spacing:.2em;font:700 1.35rem var(--digits)}#code::placeholder{letter-spacing:0;text-transform:none;font:500 1.0625rem var(--body)}
 .party{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 23rem;gap:1.25rem}
@@ -700,9 +724,9 @@ main{top:4.6rem;gap:.5rem;width:30rem}#event{font-size:.9375rem}#yours{width:25.
 #tags b::after{content:"";display:block;width:1.1rem;height:3px;margin:.2rem auto 0;background:var(--paint);box-shadow:0 0 3px #000a}
 .pin{fill:var(--paint);stroke:var(--ink);stroke-width:2}
 body:has(dialog[open]) .pin{visibility:hidden}
-@media(max-width:999px),(max-height:570px){.party{grid-template-columns:minmax(0,1fr)}.party>.sheet{overflow:visible}.crew{order:-1}.cars{margin-top:0}}
+@media(max-width:999px),(max-height:570px){.outside{grid-template-columns:minmax(0,1fr)}.outside>.sheet{overflow:visible}.asked .doors{order:-1}.party{grid-template-columns:minmax(0,1fr)}.party>.sheet{overflow:visible}.crew{order:-1}.cars{margin-top:0}}
 @media(max-width:899px) and (orientation:portrait){
- .doors{grid-template-columns:minmax(0,1fr);padding:1.25rem 1.1rem 1.5rem;gap:1.25rem}
+ .outside>.sheet{padding:1.25rem 1.1rem 1.5rem}.doors{gap:1.25rem}.lounge li{gap:.75rem;min-height:5rem}.lounge li>div:first-child small{white-space:normal}.lounge .secondary{min-width:4.5rem;padding:0 .8rem}
  .party>.sheet{padding:1.1rem}.mode{flex-wrap:wrap}.rooms .mode{gap:.5rem}.rooms .mode small{text-align:left;flex-basis:100%}.modes{display:grid;grid-template-columns:1fr 1fr}.picks{grid-template-columns:repeat(2,minmax(0,1fr))}.pick{height:5.6rem}.pick strong{font-size:1.2rem}.pick .course{width:4.4rem}
  .choices2{grid-template-columns:minmax(0,1fr)}.rooms .title{flex-wrap:wrap}.party .rows .g{display:none}.party .rows .t{width:32%}
 }

@@ -260,6 +260,8 @@ function buildStage(renderer, course) {
 }
 
 export async function world(canvas, first) {
+  // Building takes a while and holds up the page, so let the loader appear first. Timed too, because a tab in the background draws no frames.
+  await new Promise(done => { requestAnimationFrame(() => setTimeout(done)); setTimeout(done, 200); });
   const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: false, powerPreference: 'high-performance'});
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;

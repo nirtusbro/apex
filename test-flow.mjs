@@ -41,7 +41,7 @@ async function launch(more = {}) {
     Date: class extends Date { static now() { return now; } }, dayKey: () => course.dayKey(now), world: () => Promise.resolve(game), ...more});
   vm.runInContext(readFileSync('dist/js/main.js', 'utf8').replace(/^import .*$/gm, ''), context);
   await settle();
-  const pump = () => { for (let i = 0; i < 9000 && timers.length; i++) { t += 8; timers.shift()(); } };
+  const pump = (wait = 8) => { for (let i = 0; i < 9000 && timers.length; i++) { t += wait; timers.shift()(); } };
   pump();   // medal search
   const get = expr => vm.runInContext(expr, context);
   return {dom, get, pump, key: (code, extra) => events.keydown({code, preventDefault() {}, ...extra}), up: code => events.keyup({code}),
@@ -478,7 +478,7 @@ a.dom['#older'].onclick(); assert.equal(cards().at(-1), 20815); assert.equal(car
 a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
 // Multiplayer: two copies of the game in one room, racing each other through the real room server.
 {
-  const ROOMS = api.ROOMS = rooms(); globalThis.WebSocket = function (url) { return ROOMS.connect(url.split('/').at(-1)); };
+  const ROOMS = api.ROOMS = rooms(api); globalThis.WebSocket = function (url) { return ROOMS.connect(url.split('/').at(-1)); };
   // Each game has a clock of its own, so the link between the two is made here instead of by timing messages.
   const visit = async (hash = '', session = new Map()) => {
     let game; const quiet = {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash};
@@ -486,7 +486,8 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
       Party: class extends Party { sync() { return Promise.resolve(true); } local(at) { return game.get('prev') + at - now; } }});
     return Object.assign(game, {session});
   };
-  const quietly = async (...games) => { for (let i = 0; i < 24; i++) { await settle(); if (i % 6 === 3) await ROOMS.idle(); if (i === 11) for (const g of games) g.pump(); } }, page = g => g.dom['#content'].innerHTML + (g.dom['#party']?.innerHTML ?? '');
+  // Timers go off without moving the clock, or how many there are would decide who wins.
+  const quietly = async (...games) => { for (let i = 0; i < 24; i++) { await settle(); if (i % 6 === 3) await ROOMS.idle(); if (i === 11) for (const g of games) g.pump(0); } }, page = g => g.dom['#content'].innerHTML + (g.dom['#party']?.innerHTML ?? '');
   const type = (g, box, text) => { g.get('$("' + box + '")').value = text; };
   // Frames for everyone, on one clock. `hands` drive.
   const hands = new Map(), together = async (seconds, games, done = () => false) => {
@@ -543,12 +544,20 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   assert.equal(f2.get('party.code'), code); assert.equal(h.get('party.room.players.length'), 2); assert.equal(h.get('[...heat.rivals.values()][0].gone'), true); assert.match(page(f2), /still on the track/);
   // Giving up ends it, since nobody else is driving. The series is decided.
   h.key('Escape'); h.dom['#giveup'].onclick(); await quietly(h, f2); assert.equal(h.get('party.room.phase'), 'scores'); assert.match(page(h), /You win!/); assert.match(page(f2), /Hana wins/); assert.match(page(h), /Set up another/);
+  // Everyone else sees the room in the list, and can walk in from there once they have a name.
+  {
+    const list = g => g.dom['#list']?.innerHTML ?? '', s = await visit(); s.dom['#rooms'].onclick(); await until(() => /Hana/.test(list(s)), 'the list loads'); assert.match(list(s), /1 lap · Kitchen, Garage/); assert.match(list(s), /2 of 3/);
+    type(s, '#nick', 'x'); s.dom['#join-' + code].onclick(); assert.equal(s.get('party'), null); type(s, '#nick', 'Sam'); s.dom['#join-' + code].onclick(); await quietly(h, f2, s); assert.equal(s.get('party.code'), code); assert.equal(h.get('party.room.players.length'), 3);
+    const t = await visit(); t.dom['#rooms'].onclick(); await until(() => /3 of 3/.test(list(t)), 'the room is full'); assert.match(list(t), /disabled>Full/);
+    s.dom['#leave'].onclick(); await quietly(h, f2, t); assert.match(list(t), /2 of 3/); down = true; await quietly(t); assert.match(list(t), /out of reach/); down = false; await quietly(t); assert.match(list(t), /2 of 3/);
+  }
   // Driving alone means leaving the room. The seat goes with it.
   f2.dom['#pack'].onclick(); f2.dom['#map-attic'].onclick(); await quietly(h, f2); assert.equal(f2.get('party'), null); assert.equal(f2.get('mode'), 'attic'); assert.equal(f2.dom['#pips'].hidden, false); assert.equal(h.get('party.room.players.length'), 1); assert.equal(f2.session.size, 0);
   h.dom['#rooms'].onclick(); h.dom['#leave'].onclick(); assert.equal(h.get('party'), null); assert.match(page(h), /Create room/);
   // The other modes, in a room with a password. The link does not give it away, and the game asks for it.
   saved.delete('apex.room.rules'); type(h, '#newWord', ' tajna '); h.dom['#make'].onclick(); await until(() => h.get('party?.room'), 'the locked room opens'); const {code: safe} = h.get('party.room'); assert.equal(h.get('party.room.locked'), true); assert.match(page(h), /Password is on/);
   h.dom['#invite'].onclick(); await settle(); assert.ok(!clipboard.includes('tajna')); assert.ok(![...saved.values(), ...h.session.values()].some(v => v.includes('tajna')), 'the password is not kept anywhere');
+  { const s = await visit(); s.dom['#rooms'].onclick(); await until(() => s.dom['#list']?.innerHTML?.includes('join-' + safe), 'locked rooms are listed'); assert.match(s.dom['#list'].innerHTML, /Password, In the lobby/); type(s, '#nick', 'Sam'); s.dom['#join-' + safe].onclick(); assert.equal(s.get('party'), null); assert.match(page(s), /Password needed/); assert.match(page(s), new RegExp('value="' + safe)); }
   const k = await visit('#room=' + safe); type(k, '#nick', 'Kai'); type(k, '#code', safe); k.dom['#enter'].onclick(); await quietly(h, k); assert.match(page(k), /Password needed/); assert.match(page(k), /This room has a password/); assert.equal(k.get('party'), null);
   type(k, '#code', safe); type(k, '#word', 'nope'); k.dom['#enter'].onclick(); await quietly(h, k); assert.match(page(k), /not the password/); type(k, '#word', 'tajna'); k.dom['#word'].onkeydown({key: 'Enter'}); await quietly(h, k); assert.equal(k.get('party.room.players.length'), 2); assert.match(page(k), /Protected by a password/);
   h.dom['#unlock'].onclick(); await quietly(h, k); assert.equal(k.get('party.room.locked'), false); type(h, '#lockWord', 'nova'); h.dom['#lock'].onclick(); await quietly(h, k); assert.equal(k.get('party.room.locked'), true);
