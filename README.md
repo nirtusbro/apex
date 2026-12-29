@@ -86,7 +86,7 @@ The place never affects the handling.
 
 Bronze, silver, gold and the hidden Apex medal come from a bot that drives the day's circuit through the same physics while the title screen is open. The maps get their medal times the same way. You race the bot's ghost for the next medal, plus your own best lap in cyan.
 
-The game was called Apex Daily until 29 December 2026. The addresses, the Cloudflare projects and the `apex.` keys in the browser's storage keep their old names, so that links, leaderboards and saved laps go on working.
+The game was called Apex Daily until 29 December 2026. The Cloudflare projects, their own addresses and the `apex.` keys in the browser's storage keep their old names, so that links, leaderboards and saved laps go on working.
 
 ## Host
 
@@ -94,7 +94,7 @@ Publish the contents of `dist/` at the root of any static HTTPS site. No build s
 
 Share result copies your best ranked time of the day and a link to the game. The link carries the UTC day and time in the fragment, so opening it sets a time to beat without altering the visitor’s attempts. On file and loopback URLs the link points to `GAME_URL` in `dist/js/online.js`. If the clipboard is blocked, a selectable text field appears instead.
 
-**Challenge a friend**, in the results of any lap, copies a link to your best time on that track, such as `https://apex-daily.pages.dev/kitchen?by=Tess+T&beat=26913`. Its preview has the time, the track and your name, if you have one, in the text and in the picture. Opening it leads to the game on that track, with your time to beat. It works for the map pack, today's track and the archive. See Challenge links below.
+**Challenge a friend**, in the results of any lap, copies a link to your best time on that track, such as `https://play.apexdrifters.io/kitchen?by=Tess+T&beat=26913`. Its preview has the time, the track and your name, if you have one, in the text and in the picture. Opening it leads to the game on that track, with your time to beat. It works for the map pack, today's track and the archive. See Challenge links below.
 
 Links to the game show `dist/previews/share.jpg` on social sites. The `og:` tags at the top of `dist/index.html` name it by its full address, so change that along with `GAME_URL` if the game moves.
 
@@ -167,9 +167,9 @@ To try it, run `npm install` and `npm run dev` in `links/`, and open http://loca
 1. `npx wrangler login`
 2. `npx wrangler pages project create apex-daily --production-branch main`
 3. `npm run deploy`
-4. If the address is not `https://apex-daily.pages.dev`, or a domain is added to it in the Cloudflare dashboard, put it in `LINKS` in `dist/js/online.js` and publish the game.
+4. In the Cloudflare dashboard, add `play.apexdrifters.io` under Custom domains of the project. Then, where the DNS of the domain is, point the CNAME `play` at `apex-daily.pages.dev`. For another address, change `LINKS` in `dist/js/online.js` and publish the game.
 
-Deploy it again after changing the tracks, the places or their names. The first links went to `/c/` on the leaderboard server, which sends them on. Their pictures are `dist/previews/challenge-*.jpg`, which can go once that server has been deployed again.
+Links to `https://apex-daily.pages.dev`, the address before the domain, go on working. Deploy the site again after changing `GAME_URL`, the tracks, the places or their names. The first links went to `/c/` on the leaderboard server, which sends them on. Their pictures are `dist/previews/challenge-*.jpg`, which can go once that server has been deployed again.
 
 ## Development
 

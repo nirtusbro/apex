@@ -5,8 +5,9 @@
 --display:Impact,Haettenschweiler,"Barlow Condensed","Arial Narrow",sans-serif;
 --digits:Bahnschrift,"Barlow Condensed","Arial Narrow",sans-serif;
 --body:"Segoe UI",Barlow,Arial,sans-serif;--tall:"Barlow Condensed","Arial Narrow","Roboto Condensed",Arial,sans-serif;--pad:min(4rem,4.4vw);--edge:2.25rem;--title:min(7.6rem,15dvh);--r:6px}
-html{font-size:clamp(14px,min(1.1111vw,1.9753vh),28px)}
-body{margin:0;color:#fff;background:var(--ink);font:500 1rem/1.4 var(--body);overflow:hidden;height:100dvh;user-select:none;touch-action:none;-webkit-text-size-adjust:100%}
+/* The body clips what hangs over its edges, such as the empty space around the map in a race. Left to the window, a phone widens the page to fit it. */
+html{font-size:clamp(14px,min(1.1111vw,1.9753vh),28px);overflow:hidden}
+body{position:relative;margin:0;color:#fff;background:var(--ink);font:500 1rem/1.4 var(--body);overflow:hidden;height:100dvh;user-select:none;touch-action:none;-webkit-text-size-adjust:100%}
 button{display:inline-flex;justify-content:center;align-items:center;gap:.6rem;border:none;color:inherit;font:inherit;cursor:pointer;background:none;padding:0;touch-action:manipulation;transition:background-color .15s,color .15s,border-color .15s}
 button:disabled{cursor:wait}
 :is(button,input,select,textarea):focus-visible{outline:2px solid var(--hot);outline-offset:3px}
