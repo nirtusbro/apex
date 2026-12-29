@@ -67,14 +67,14 @@ The daily track has two leaderboards, which start again with each day's track:
 
 | Board | What is on it |
 | --- | --- |
-| Five minutes | Each player's best lap from their five minutes. It is posted once the five minutes are used. |
+| Five minutes | Each player's best lap from their five minutes. It is posted as soon as it is driven, and a faster lap takes its place. |
 | All laps | Each player's fastest lap of the day, ranked or in free play. |
 
 A ranked lap goes on both. Both show under the day's results, and the Leaderboard button on the title screen opens them at any time. The server takes laps for a day's track on that UTC day, and for ten minutes after for a lap that began before midnight. After that both boards stay as they ended, and the archive shows them. It cannot time the five minutes: that limit is the browser's.
 
 The game tapes what the driver does on every physics tick. The server drives that tape through the same `physics.js` and times the lap itself, so a time cannot simply be made up. It can still come from a bot. The time on the board is the server's.
 
-A player is a random key kept in the browser, and a name picked when posting the first lap. Settings changes the name. Clearing site data makes a new player. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one. A lap on the daily track that did not reach the server is sent the next time the game is opened that day.
+A player is a random key kept in the browser, and a name picked when posting the first lap. The results of a lap ask for the name, and until there is one the title screen has a reminder of a daily lap that is not on the boards. Settings changes the name. Clearing site data makes a new player. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one. A lap on the daily track that did not reach the server is sent the next time the game is opened that day.
 
 To try it, run `npm install` and then `npm run dev` in `server/`. That starts the Worker on http://localhost:8787 with a database on disk. A copy of the game served from localhost finds it there.
 

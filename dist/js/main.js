@@ -189,7 +189,7 @@ function homeUI(){
   $('#record').textContent=(b==null?'View results':'Best '+fmt(b))+'  ·  Share';
   $('#start').disabled=$('#pack').disabled=$('#past').disabled=!game;
   $('#past').hidden=day<=LAUNCH;
-  medalUI();
+  medalUI();claimUI();
   if(!persistent){$('#target').hidden=false;$('#target').textContent='Storage unavailable. Runs last only in this tab.'}
 }
 // Your fastest lap on a track: today's ranked laps, or every lap so far on a map or on a past day's track.
@@ -390,7 +390,7 @@ function results(score,previous,cones){
   show('<h2>'+headline+'</h2><div>'+(onMap?course.name+' · '+course.idea:loose?course.name+' · Free play':course.name+' · #'+roundNumber(day))+'</div><div id="score">'+(shown==null?'No time':fmt(shown))+'</div>'+
     (medal>=0?'<div class="medal-line" style="--medal:'+pace[medal].color+'"><i class="disc"></i>'+pace[medal].label+' medal</div>':'')+
     (row?coneRow(row):'')+
-    (notes.length?'<p>'+notes.join(' ')+'</p>':'')+
+    (notes.length?'<p>'+notes.join(' ')+'</p>':'')+(online?'<div id="join"></div>':'')+
     (loose?'':lines.map(([label,value,won])=>'<div class="row'+(won?' winner':'')+'"><span>'+label+'</span><b>'+value+'</b></div>').join(''))+
     (online?'<div id="board"></div>':'')+
     (loose?'<button class="primary" id="again">Again (R)</button>'+(onMap?'<button class="secondary" id="others">'+track.back+'</button>':'<button class="secondary" id="recap">Today’s results</button>'):
@@ -402,7 +402,7 @@ function results(score,previous,cones){
   if($('#recap'))$('#recap').onclick=()=>results();
   if($('#others'))$('#others').onclick=()=>{onClose=()=>{};menu()};
   if($('#share'))$('#share').onclick=share;
-  // Giving up the rest of the clock posts the best lap and opens free play.
+  // Giving up the rest of the clock opens free play.
   if(left&&$('#end'))$('#end').onclick=()=>{
     $('#end').textContent='Confirm · gives up the '+clockText(left)+' you have left';
     $('#end').onclick=()=>{const now=load(storageKey,[]);save(storageKey,[...now,{id:'end',ms:null,t:leftOf(now)}]);results()};
@@ -547,10 +547,10 @@ function taped(from){
   const lap=load(tapeKey(from),null);
   return lap?.day===from.course.day&&lap.rules===RULES&&Number.isFinite(lap.ms)?lap:null;
 }
-// A taped lap that has yet to go to the server. The best ranked lap waits until the five minutes are used.
+// A taped lap that has yet to go to the server. A ranked lap goes as soon as it is driven: a faster one later takes its place.
 function owed(from){
   const lap=taped(from);
-  return lap?.log&&(from!==tracks.race||!leftOf(load(storageKey,[])))?lap:null;
+  return lap?.log?lap:null;
 }
 // Posts it, once the player has a name. Gives back the board as `data` if the server took the lap, or a `note` if it turned the lap away.
 async function send(from){
@@ -575,10 +575,17 @@ async function send(from){
 async function catchUp(){
   try{for(const from of [tracks.race,tracks.free])await send(from)}catch{}
 }
+// On the title screen, a reminder of a lap of the day that only lacks a name.
+function claimUI(){
+  const from=online&&!player?[tracks.race,tracks.free].filter(owed).sort((a,b)=>owed(a).ms-owed(b).ms)[0]:null,el=$('#claim');
+  el.hidden=!from;
+  if(from){el.textContent=fmt(owed(from).ms)+' not posted yet · Add your name';el.onclick=()=>boards(from.id)}
+}
 function setName(text){
   const name=nameOf(text);
   if(!name)return false;
   if(name!==player?.name){player={key:newKey(),...player,name,renamed:true};save(playerKey,player)}
+  claimUI();
   return true;
 }
 // Tell the server about a new name. Posting a lap does that too.
@@ -602,41 +609,52 @@ async function glance(spots,word){
   for(const {key} of spots){const el=$('#world-'+key);if(el)el.innerHTML=worldLine(glimpse[key],word)}
 }
 const boardRow=(rank,name,ms,mine,apart)=>'<div class="row'+(mine?' winner':'')+(apart?' apart':'')+'"><span><i>'+rank+'</i>'+esc(name)+'</span><b>'+fmt(ms)+'</b></div>';
+// Asks a player without a name for one, in the #join of the open dialog, so that `lap` can be posted. With no lap it is emptied.
+const askWhy='Add your name to join the leaderboard.';
+function askName(lap,posted){
+  $('#join').innerHTML=lap?'<p id="place">'+askWhy+'</p><div class="join"><input type="text" id="nick" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname"><button class="secondary" id="post">Post '+fmt(lap.ms)+'</button></div><small id="nickNote" role="status"></small>':'';
+  if(!lap)return;
+  $('#post').onclick=()=>{
+    if(setName($('#nick').value))posted();
+    else{$('#nickNote').textContent='Names are 2 to 16 letters, digits or spaces.';$('#nick').focus()}
+  };
+  $('#nick').onkeydown=e=>{if(e.key==='Enter')$('#post').onclick()};
+}
 // Fills #board in the open dialog with the fastest `rows` laps on a track. The player's own best goes to the server first, if it is not there yet.
 // `from` is a track, or one of the `finals` of a past day: those are `closed`, so nothing is sent.
 async function fillBoard(from,rows){
   const el=$('#board'),there=()=>modal.open&&$('#board')===el;
   // The best ranked lap counts on both of the day's boards, so it goes ahead of a lap from free play.
   const queue=from.closed?[]:from.ranked?[from.ranked,from]:[from];
+  const waiting=player?null:queue.map(owed).filter(Boolean).sort((a,b)=>a.ms-b.ms)[0];
+  // Asked before the board is here, so that a slow or missing server does not get in the way of it.
+  if(!from.closed)askName(waiting,()=>fillBoard(from,rows));
   el.innerHTML='<small>Loading the leaderboard…</small>';
   let data,note='';
   try{
     for(const q of queue){const sent=await send(q);if(q===from)data=sent.data;note||=sent.note??''}
     await sendName();
     data??=await board(from.board,from.course,player?.id);
-  }catch{if(there())el.innerHTML='<small>The leaderboard is out of reach.</small>';return}
+  }catch{if(there())el.innerHTML='<small>The leaderboard is out of reach.'+(player&&queue.some(owed)?' Your lap is kept to post later.':'')+'</small>';return}
   if(!there())return;
-  const list=data.top.slice(0,rows),mine=data.me,waiting=player?null:queue.map(owed).filter(Boolean).sort((a,b)=>a.ms-b.ms)[0];
+  const list=data.top.slice(0,rows),mine=data.me;
+  // Where the lap would stand, if that is within the laps the server sent.
+  if(waiting&&!player){
+    const place=1+data.top.filter(r=>r.ms<=waiting.ms).length;
+    if(place<=data.top.length||data.top.length===data.total)$('#place').innerHTML='You’d be <b>#'+place+'</b> '+(from.tab?'today':'on this map')+'. '+askWhy;
+  }
   // What it takes to get on this board.
   const left=leftOf(load(storageKey,[])),name=player?'':', then pick a name';
-  const way=from.closed?'':from===tracks.race?(left?'Your best lap goes on this board once your five minutes are used.':''):
-    from===tracks.free?(left?'Free play opens once your five minutes are used.':'Finish a lap in free play'+name+' to join the board.'):'Finish a lap here'+name+' to join the board.';
+  const way=from.closed?'':from===tracks.race?(left?'Finish a lap'+name+' to join the board.':''):
+    from===tracks.free?'Finish a lap'+(left?'':' in free play')+name+' to join the board.':'Finish a lap here'+name+' to join the board.';
   // The daily track has a second board to look at, however short this one is.
   const more=rows<20&&(rows<data.total||from.tab);
   el.innerHTML='<h3>'+(from.heading??(rows<20?'Leaderboard':'Fastest laps'))+'<small>'+data.total+(data.total===1?' driver':' drivers')+'</small></h3>'+
     (list.length?list.map(r=>boardRow(r.rank,r.name,r.ms,r.you)).join(''):'<small>No times yet.</small>')+
     (mine&&mine.rank>list.length?boardRow(mine.rank,player.name,mine.ms,true,true):'')+
     (note?'<small>'+note+'</small>':'')+
-    (waiting?'<div class="join"><input type="text" id="nick" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname"><button class="secondary" id="post">Post '+fmt(waiting.ms)+'</button></div><small id="nickNote"></small>':
-      mine||note||!way?'':'<small>'+way+'</small>')+
+    (waiting||mine||note||!way?'':'<small>'+way+'</small>')+
     (more?'<button class="text" id="more">'+(from.tab?'Both leaderboards':'Full leaderboard')+'</button>':'');
-  if(waiting){
-    $('#post').onclick=()=>{
-      if(setName($('#nick').value))fillBoard(from,rows);
-      else{$('#nickNote').textContent='Names are 2 to 16 letters, digits or spaces.';$('#nick').focus()}
-    };
-    $('#nick').onkeydown=e=>{if(e.key==='Enter')$('#post').onclick()};
-  }
   if(more)$('#more').onclick=()=>{onClose=()=>{};if(from.closed)pastDay(from.course.day,from.board);else boards(from.id)};
 }
 // Leaderboards in full, a tab for each: the two of the daily track, or every map's.
@@ -644,7 +662,7 @@ function boards(id=maps[0].id){
   if(state!=='home'){toHome(true);setHud()}
   const today=!!tracks[id].tab,ids=today?['race','free']:maps.map(m=>m.id);
   show('<h2>'+(today?'Today’s leaderboards':'Leaderboards')+'</h2>'+(today?'<p>'+daily.name+' · #'+roundNumber(day)+'</p>':'')+
-    '<div class="tabs">'+ids.map(i=>'<button id="tab-'+i+'" aria-pressed="'+(i===id)+'">'+(tracks[i].tab??tracks[i].course.name)+'</button>').join('')+'</div><div id="board"></div>'+
+    '<div class="tabs">'+ids.map(i=>'<button id="tab-'+i+'" aria-pressed="'+(i===id)+'">'+(tracks[i].tab??tracks[i].course.name)+'</button>').join('')+'</div><div id="join"></div><div id="board"></div>'+
     (today?(runs.length?'<button class="secondary" id="recap">Today’s results</button>':''):'<button class="secondary" id="others">All maps</button>'));
   for(const i of ids)$('#tab-'+i).onclick=()=>boards(i);
   $('#tab-'+id).focus();
@@ -665,7 +683,7 @@ $('#options').onclick=()=>{
   if(online)$('#nick').onchange=()=>{
     const fine=setName($('#nick').value);
     $('#nickNote').textContent=fine?'Saved.':'Names are 2 to 16 letters, digits or spaces.';
-    if(fine)sendName().catch(()=>{});
+    if(fine)sendName().then(catchUp).catch(()=>{});
   };
 };
 $('#stats').onclick=()=>{
@@ -694,6 +712,8 @@ addEventListener('keydown',e=>{
   // Typing a name is not driving. R in a name must not restart the lap.
   if(e.target?.matches?.('input[type=text]'))return;
   if(e.code==='KeyR'&&!e.repeat&&(mode!=='race'||clockLeft()>0)&&(modal.open?$('#again')||$('#restart'):['driving','lights','finished'].includes(state))){
+    // Going again before the results are up must not keep the lap just driven from the server.
+    if(online&&pending)send(track).catch(()=>{});
     onClose=()=>{};if(modal.open)modal.close();pending=null;grid(mode);return;
   }
   // A key still held from driving must not press the button that just took focus.

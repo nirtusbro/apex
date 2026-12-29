@@ -98,14 +98,15 @@ const practised = a.get('readGhost().ms');
 assert.match(a.dom['#content'].innerHTML, /Attic · The long way round/);
 // A lap stays with its map, and shows up in the menu.
 assert.ok(saved.has('apex.v3.practice')); assert.equal(a.get('readGhost(tracks.kitchen)'), null);
-// The leaderboard. Nothing is posted until the player picks a name. Then the server drives the tape of the lap itself, and gets the same time.
+// The leaderboard. Nothing is posted until the player picks a name, which the results ask for along with the place it would take. Then the server drives the tape of the lap itself, and gets the same time.
 const shown = () => a.dom['#board'].innerHTML, posted = () => db.prepare("SELECT COUNT(*) AS n FROM laps WHERE board LIKE 'attic%'").get().n;
-await until(() => shown().includes('id="post"'), 'a lap with a tape offers to post it');
-assert.equal(posted(), 0); assert.ok(shown().includes('Post ' + course.fmt(practised))); assert.ok(a.get('taped(tracks.attic).log.steps.length') > 100);
+const asked = () => a.dom['#join'].innerHTML; assert.ok(a.dom['#content'].innerHTML.indexOf('id="join"') < a.dom['#content'].innerHTML.indexOf('id="board"'));
+await until(() => a.dom['#place']?.innerHTML.includes('<b>#1</b> on this map'), 'a lap with a tape offers to post it');
+assert.equal(posted(), 0); assert.ok(asked().includes('Post ' + course.fmt(practised))); assert.ok(a.get('taped(tracks.attic).log.steps.length') > 100);
 a.dom['#nick'].value = 'x'; a.dom['#post'].onclick(); assert.match(a.dom['#nickNote'].textContent, /2 to 16/); assert.equal(a.get('player'), null);
 a.dom['#nick'].value = ' Tess  <T> '; a.dom['#post'].onclick(); assert.equal(a.get('player'), null);
 a.dom['#nick'].value = ' Tess  T '; a.dom['#post'].onclick();
-await until(() => shown().includes('Tess T'), 'the lap goes on the board');
+await until(() => shown().includes('Tess T'), 'the lap goes on the board'); assert.equal(asked(), '', 'and the name is not asked for again');
 assert.deepEqual({...db.prepare('SELECT board, ms, checked FROM laps').get()}, {board: 'attic/-23/' + replay.RULES, ms: practised, checked: 1});
 assert.ok(shown().includes(course.fmt(practised))); assert.match(shown(), /1 driver</); assert.match(shown(), /class="row winner"/);
 assert.equal(a.get('taped(tracks.attic).log'), undefined, 'a posted lap needs no tape'); assert.match(a.get('player.id'), /^[0-9a-f]{32}$/);
@@ -148,9 +149,9 @@ assert.ok(old > 1 && old < 1.4); assert.equal(a.dom['#trial'].textContent, '4:59
 a.up('ArrowUp'); drive(a);
 assert.equal(a.get('state'), 'finished'); assert.equal(a.get('runs.length'), 2); assert.ok(a.get('runs[1].ms') > 0); assert.match(a.get('runs[1].cones'), /^[01]+$/); assert.equal(a.get('Math.round(runs[1].t*1000)'), a.get('runs[1].ms'));
 assert.match(html(), /Laps finished<\/span><b>1</ ); assert.match(html(), /Time left<\/span><b>4:\d\d</); assert.match(html(), /Next lap \(R\)/); assert.ok(html().includes('id="end"'));
-// The daily track has two boards. The best ranked lap waits for the clock to run out, and there is no free play before then.
-await until(() => shown().includes('once your five minutes are used'), 'the daily board says when a ranked lap goes on it');
-assert.match(shown(), /Best in five minutes/); assert.equal(onBoard('daily'), null); assert.ok(a.get('taped(tracks.race).log')); assert.ok(!html().includes('id="free"'));
+// The daily track has two boards. A ranked lap goes on both right away, with time still on the clock. There is no free play before that runs out.
+await until(() => shown().includes('Tess T'), 'a ranked lap goes on the daily board'); const early = a.get('runs[1].ms');
+assert.match(shown(), /Best in five minutes/); assert.equal(onBoard('daily'), early); assert.equal(onBoard('free'), early); assert.equal(a.get('taped(tracks.race).log'), undefined); assert.ok(!html().includes('id="free"'));
 // Closing the tab during a lap costs the time driven, and no more.
 a.dom['#again'].onclick(); a.key('KeyW'); a.advance(5);
 a = await launch(); assert.equal(a.get('runs.length'), 3); assert.equal(a.get('runs[2].ms'), null); assert.ok(a.get('runs[2].t') >= 3 && a.get('runs[2].t') < 3.2);
@@ -226,8 +227,8 @@ assert.equal(a.get('runs.length'), 0); assert.equal(a.get('readGhost()'), null);
 // Free play, its ghost and both boards start again with the track. The boards can be seen before the first run, when there is no result to show.
 assert.equal(a.get('readGhost(tracks.free)'), null); assert.equal(a.get('taped(tracks.free)'), null); assert.equal(a.dom['#start span'].textContent, 'Start race');
 assert.equal(a.dom['#record'].hidden, true); assert.equal(a.dom['#today'].hidden, false); a.dom['#today'].onclick(); assert.match(a.dom['#content'].innerHTML, /Today’s leaderboards/);
-await until(() => shown().includes('once your five minutes are used'), 'an empty daily board says how to get on it'); assert.match(shown(), /0 drivers/);
-a.dom['#tab-free'].onclick(); await until(() => shown().includes('Free play opens once your five minutes are used'), 'and so does the board of every lap');
+await until(() => shown().includes('Finish a lap to join the board'), 'an empty daily board says how to get on it'); assert.match(shown(), /0 drivers/);
+a.dom['#tab-free'].onclick(); await until(() => shown().includes('Fastest laps today') && shown().includes('Finish a lap to join the board'), 'and so does the board of every lap');
 a.dom['#dismiss'].onclick();
 // The archive: yesterday's track is there to drive again, with the player's result and both boards as the day ended.
 assert.equal(a.dom['#round'].textContent, 'Daily #2'); assert.equal(a.dom['#past'].hidden, false);
@@ -300,17 +301,21 @@ a.dom['#ok'].onclick(); a = await launch(); assert.equal(a.get('player.name'), '
 a = await launch({online: false}); a.dom['#pack'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('Leaderboards')); assert.ok(!a.dom['#content'].innerHTML.includes('world-'));
 a.dom['#options'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('nick')); a.dom['#ok'].onclick();
 assert.equal(a.dom['#today'].hidden, true, 'no leaderboard to open');
-// A new player whose first laps are the daily. No name is asked for while the clock has time left.
+// A new player whose first laps are the daily. The name is asked for after the first one, and even when the server is away.
 saved.delete('apex.player'); a = await launch();
-a.dom['#start'].onclick(); drive(a); assert.equal(a.get('state'), 'finished');
+assert.equal(a.dom['#claim'].hidden, true); down = true; a.dom['#start'].onclick(); drive(a); assert.equal(a.get('state'), 'finished');
 const first = a.get('bestOf(runs)'), today = id => db.prepare('SELECT COUNT(*) AS n FROM laps WHERE board = ?').get(id + '/20816/' + replay.RULES).n;
-await until(() => shown().includes('once your five minutes are used'), 'no name is asked for before the lap can be posted'); assert.ok(!shown().includes('id="post"'));
-// Ending the session early gives up the rest of the clock. Then the best lap can be posted, and free play is open.
+await until(() => shown().includes('out of reach'), 'a missing server is reported'); assert.ok(a.get('leftOf(runs)') > 240); assert.ok(a.dom['#join'].innerHTML.includes('Post ' + course.fmt(first)));
+// Skipping it leaves a reminder on the title screen, which leads to the board and the name box.
+down = false; a.dom['#dismiss'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(a.dom['#claim'].hidden, false); assert.ok(a.dom['#claim'].textContent.includes(course.fmt(first)));
+a = await launch(); assert.equal(a.dom['#claim'].hidden, false, 'the reminder outlives the tab'); a.dom['#claim'].onclick(); assert.match(a.dom['#content'].innerHTML, /Today’s leaderboards/);
+await until(() => a.dom['#place']?.innerHTML.includes('<b>#1</b> today'), 'the board says where the lap would stand'); a.dom['#dismiss'].onclick(); a.dom['#record'].onclick();
+// Ending the session early gives up the rest of the clock. Then free play is open, and the lap can still be posted.
 a.dom['#end'].onclick(); assert.match(a.dom['#end'].textContent, /^Confirm · gives up the 4:\d\d you have left$/); assert.ok(a.get('leftOf(load(storageKey,[]))') > 240);
 a.dom['#end'].onclick(); assert.equal(a.get('leftOf(runs)'), 0); assert.match(html(), /Daily results/); assert.ok(html().includes('id="free"')); assert.ok(html().includes(course.fmt(first)));
-await until(() => shown().includes('Post ' + course.fmt(first)), 'the best lap of the five minutes is offered for posting'); assert.equal(today('daily'), 0);
+await until(() => a.dom['#place']?.innerHTML.includes('<b>#1</b> today'), 'the best lap of the five minutes is offered for posting'); assert.equal(today('daily'), 0);
 a.dom['#nick'].value = 'Una'; a.dom['#post'].onclick();
-await until(() => shown().includes('Una'), 'the lap goes on the daily board'); assert.equal(today('daily'), 1); assert.equal(today('free'), 1);
+await until(() => shown().includes('Una'), 'the lap goes on the daily board'); assert.equal(today('daily'), 1); assert.equal(today('free'), 1); assert.equal(a.dom['#claim'].hidden, true, 'no reminder once there is a name');
 // When the day is over its boards are closed. A lap that comes late is dropped, and the game carries on.
 a.dom['#free'].onclick(); a.key('KeyW'); a.up('KeyW'); a.advance(1.85); a.key('KeyW'); now += 86400000; drive(a);
 assert.equal(a.get('state'), 'finished'); assert.ok(a.get('run.time') * 1000 < first);
