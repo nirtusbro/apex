@@ -125,6 +125,14 @@ function bindFov(){
   slider.oninput=()=>{fov=Number(slider.value);$('#fovValue').textContent=fovText()};
   slider.onchange=()=>save(fovKey,fov);
 }
+// Android can hold the page in landscape, but only in full screen and only from a tap. iPhones cannot, so they are left alone.
+let wide=false;
+function goLandscape(){
+  const root=document.documentElement,turn=window.screen?.orientation;
+  if(!matchMedia('(pointer: coarse)').matches||!root?.requestFullscreen||!turn?.lock)return;
+  (document.fullscreenElement?Promise.resolve():root.requestFullscreen({navigationUI:'hide'}).then(()=>{wide=true})).then(()=>turn.lock('landscape')).catch(()=>{});
+}
+function leaveLandscape(){if(wide&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});wide=false}
 // The map's size, as a multiple of its usual width on this screen.
 const MAP={min:.6,max:3,usual:1};
 let mapScale;
@@ -159,9 +167,9 @@ let onClose=()=>{};
 function show(html,close=()=>{},look=''){
   keys.clear();modal.className=look;content.innerHTML=html;onClose=close;
   if(!modal.open)modal.showModal();
-  content.querySelector?.('.primary')?.focus();
+  content.querySelector?.('.primary')?.focus({preventScroll:true});
 }
-function hide(){modal.close();const action=onClose;onClose=()=>{};action()}
+function hide(){modal.close();const action=onClose;onClose=()=>{};action();if(state==='home')leaveLandscape()}
 modal.oncancel=e=>{e.preventDefault();hide()};
 $('#dismiss').onclick=hide;
 const targetParams=new URLSearchParams(location.hash.slice(1));
@@ -223,9 +231,10 @@ function initSound(){
 }
 $('#audio').onclick=()=>{muted=!muted;save(mutedKey,muted);if(!muted&&game&&state!=='home')initSound();volume()};
 volume();
-function toHome(){
+// The menus between two maps keep the phone in landscape, so it does not turn twice.
+function toHome(menu=false){
   keep();state='home';keys.clear();enter('race');game?.reset();
-  document.body.classList.remove('driving');$('#race').hidden=true;
+  document.body.classList.remove('driving');$('#race').hidden=true;if(!menu)leaveLandscape();
   homeUI();volume();countdown();
 }
 function setPip(i,name){if(pips.children[i])pips.children[i].className=name}
@@ -363,7 +372,7 @@ function results(score,previous,cones){
     (loose?'<button class="primary" id="again">Again (R)</button>'+(onMap?'<button class="secondary" id="others">All maps</button>':'<button class="secondary" id="recap">Today’s results</button>'):
       (left?'<button class="primary" id="again">'+(score!=null?'Next lap (R)':'Continue')+'</button>':'<p>Your five minutes are used, so today’s track is open for free play. Laps there do not change your result. The next track opens somewhere else in the house at midnight UTC.</p><button class="primary" id="free">Free play</button>')+
       '<button class="secondary" id="share">Share result</button><div id="copy"></div>'+(left?'<button class="text" id="end">End the session early</button>':'')),()=>{toHome();setHud()});
-  const go=next=>()=>{onClose=()=>{};modal.close();grid(next)};
+  const go=next=>()=>{onClose=()=>{};modal.close();goLandscape();grid(next)};
   if($('#again'))$('#again').onclick=go(loose?mode:'race');
   if($('#free'))$('#free').onclick=go('free');
   if($('#recap'))$('#recap').onclick=()=>results();
@@ -409,10 +418,10 @@ function pause(){
 }
 $('#stop').onclick=pause;
 $('#record').onclick=()=>runs.length?results():boards('race');
-$('#start').onclick=()=>grid(leftOf(runs)?'race':'free');
+$('#start').onclick=()=>{goLandscape();grid(leftOf(runs)?'race':'free')};
 // The map menu. A lap in progress on a map is dropped, since nothing there is ranked.
 function toMaps(){
-  toHome();setHud();
+  toHome(true);setHud();
   show('<h2>Map pack</h2><p>Six rooms, one map each. Drive as often as you like. Your best laps are kept.</p><div class="maps">'+maps.map(m=>{
     const {pace}=tracks[m.id],own=readGhost(tracks[m.id]),won=medalFor(own?.ms??null,pace.map(p=>p.ms)),goal=nextMedal(own?.ms??null,pace);
     // Bronze, silver, gold. The Apex medal only appears once it is won.
@@ -423,6 +432,7 @@ function toMaps(){
   if(online){$('#boards').onclick=()=>boards();glance()}
   for(const m of maps)$('#map-'+m.id).onclick=()=>{
     if(modal.className.includes('busy'))return;
+    goLandscape();
     // A room is only built once someone goes there, so give the label a moment to show.
     modal.className='wide busy';$('#map-'+m.id+' strong').textContent='Loading…';
     setTimeout(()=>{modal.className='';if(!modal.open)return;onClose=()=>{};modal.close();grid(m.id)},40);
@@ -533,7 +543,7 @@ async function fillBoard(id,rows){
 }
 // Leaderboards in full, a tab for each: the two of the daily track, or every map's.
 function boards(id=maps[0].id){
-  if(state!=='home'){toHome();setHud()}
+  if(state!=='home'){toHome(true);setHud()}
   const today=!!tracks[id].tab,ids=today?['race','free']:maps.map(m=>m.id);
   show('<h2>'+(today?'Today’s leaderboards':'Leaderboards')+'</h2>'+(today?'<p>'+daily.name+' · #'+roundNumber(day)+'</p>':'')+
     '<div class="tabs">'+ids.map(i=>'<button id="tab-'+i+'" aria-pressed="'+(i===id)+'">'+(tracks[i].tab??tracks[i].course.name)+'</button>').join('')+'</div><div id="board"></div>'+
@@ -596,7 +606,21 @@ addEventListener('keydown',e=>{
   if(drivingKeys.includes(e.code)){e.preventDefault();if(!e.repeat){touch=false;press(e.code)}}
 });
 addEventListener('keyup',e=>keys.delete(e.code));
-for(const button of document.querySelectorAll('[data-key]')){
+// The two arrows are one pad, so a thumb can slide between them or land just beside them. The newest finger steers.
+const pad=$('#steer'),thumbs=new Map();
+function aim(){
+  const x=[...thumbs.values()].at(-1),{left,width}=pad.getBoundingClientRect(),way=x==null?null:x<left+width/2?'ArrowLeft':'ArrowRight';
+  for(const arrow of pad.children){
+    const k=arrow.dataset.key,on=k===way;
+    arrow.classList.toggle('active',on);
+    if(!on)keys.delete(k);else if(!keys.has(k))press(k,true);
+  }
+}
+pad.onpointerdown=e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);thumbs.set(e.pointerId,e.clientX);aim()};
+pad.onpointermove=e=>{if(thumbs.has(e.pointerId)){thumbs.set(e.pointerId,e.clientX);aim()}};
+pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>{if(thumbs.delete(e.pointerId))aim()};
+pad.oncontextmenu=e=>e.preventDefault();
+for(const button of document.querySelectorAll('#touch [data-key]:not(#steer *)')){
   const k=button.dataset.key;
   button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture(e.pointerId);button.classList.add('active');press(k,true)};
   button.onlostpointercapture=button.onpointerup=button.onpointercancel=()=>{keys.delete(k);button.classList.remove('active')};

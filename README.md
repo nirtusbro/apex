@@ -27,10 +27,12 @@ Once the five minutes are used, the day's track opens for **free play**: as many
 | --- | --- | --- | --- |
 | Gas | W / Up | Right trigger | Automatic |
 | Brake, reverse | S / Down | Left trigger | Brake |
-| Steer | A D / Left Right | Left stick | Arrows |
+| Steer | A D / Left Right | Left stick | Arrows. Slide between them without lifting |
 | Drift | Hold Space | A or right bumper | Drift |
 | Restart the lap | R | | |
-| Pause | Esc | | |
+| Pause | Esc | | Pause button |
+
+On Android a race goes full screen and stays in landscape until you leave it. iPhones do not let a page do that, so turn the phone yourself.
 
 Where the time is:
 

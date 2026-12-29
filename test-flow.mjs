@@ -268,4 +268,27 @@ await until(() => shown().includes('Una'), 'the lap goes on the daily board'); a
 a.dom['#free'].onclick(); a.key('KeyW'); a.up('KeyW'); a.advance(1.85); a.key('KeyW'); now += 86400000; drive(a);
 assert.equal(a.get('state'), 'finished'); assert.ok(a.get('run.time') * 1000 < first);
 await until(() => shown().includes('That day is over'), 'a lap for a day that is over is turned away'); assert.equal(a.get('taped(tracks.free)'), null); assert.equal(today('free'), 1);
-console.log('Passed map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, a tab closed during a lap, the end of the clock, share, field of view, map size, daily reset and leaderboards.');
+// Phones race in landscape: each way into a race asks for it, the menus between maps keep it, and the title screen lets go.
+a = await launch(); a.get("var calls = []; window.screen = {orientation: {lock: async way => calls.push(way)}}; document.fullscreenElement = null; document.documentElement = {requestFullscreen: async () => { calls.push('full'); document.fullscreenElement = 1; }}; document.exitFullscreen = async () => { calls.push('exit'); document.fullscreenElement = null; }");
+const calls = async () => { await settle(); return a.get('calls.splice(0).join()'); };
+practise(); assert.equal(await calls(), '', 'computers keep their window');
+a.key('Escape'); a.dom['#dismiss'].onclick(); a.get("matchMedia = q => ({matches: q.includes('coarse')})");
+practise(); assert.equal(await calls(), 'full,landscape'); a.dom['#stop'].onclick(); assert.equal(a.get('state'), 'home'); assert.ok(a.get('modal.open')); assert.equal(await calls(), '');
+a.dom['#map-kitchen'].onclick(); a.pump(); assert.equal(await calls(), 'landscape', 'already full screen');
+a.key('KeyW'); a.advance(2.5); a.dom['#stop'].onclick(); assert.equal(a.get('state'), 'paused'); a.dom['#resume'].onclick(); assert.equal(await calls(), '');
+a.dom['#stop'].onclick(); a.dom['#others'].onclick(); assert.equal(await calls(), ''); a.dom['#dismiss'].onclick(); assert.equal(await calls(), 'exit');
+practise(); assert.equal(await calls(), 'full,landscape'); a.key('KeyW'); a.advance(2.5); a.dom['#stop'].onclick(); a.dom['#quit'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(await calls(), 'exit');
+// The start button always leads to a race now, ranked or free play, so it turns the phone as well.
+a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(await calls(), 'full,landscape'); a.key('Escape'); assert.equal(a.get('state'), 'home'); assert.equal(await calls(), 'exit');
+// The arrows on screen are one pad: slide between them, press beside them, and the newest finger wins.
+{
+  const pad = a.dom['#steer'], arrow = key => ({dataset: {key}, classList: {toggle(c, on) { this[c] = on; }}}), at = (pointerId, clientX) => ({pointerId, clientX, preventDefault() {}});
+  pad.children = [arrow('ArrowLeft'), arrow('ArrowRight')]; pad.setPointerCapture = () => {}; pad.getBoundingClientRect = () => ({left: 40, width: 216});
+  const x = () => a.get('readInput().x'), lit = () => pad.children.map(b => !!b.classList.active).join();
+  practise(); pad.onpointerdown(at(1, 60)); assert.equal(x(), -1); assert.equal(lit(), 'true,false'); assert.equal(a.get('state'), 'grid', 'steering does not start the race');
+  pad.onpointermove(at(1, 230)); assert.equal(x(), 1, 'slid across'); assert.equal(lit(), 'false,true'); pad.onpointermove(at(1, 5)); assert.equal(x(), -1, 'past the edge still counts');
+  pad.onpointerdown(at(2, 200)); assert.equal(x(), 1); pad.onpointerup(at(1, 5)); assert.equal(x(), 1); pad.onpointerup(at(2, 200)); assert.ok(x() === 0); assert.equal(lit(), 'false,false');
+  pad.onpointermove(at(1, 60)); assert.ok(x() === 0, 'a lifted finger does not steer');
+  a.key('Escape'); a.dom['#dismiss'].onclick();
+}
+console.log('Passed map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, a tab closed during a lap, the end of the clock, share, field of view, map size, daily reset, leaderboards, landscape on phones and the steering pad.');
