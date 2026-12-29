@@ -249,6 +249,11 @@ saved.delete('apex.fov');
 // The map keeps its size, and junk in storage falls back to the usual one.
 for (const [stored, want] of [['1.5', 1.5], ['"big"', 1], ['99', 3], ['0', .6]]) { saved.set('apex.map', stored); a = await launch(); assert.equal(a.get('mapScale'), want); }
 saved.delete('apex.map');
+// In a race it is trimmed to its track, on every map, and never into it.
+for (const id of a.get('["race",...maps.map(m=>m.id)]')) {
+  a.get('enter(' + JSON.stringify(id) + ')'); const {wide, high} = a.get('snug');
+  assert.ok(wide <= 240 && high <= 156 && (wide > 226 || high > 147), id + ' fills the map one way'); assert.ok(a.dom['#map'].style['--side'] >= 0 && a.dom['#map'].style['--ends'] >= 0);
+}
 // The settings have a slider for it as well, which ends where the map stops growing.
 a = await launch(); a.dom['#options'].onclick(); assert.equal(a.dom['#mapSize'].max, 230); assert.equal(a.get('mapScale'), 1, 'measuring must not resize the map');
 a.dom['#mapSize'].value = '150'; a.dom['#mapSize'].oninput(); a.dom['#mapSize'].onchange(); assert.equal(a.dom['#mapSizeValue'].textContent, '150%'); a.dom['#ok'].onclick();

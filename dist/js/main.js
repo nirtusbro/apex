@@ -65,11 +65,16 @@ function outline({path,bridges,at}){
   const loop=line(path.filter((_,i)=>!(i%3)))+' Z';
   // Redraw the stretch that goes over a bridge, so it is clear which road is on top.
   const over=bridges.map(b=>line([at(b.d-8),at(b.d+8)])).map(d=>stroke(d,'gap')+stroke(d,'road over')).join('');
-  return {point,svg:stroke(loop,'road')+over};
+  return {point,wide:w*scale,high:h*scale,svg:stroke(loop,'road')+over};
 }
 const picture=c=>'<svg class="course" viewBox="0 0 240 156" aria-hidden="true">'+outline(c).svg+'</svg>';
+// In a race the map is trimmed to its track, so a narrow one stays in its corner whatever the size. `snug` is what is left of the 240 by 156,
+// with room for the line and the dots. The stylesheet takes off the rest, given as a share of the width.
+let snug;
 function drawMap(){
   const drawn=outline(course),[sx,sy]=drawn.point(course.path[0]);point=drawn.point;
+  snug={wide:drawn.wide+20,high:drawn.high+20};
+  $('#map').style.setProperty('--side',((240-snug.wide)/480).toFixed(4));$('#map').style.setProperty('--ends',((156-snug.high)/480).toFixed(4));
   $('#map').innerHTML=drawn.svg+course.corners.map(c=>{const [x,y]=point(c);return '<circle class="apex" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.4"/>'}).join('')+'<circle class="line" cx="'+sx+'" cy="'+sy+'" r="5.4"/><circle id="pin" r="6.5" visibility="hidden"/>';
 }
 enter('race');
@@ -205,8 +210,8 @@ grip.onpointerdown=e=>{
 };
 grip.onpointermove=e=>{
   if(!drag)return;
-  // The bottom right corner stays put. The map is 240 by 156.
-  const grow=(drag.x-e.clientX+(drag.y-e.clientY)*240/156)/2;
+  // The bottom right corner stays put, and the top left one follows the pointer.
+  const {wide,high}=state==='home'?{wide:240,high:156}:snug,grow=((drag.x-e.clientX)/wide+(drag.y-e.clientY)/high)*120;
   fitMap((drag.width+grow)/drag.usual);
 };
 grip.onlostpointercapture=()=>{if(!drag)return;drag=null;document.body.classList.remove('sizing');save(mapKey,mapScale)};

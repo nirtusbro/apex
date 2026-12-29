@@ -68,7 +68,9 @@ main:has(:is(#target,#claim):not([hidden])){gap:.65rem}
 #car{font-weight:700;font-size:1.25rem;margin-left:.75rem;padding-left:1.25rem;border-left:1px solid #ffffff66}
 /* --w is the usual width for the screen, --map the player's own scale and --most keeps it off the rest of the screen. */
 #route{position:absolute;right:var(--pad);bottom:2.125rem;padding:.875rem 1rem .8rem;pointer-events:none}
-#map{--w:12.75rem;--most:42vw;width:min(var(--w)*var(--map,1),var(--most),75vh);height:auto}
+#map{--w:12.75rem;--most:42vw;--box:min(var(--w)*var(--map,1),var(--most),75vh);width:var(--box);height:auto}
+/* In a race, without the empty space around the track. */
+.driving #frame{display:flow-root}.driving #map{margin:calc(var(--box)*var(--ends,0)*-1) calc(var(--box)*var(--side,0)*-1)}
 #frame{position:relative}
 #resize{position:absolute;left:-1.6rem;top:-1.5rem;width:36px;height:36px;pointer-events:auto;cursor:nwse-resize;touch-action:none;opacity:.5}#resize svg{width:16px;height:16px}
 #resize:hover,#resize:focus-visible,.sizing #resize{opacity:1}
