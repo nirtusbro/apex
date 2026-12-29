@@ -9,7 +9,9 @@ const bundle=await rolldown({input:'dist/js/main.js',resolve:{alias:{three:path.
 }}]});
 const built=await bundle.generate({format:'es',minify:true,codeSplitting:false});
 const script=built.output[0].code.replace(/<\/script/gi,'<\\/script');
-const html=read('index.html').replace(/<script type="importmap">.*<\/script>/,'').replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+read('style.css')+'</style>').replace('<script type="module" src="./js/main.js"></script>',()=>'<!--\n'+read('LICENSE.txt')+'\n'+read('lib/three-LICENSE.txt')+'\n-->\n<script type="module">'+script+'</script>');
+// Include the room thumbnails in the offline build too.
+const style=read('style.css').replace(/url\("\.\/(previews\/[a-z-]+\.webp)"\)/g,(_,p)=>'url("'+inline(p,'image/webp')+'")');
+const html=read('index.html').replace(/<script type="importmap">.*<\/script>/,'').replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+style+'</style>').replace('<script type="module" src="./js/main.js"></script>',()=>'<!--\n'+read('LICENSE.txt')+'\n'+read('lib/three-LICENSE.txt')+'\n-->\n<script type="module">'+script+'</script>');
 fs.writeFileSync(process.argv[2]||'Apex-Daily.html',html);
 console.log('Standalone build',html.length);
 

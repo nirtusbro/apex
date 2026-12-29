@@ -73,21 +73,17 @@ function drawMap(){
   $('#map').innerHTML=drawn.svg+course.corners.map(c=>{const [x,y]=point(c);return '<circle class="apex" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.4"/>'}).join('')+'<circle class="line" cx="'+sx+'" cy="'+sy+'" r="5.4"/><circle id="pin" r="6.5" visibility="hidden"/>';
 }
 enter('race');
-// The name of the track at the full size if it fits, else a little smaller, else on two lines.
+// Keep long names inside the left column, including after web fonts load.
 function fit(){
-  const home=$('#home');
-  const title=$('#name');
+  const home=$('#home'),title=$('#name');
   if(!home.clientWidth)return;
-  const {paddingLeft,paddingRight}=getComputedStyle(home),room=home.clientWidth-parseFloat(paddingLeft)-parseFloat(paddingRight);
-  title.className='';title.style.fontSize='';
-  const ratio=room/title.scrollWidth,size=n=>title.style.fontSize='calc(var(--title)*'+n.toFixed(3)+')';
-  if(ratio>=.72){if(ratio<1)for(let n=ratio*.99;n>.6;n-=.02){size(n);if(title.scrollWidth<=room)break}}
-  else{
-    title.className='two';
-    for(let n=.86;n>.3;n-=.04){size(n);if(title.scrollWidth<=room&&title.scrollHeight<2.2*parseFloat(getComputedStyle(title).fontSize)*.86)break}
+  title.style.fontSize='';
+  const css=getComputedStyle(title),lines=Number(css.getPropertyValue('--lines'))||2;
+  const max=parseFloat(css.fontSize);
+  for(let size=max;size>=max*.35;size-=2){
+    title.style.fontSize=size+'px';
+    if(title.scrollWidth<=title.clientWidth+1 && title.clientHeight<=Math.ceil(lines*parseFloat(getComputedStyle(title).lineHeight))+1)break;
   }
-  // On a phone held upright the cars and the map sit right under the name.
-  home.parentNode?.style?.setProperty('--below',title.offsetTop+title.offsetHeight+12+'px');
 }
 addEventListener('resize',fit);fit();
 // Again once the typeface is there, which is wider or narrower than what stood in for it.
@@ -111,7 +107,7 @@ garage.forEach(([name,c],i)=>{
 });
 choose(0);$('#paint').append(carName);
 const modal=$('#dialog'),content=$('#content'),keys=new Set();
-const storageKey='apex.v3.'+day,mutedKey='apex.muted',fovKey='apex.fov',mapKey='apex.map',knownKey='apex.known';
+const storageKey='apex.v3.'+day,mutedKey='apex.muted',fovKey='apex.fov',mapKey='apex.map';
 const memory={};
 let persistent=true;
 try{localStorage.setItem("apex.storageCheck","1");localStorage.removeItem("apex.storageCheck")}catch{persistent=false}
@@ -219,7 +215,7 @@ function ring(left){
 function homeUI(){
   runs=load(storageKey,[]);
   const left=leftOf(runs),b=bestOf(runs);
-  $('#attempts').innerHTML=left?'<b>'+clockText(left)+'</b><span>'+(left<SESSION?'left, best lap counts':'only while you drive')+'</span>'+bars(left):'<b>Time used</b><span>laps go on the All laps board</span>';
+  $('#attempts').innerHTML=left?'<b>'+clockText(left)+'</b><span>'+(left<SESSION?'Time left':'Driving time')+'</span>'+bars(left):'<b>Time used</b><span>All laps leaderboard</span>';
   $('#start span').textContent=left?(left<SESSION?'Continue':'Start race'):'Free play';
   $('#record').hidden=!runs.length;$('#today').hidden=!online;
   $('#mine').innerHTML=b==null?(runs.length?'No time yet':'Times to beat'):'Your best <b>'+fmt(b)+'</b>';
@@ -256,16 +252,16 @@ for(const key of ['apex.v3.ghost','apex.v3.free']){
   if(lap.day>=LAUNCH&&Number.isFinite(lap.ms)&&Array.isArray(lap.frames))shelve(lap);
   save(key,null);
 }
-// A medal as a disc with its letter. One still to be won is only an outline.
-const disc=(m,won=true)=>'<i class="disc'+(won?'':' open')+'" style="--medal:'+m.color+'" title="'+m.label+'">'+m.label[0]+'</i>';
+// The ladder shows the targets. On map cards only earned medals are filled.
+const disc=(m,won=true)=>'<i class="disc'+(won?'':' open')+'" style="--medal:'+m.color+'" role="img" aria-label="'+m.label+'" title="'+m.label+'"></i>';
 // Bronze, silver, gold. The Apex medal only appears once it is won.
 const discs=(won,pace)=>[3,2,1,0].filter(i=>i||won===0).map(i=>disc(pace[i],won>=0&&i>=won)).join('');
 // The four medal times from slow to fast: those won, the one to go for, and the Apex time kept secret.
 function ladder(ms,pace){
   const have=medalFor(ms,pace.map(m=>m.ms));
   return '<div class="ladder">'+[3,2,1,0].map(i=>{
-    const won=have>=0&&i>=have,next=i>0&&i===(have<0?4:have)-1;
-    return '<div class="'+(won?'won':next?'next':'')+'"><span>'+disc(pace[i],won||next)+(won?'Won':next?'Next':i?pace[i].label:'Hidden')+'</span><b>'+(i||won?brief(pace[i].ms):'?')+'</b></div>';
+    const won=have>=0&&i>=have;
+    return '<div class="'+(won?'won':'')+'"><span>'+(i||won?disc(pace[i])+'<span>'+pace[i].label+(won?' <em aria-label="Won">✓</em>':'')+'</span>':'<i class="locked"></i>Hidden')+'</span><b>'+(i||won?brief(pace[i].ms):'?')+'</b></div>';
   }).join('')+'</div>';
 }
 const brief=ms=>fmt(ms).slice(0,-2);
@@ -349,14 +345,13 @@ function grid(next=mode){
   if(mode==='race'&&!leftOf(runs))return results();
   state='grid';keys.clear();pressedAt=null;accum=0;game.reset();
   $('#race').hidden=false;document.body.classList.add('driving');document.body.classList.remove('moving');
-  // The keys stay up during a lap only until the first one is finished. After that they are a reminder on the grid.
-  $('#keys').className=load(knownKey,false)?'known':'';
+  // Show the controls on the grid, then clear them when the car starts moving.
   $('#retryKey').hidden=false;
   clockUI(true);lineUp();
-  $('#prompt').textContent=touch||matchMedia('(pointer: coarse)').matches?'Tap Drift to start':'Press ↑ or W';
+  $('#prompt').textContent=touch||matchMedia('(pointer: coarse)').matches?'Tap Drift to start':'Press ↑ or W to start';
   $('#prompt').classList.add('hint');
   $('#hint').textContent=mode==='race'?'The clock runs while you drive. Your best lap counts.':mode==='free'?'Free play. Your five minutes stand.':course.tip;
-  $('#lights').hidden=true;$('#delta').className='plate';$('#floats').innerHTML='';
+  $('#lights').hidden=true;$('#delta').className='';$('#floats').innerHTML='';
   for(let i=0;i<course.corners.length;i++)setPip(i,'');
   setHud();initSound();
 }
@@ -404,7 +399,7 @@ function gasPressed(){
   else if(state==='driving'&&pressedAt!=='used'&&run.time<.34)launch(run.time);
 }
 function finish(){
-  state='finished';last=null;keys.clear();finishHold=1.1;save(knownKey,true);
+  state='finished';last=null;keys.clear();finishHold=1.1;
   const ms=Math.round(run.time*1000),cones=run.cones.join(''),own=readGhost(),{pace}=track;
   const better=!own||ms<own.ms,medal=pace?medalFor(ms,pace.map(m=>m.ms)):-1;
   game.event({type:'finish'},run);sfx?.medal(better||medal>=0&&medal<3);
@@ -447,8 +442,9 @@ function results(score,previous,cones){
   const row=cones??runs.find(r=>r.ms!=null&&r.ms===best)?.cones;
   // On a ranked lap that was not the best, the best is worth a word.
   if(!loose&&score!=null&&best!=null&&best<score)notes.push('Best today '+fmt(best)+'.');
-  show(head(headline,course.name+', '+(onMap?course.idea:loose?'Free play':'Daily #'+roundNumber(day)))+'<div class="lap"><div class="own">'+
-    '<div><div id="score">'+(shown==null?'No time':fmt(shown))+'</div>'+(notes.length?'<p>'+notes.join(' ')+'</p>':'')+'</div>'+
+  const subtitle=onMap?course.name+', '+course.idea:loose?course.name+', Free play':'<span class="day-number">Daily #'+roundNumber(day)+'</span>'+course.name;
+  show('<div class="head">'+subtitle+'</div><div class="lap"><div class="own">'+
+    '<div><h2>'+headline+'</h2><div id="score">'+(shown==null?'No time':fmt(shown))+discFor(shown,pace)+'</div>'+(notes.length?'<p>'+notes.join(' ')+'</p>':'')+'</div>'+
     (pace?ladder(shown,pace):'')+(row?coneRow(row):'')+
     (loose?'':leftRow(left,done+(done===1?' lap finished':' laps finished')))+
     (loose?'<div class="acts"><button class="primary" id="again">'+icon('flag')+'Again (R)</button>'+(onMap?'<button class="secondary" id="others">'+track.back+'</button>':'<button class="secondary" id="recap">Today’s results</button>')+'</div>':
@@ -508,9 +504,9 @@ $('#start').onclick=()=>{goLandscape();grid(leftOf(runs)?'race':'free')};
 // The map menu. A lap in progress on a map is dropped, since nothing there is ranked.
 function toMaps(){
   toHome(true);setHud();
-  page('pack','<div class="body pack"><div class="title"><div><h2>Map pack</h2><p>Six rooms, always open. Your best laps are kept.</p></div>'+(online?'<button class="secondary" id="boards">Map leaderboards</button>':'')+'</div><div class="maps">'+maps.map(m=>{
+  page('pack','<div class="body pack"><div class="title"><div><h2>Map pack</h2><p>Six rooms. Unlimited laps.</p></div>'+(online?'<button class="secondary" id="boards">Map leaderboards</button>':'')+'</div><div class="maps">'+maps.map(m=>{
     const {pace}=tracks[m.id],own=readGhost(tracks[m.id]),won=medalFor(own?.ms??null,pace.map(p=>p.ms)),goal=nextMedal(own?.ms??null,pace);
-    return '<button class="map-card sheet tinted" id="map-'+m.id+'" style="--tint:'+m.tint+'"><span class="cap"><span><strong>'+m.name+'</strong><span>'+m.idea+'</span><small>'+(m.length*METRES).toFixed(1)+' m, '+m.turns+' turns</small></span>'+picture(m)+'</span>'+
+    return '<button class="map-card sheet tinted map-'+m.id+'" id="map-'+m.id+'" style="--tint:'+m.tint+'"><span class="cap"><span><strong>'+m.name+'</strong><span>'+m.idea+'</span><small>'+(m.length*METRES).toFixed(1)+' m, '+m.turns+' turns</small></span>'+picture(m)+'</span>'+
       '<span class="facts"><span><span class="kv"><span>Your best</span><b>'+(own?fmt(own.ms):'No time')+'</b></span>'+(online?'<span class="kv" id="world-'+m.id+'"></span>':'')+'</span>'+
       '<span class="foot"><span class="discs" aria-label="'+(won<0?'No medal':pace[won].label+' medal')+'">'+discs(won,pace)+'</span><span>'+(goal?'Next: '+goal.label+' '+brief(goal.ms):'All medals won')+'</span>'+(online?'<b id="rank-'+m.id+'"></b>':'')+'</span></span></button>';
   }).join('')+'</div></div>',toMaps);
@@ -586,9 +582,9 @@ function archive(d,which='daily',picked=true){
     return '<button class="day-card sheet tinted" id="'+pastId(d)+'" aria-pressed="'+(d===from.course.day)+'" style="--tint:'+c.setting.tint+'"><span class="cap">'+picture(c)+'</span><span><span><strong>'+c.name+'</strong><small>#'+roundNumber(d)+', '+dateOf(d)+'</small></span>'+
       '<span class="record"><b>'+(own?fmt(own.ms):lapsOn(d).length?'No time':'Not driven')+'</b><span id="won-'+pastId(d)+'">'+discFor(own?.ms??null,paceOn(d))+'</span></span></span></button>';
   };
-  page('past','<div class="body archive'+(picked?' picked':'')+'"><div><div class="title"><div><h2>Archive</h2><p>Every daily track so far, to drive again.</p></div>'+
+  page('past','<div class="body archive'+(picked?' picked':'')+'"><div><div class="title"><div><h2>Archive</h2><p>Replay a past track. The original standings stay locked.</p></div>'+
       (pages>1?'<div class="pager">'+(shelf?'<button class="secondary" id="newer">Newer days</button>':'')+(shelf<pages-1?'<button class="secondary" id="older">Older days</button>':'')+'</div>':'')+'</div><div class="days">'+days.map(card).join('')+'</div></div>'+
-    '<section class="sheet day tinted" style="--tint:'+c.setting.tint+'"><div class="cap"><h2>'+c.name+'</h2><p><b>Daily #'+roundNumber(d)+', '+dateOf(d)+'</b>'+c.setting.name+', '+(c.length*METRES).toFixed(1)+' m, '+c.turns+' turns</p></div><div>'+
+    '<section class="sheet day tinted daily-'+c.setting.id+'" style="--tint:'+c.setting.tint+'"><div class="cap"><h2>'+c.name+'</h2><p><b>Daily #'+roundNumber(d)+', '+dateOf(d)+'</b>'+c.setting.name+', '+(c.length*METRES).toFixed(1)+' m, '+c.turns+' turns</p></div><div>'+
       '<div class="halves"><div class="kv"><span>Your five minutes</span><b id="five"></b></div><div class="kv"><span>Your fastest lap</span><b id="fastest"></b></div></div>'+
       (online?'<div class="tabs">'+sides.map(s=>'<button id="tab-'+s.board+'" aria-pressed="'+(s.board===which)+'">'+s.tab+'</button>').join('')+'</div><div id="board"></div>':'')+
       '<button class="primary" id="drive">'+icon('flag')+'<span>Drive this track</span></button><button class="secondary" id="others">Archive</button></div></section></div>',toArchive);
@@ -698,12 +694,13 @@ function askName(lap,posted){
   };
   $('#nick').onkeydown=e=>{if(e.key==='Enter')$('#post').onclick()};
 }
-// How a board is drawn: the top three on a podium where there is room for one, the rest in a table, and the player's own row at the end if it is further down.
-// `full` is the big one of the leaderboards menu, with a heading for each column and the gap to the leader.
-function boardRows(list,mine,total,pace,full){
-  const lead=list[0]?.ms,row=(r,apart)=>'<tr class="'+[r.rank<4&&'top',r.you&&'you',apart&&'apart'].filter(Boolean).join(' ')+'"><td class="n">'+r.rank+'</td><td class="who">'+esc(r.name)+'</td><td class="m">'+discFor(r.ms,pace)+'</td><td class="t">'+fmt(r.ms)+'</td>'+(full?'<td class="g">'+(r.ms>lead?'+'+((r.ms-lead)/1000).toFixed(3):'Leader')+'</td>':'')+'</tr>';
-  const podium=full&&list.length>2?'<div class="podium">'+[1,0,2].map(i=>list[i]).map(r=>'<div class="'+(r.you?'you':'')+'"><span>'+esc(r.name)+'</span>'+fmt(r.ms)+'<i>'+r.rank+'</i></div>').join('')+'</div>':'';
-  return podium+'<div class="rows"><table>'+(full?'<thead><tr><th class="n">Place</th><th class="who">Driver</th><th class="m">Medal</th><th class="t">Lap</th><th class="g">Gap</th></tr></thead>':'')+'<tbody>'+
+// Use the same ranking and gap columns in the results and the full standings.
+function boardRows(list,mine,pace){
+  const lead=list[0]?.ms;
+  const row=(r,apart)=>'<tr class="'+[r.rank<4&&'top',r.you&&'you',apart&&'apart'].filter(Boolean).join(' ')+'">'+
+    '<td class="n">'+r.rank+'</td><td class="who">'+discFor(r.ms,pace)+esc(r.name)+'</td>'+
+    '<td class="g">'+(r.ms>lead?'+'+((r.ms-lead)/1000).toFixed(3):'—')+'</td><td class="t">'+fmt(r.ms)+'</td></tr>';
+  return '<div class="rows"><table><thead><tr><th class="n">Pos</th><th class="who">Driver</th><th class="g">Gap</th><th class="t">Time</th></tr></thead><tbody>'+
     list.map(r=>row(r)).join('')+(mine&&mine.rank>list.length?row({...mine,name:player.name,you:true},true):'')+'</tbody></table></div>';
 }
 // The player's own place, and what is ahead of it. `before` is the place they had until now.
@@ -753,7 +750,7 @@ async function fillBoard(from,rows,full=false){
   (redraw=()=>{
     if(!there())return;
     const body='<h3>'+(from.closed&&rows===20?'As it ended':from.heading??(rows<20?'Leaderboard':'Fastest laps'))+'<small>'+drivers(data.total)+'</small></h3>'+
-      (list.length?boardRows(list,mine,data.total,from.pace,full):'<small>No times yet.</small>')+
+      (list.length?boardRows(list,mine,from.pace):'<small>No times yet.</small>')+
       (full?'':(note?'<small>'+note+'</small>':'')+(hint?'<small>'+hint+'</small>':''));
     el.innerHTML=rows<20?'<div class="card">'+body+'</div>'+(more?'<button class="secondary" id="more">'+(from.tab?'Both leaderboards':'Full leaderboard')+'</button>':''):body;
     if(more)$('#more').onclick=()=>{onClose=()=>{};if(from.closed)pastDay(from.course.day,from.board);else boards(from.id)};
@@ -773,7 +770,7 @@ function boards(id='race'){
   const from=tracks[id],c=from.course,today=!!from.tab,left=leftOf(load(storageKey,[]));
   const tab=i=>'<button id="tab-'+i+'" aria-pressed="'+(i===id)+'">'+(tracks[i].tab??tracks[i].course.name)+'<b id="place-'+i+'"></b></button>';
   const about=today?'<b>'+from.tab+'.</b> '+(id==='race'?'Best lap inside your five minutes. Today only.':'Fastest lap of the day, free play included.'):c.idea+'. Always open.';
-  page('today','<div class="body boards"><aside class="rail plate" aria-label="Choose a board"><h3>Today</h3><small>'+daily.name+', Daily #'+roundNumber(day)+'</small><div class="choices">'+tab('race')+tab('free')+'</div><h3>Map pack</h3><small>Your place in each room</small><div class="choices">'+maps.map(m=>tab(m.id)).join('')+'</div>'+
+  page('today','<div class="body boards"><h2 class="boards-title">Leaderboards</h2><aside class="rail plate" aria-label="Choose a board"><h3>Today</h3><small>'+daily.name+', Daily #'+roundNumber(day)+'</small><div class="choices">'+tab('race')+tab('free')+'</div><h3>Map pack</h3><small>Your place in each room</small><div class="choices">'+maps.map(m=>tab(m.id)).join('')+'</div>'+
       (day>LAUNCH?'<button data-do="past">Past days'+icon('right')+'</button>':'')+'</aside>'+
     '<section class="sheet tinted" style="--tint:'+(c.tint??c.setting.tint)+'"><div class="cap"><div><h2>'+c.name+'</h2><p>'+about+'</p></div>'+picture(c)+'</div><div class="cols"><div id="board"></div>'+
       '<div class="side"><div id="join"></div><div id="standing"></div><div id="goals"></div><button class="primary" id="drive">'+icon('flag')+'<span>'+(!today?'Drive '+c.name:!left?'Free play':left<SESSION?'Continue':'Start race')+'</span>'+(today&&left?'<small>'+clockText(left)+' left</small>':'')+'</button></div></div></section></div>',()=>boards(id));
@@ -801,7 +798,7 @@ $('#how').onclick=()=>{
 // Shows the grid through the racing camera, so the slider has something to change.
 $('#options').onclick=()=>{
   preview=true;document.body.classList.add('preview');
-  show(head('Settings')+'<div class="in">'+fovSlider()+(online?'<label class="slider"><span>Leaderboard name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote">Shown next to your times.</small></label>':'')+'<button class="primary" id="ok">Done</button></div>',()=>{preview=false;document.body.classList.remove('preview')});
+  show(head('Settings','Preview the view from the starting grid.')+'<div class="in">'+fovSlider()+(online?'<label class="slider"><span>Leaderboard name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote">Shown next to your times.</small></label>':'')+'<button class="primary" id="ok">Done</button></div>',()=>{preview=false;document.body.classList.remove('preview')});
   bindFov();$('#ok').onclick=hide;
   if(online)$('#nick').onchange=()=>{
     const fine=setName($('#nick').value);
@@ -902,8 +899,9 @@ function onEvent(e){
     const rival=rivals.find(Boolean),theirs=rival?.splits?.[e.index];
     if(theirs==null||e.index%2===0&&course.corners.length>7)return;
     const gap=run.splits[e.index]-theirs,el=$('#delta');
-    el.innerHTML=gapText(gap)+'<small>'+rival.label+'</small>';
-    el.className='plate';void el.offsetWidth;el.className='plate show '+(gap<=0?'ahead':'behind');
+    el.textContent=gapText(gap);
+    el.setAttribute('aria-label',gapText(gap)+' seconds vs '+rival.label);
+    el.className='';void el.offsetWidth;el.className='show '+(gap<=0?'ahead':'behind');
   }
 }
 function step(dt){
@@ -977,5 +975,3 @@ world($('#scene'),daily).then(value=>{
   game=value;homeUI();requestAnimationFrame(render);setPace(tracks.race);
   if(online)catchUp().then(()=>glance(['race'],spotUI));
 }).catch(err=>{console.error(err);$('#start span').textContent='3D unavailable';$('#target').hidden=false;$('#target').textContent='Open in a browser with WebGL 2 enabled.'});
-
-
