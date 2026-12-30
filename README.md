@@ -27,13 +27,13 @@ Once the five minutes are used, the day's track opens for **free play**: as many
 
 **Watch your best lap** plays your fastest lap on a track again. It is in the results of a lap, above each board under Leaderboards, and as Watch it on a past day in the archive. Space holds it, R starts it again and Esc closes it, or use the buttons at the bottom. A lap saved since replays were added is driven again from its tape, so its boosts, slides and knocks are all there. An older best lap is shown from its ghost, which only recorded where the car was, so boosts and wall hits are missing. Nothing in a replay is saved or sent.
 
-**Rooms** are for racing others live, two to six at a time. Whoever makes a room picks the mode, the maps and the rules. The Rooms page lists every room with someone in it, and anyone can join from there. The link or the five letters of a room work too. The maps are driven one after another, with points for each place, and whoever came last starts the next one at the front.
+**Rooms** are for racing others live, two to six at a time. Whoever makes a room picks the mode, the maps and the rules. The Rooms page lists every room with someone in it, and anyone can join from there. The link or the five letters of a room work too. The maps are driven one after another, with points for each place, and whoever came last starts the next one at the front. The next map starts by itself ten seconds after everyone is done. The host can start it sooner, or end the series there.
 
 | Mode | Who wins |
 | --- | --- |
 | Race | The first over the line after one to five laps. |
 | Time attack | The fastest single lap in one to five minutes. A lap begun in time may be finished. |
-| Knockout | The last one left. Whoever finishes a lap last is out, every lap. |
+| Knockout | The last one left. Whoever finishes a lap last is out, every lap, and can watch the rest. |
 | Drift contest | The most points for sliding in one to five minutes. Fast and long slides score more, and hitting a wall loses the one in progress. |
 
 A room can have a password. The host sets it when making the room, or later in the lobby, and can take it off again. The room is still in the list, marked as having one. The invite link does not contain it. Whoever already has a seat stays in.
@@ -49,7 +49,9 @@ A room can have a password. The host sets it when making the room, or later in t
 | Apex markers | Whether they are there to clip |
 | Perfect launch | Whether hitting the gas on green gives a kick |
 
-A race in a room does not pause, and laps there count on no leaderboard. In a race, once someone has finished, the others get 40% of the winner's time to finish too, and at least 20 seconds. A reload or a dropped connection leads back to the same seat. Today's track is not in the list, because it would be practice for the five minutes.
+Whoever is knocked out watches the others through the racing camera, starting with the leader. ← and → switch cars, and Esc goes to the scores, or use the buttons at the bottom. When the car being watched is knocked out, the camera moves on to the leader.
+
+A race in a room does not pause, and laps there count on no leaderboard. In a race, once someone has finished, the others get 40% of the winner's time to finish too, and at least 20 seconds. Nobody can hold up a race in any mode: a car that gets less than 1.8 m further round the track in 15 seconds is out, whether it is parked, crawling or going the wrong way. The screen counts down the last eight seconds. Whoever is taken out like that sits out the maps that follow as well, until they press a key or tap. Laps and points from before still count in a time attack or a drift contest. A reload or a dropped connection leads back to the same seat. Today's track is not in the list, because it would be practice for the five minutes.
 
 | Action | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
@@ -143,11 +145,11 @@ Browsers may differ in the last digit of their arithmetic. The server allows for
 
 Each room is a Durable Object in the same Worker as the leaderboards, in `server/src/room.js`. `npm run deploy` in `server/` sets it up. Deploy the server before publishing a game that needs it.
 
-Every browser drives its own car and sends its position 15 times a second. The server passes that on, and starts everyone on the same green light. In between, the other cars are drawn, and bumped into, where they should be by now. Each browser works out a bump for its own car only, so with a slow connection the two sides can see it a little differently. Results are the browsers' word, checked only against the server's clock.
+Every browser drives its own car and sends its position 15 times a second. The server passes that on, and starts everyone on the same green light. The grid says who is still loading, and the room waits for them for 20 seconds at most. Only then do the lights come on, and they run through without a pause. In between, the other cars are drawn, and bumped into, where they should be by now. Each browser works out a bump for its own car only, so with a slow connection the two sides can see it a little differently. Results are the browsers' word, checked only against the server's clock.
 
 Every room is public. While someone is in it, a room keeps a row in the `rooms` table of the leaderboard database: its code, the host's name, the mode, the maps and how many are there. `GET /v1/rooms` reads that table, and the Rooms page asks for it every eight seconds, which counts as a request each time. A host cannot remove a driver, so a password is the only way to choose who gets in.
 
-In a knockout the server decides who is out, from the lap times the browsers send. It waits a moment before it does, for a photo finish. A driver who gives up, or is gone for more than ten seconds, is out too. Of a password the server keeps only a hash, and each guess takes a new connection, of which the server allows a few a minute.
+In a knockout the server decides who is out, from the lap times the browsers send. It waits a moment before it does, for a photo finish. A driver who gives up, is gone for more than ten seconds or gets nowhere for fifteen is out too. That last rule is `HEADWAY` in `dist/js/lobby.js`, and goes for every mode. The server reads it from the positions it passes on. Of a password the server keeps only a hash, and each guess takes a new connection, of which the server allows a few a minute.
 
 **The free plan is enough.** It allows 100,000 requests a day, and Cloudflare counts 20 messages as one request:
 

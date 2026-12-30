@@ -10,6 +10,16 @@ export const POINTS = [10, 8, 6, 5, 4, 3];   // for each place. Not finishing is
 // The game and the server have to speak the same language. Raise the last number when the messages or race.js change.
 export const TONGUE = RULES * 1000 + 1;
 
+// Nobody holds up a race by standing still, crawling or going the wrong way: every car has to get `far` further round within `time`, in
+// milliseconds, or it is out. The slowest honest driver gets about twice as far. `way` is {d, at}: how far a car had come, and when.
+// The game counts down with this and the server decides with it. It says how long the car has left.
+export const HEADWAY = {far: 40, time: 15000};
+export function headway(way, d, at) {
+  way.d ??= d;
+  if (d >= way.d + HEADWAY.far) { way.d = d; way.at = at; }
+  return way.at + HEADWAY.time - at;
+}
+
 // What the drivers are trying to do. The first is the usual one.
 export const MODES = [
   ['race', 'Race', 'First over the line after the last lap wins.'],

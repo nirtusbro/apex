@@ -5,7 +5,7 @@ import {search,medalsFrom} from './bot.js';
 import {mapPack} from './maps.js';
 import {Tape,snap,playback,RULES} from './replay.js';
 import {online,board,records,submit,rename,nameOf,newKey,makeRoom,openRooms,GAME_URL} from './online.js';
-import {rulesOf,codeOf,passwordOf,timed,worth,DRIVERS,LAPS,MINUTES,MODES,SECRET,RATE,SWITCHES} from './lobby.js';
+import {rulesOf,codeOf,passwordOf,timed,worth,headway,DRIVERS,HEADWAY,LAPS,MINUTES,MODES,SECRET,RATE,SWITCHES} from './lobby.js';
 import {Racer,Rival,pack,unpack} from './race.js';
 import {Party} from './party.js';
 import {challengeLink,readChallenge} from './challenge.js';
@@ -33,7 +33,7 @@ let track,course,point;
 // Same order as the cars in toys.js.
 const garage=[['Comet','#f0301f'],['Beetle','#ffc21a'],['Vintage racer','#1f9d57'],['Hot rod','#8a4df0']];
 // mode: 'race' for a ranked lap on the daily track, 'free' for free play there, 'room' for a multiplayer race, otherwise the id of a map or of a past day's track
-// state: home, grid, starting, lights, driving, finished, paused, replay
+// state: home, grid, starting, lights, driving, finished, paused, replay, spectating
 // tape: what the driver does on each tick of this run, so that a lap can be checked by the leaderboard server
 let run,tape,state='home',mode='race',paint=0,game,prev=0,clock=0;
 let party=null,heat=null;   // multiplayer: see the rooms further down
@@ -357,23 +357,25 @@ function nextMedal(ms,pace=track.pace){
 // Above zero while the volume slider lets its new setting be heard. The menus have only the music otherwise.
 let sampling=0;
 function volume(){
-  const on=!muted&&(sampling||['driving','lights','finished','replay'].includes(state));
+  const on=!muted&&(sampling||['driving','lights','finished','replay','spectating'].includes(state));
   // Squared, because that is closer to how loud it sounds.
   sound?.listener.setMasterVolume(on?.65*(loud/100)**2:0);
   const level=muted?0:(loud/100*music/100)**2;
   if(level)band?.play(tuneFor(course.setting.id));
   // The drums come in as the lights go green, and wait while a menu is open.
-  band?.mix(level,!modal.open&&!reel?.held&&['driving','finished','replay'].includes(state));
+  band?.mix(level,!modal.open&&!reel?.held&&['driving','finished','replay','spectating'].includes(state));
   for(const b of document.querySelectorAll('.audio')){b.innerHTML=icon(muted?'mute':'sound');b.title=muted?'Enable sound':'Mute sound';b.setAttribute('aria-label',b.title)}
 }
+// Whose car the camera is on: the player's own, or the one being watched after a knockout.
+const carShown=()=>heat?.eye?.paint??paint;
 function initSound(){
   if(!sound&&(window.AudioContext||window.webkitAudioContext)){
     try{
-      sound=new GameAudio();sound.init(game.cam,game.cars[paint].container);sfx=new Sfx(sound.listener);band=new Music(sound.listener.context);
+      sound=new GameAudio();sound.init(game.cam,game.cars[carShown()].container);sfx=new Sfx(sound.listener);band=new Music(sound.listener.context);
     }catch{sound=sfx=band=null}
   }
   if(sound){
-    const player=game.cars[paint].container;
+    const player=game.cars[carShown()].container;
     if(sound.target!==player){
       for(const child of [...sound.target.children])if(child.isAudio||child.type==='Audio'||child.type==='PositionalAudio')player.add(child);
       sound.target=player;
@@ -400,7 +402,7 @@ volume();
 // The menus between two maps keep the phone in landscape, so it does not turn twice.
 function toHome(menu=false){
   keep();state='home';reel=null;keys.clear();enter('race');game?.reset();
-  document.body.classList.remove('driving','moving','replay');$('#race').hidden=true;if(!menu)leaveLandscape();
+  document.body.classList.remove('driving','moving','replay','spectating');$('#race').hidden=true;if(!menu)leaveLandscape();
   fit();homeUI();volume();countdown();
 }
 function setPip(i,name){if(pips.children[i])pips.children[i].className=name}
@@ -465,7 +467,7 @@ function lineUp(){
 function locked(callback){
   return navigator.locks?.request?navigator.locks.request(storageKey,callback):callback();
 }
-const LIGHTS=1.8;
+const LIGHTS=1.8;   // seconds. The countdown of a room, in server/src/room.js, has to be longer
 function lights(){
   state='lights';clock=LIGHTS;accum=0;pressedAt=null;prev=performance.now();
   $('#prompt').classList.remove('hint');$('#prompt').textContent='';
@@ -795,10 +797,12 @@ function navUI(){for(const b of document.querySelectorAll('[data-do=rooms],#room
 function onRoom(r){
   const me=r.racers[r.you],key=r.series+'.'+r.race,{rules}=r;
   if(r.host===r.you&&r.phase==='lobby')save(rulesKey,r.rules);
+  r.next=r.wait?performance.now()+r.wait:null;
   if(r.phase==='loading'&&me&&!me.out&&heat?.key!==key)return raceUp(r,key);
   if(heat?.on&&heat.key===key&&racing()){
     if(party.tries===0&&!$('#toast').hidden)toast('');
-    for(const p of heat.rivals.values()){const now=r.racers[p.id];p.gone=!now||!!now.out||!r.players.some(q=>q.id===p.id&&q.here)}
+    const out=[];
+    for(const p of heat.rivals.values()){const now=r.racers[p.id],was=p.gone;p.gone=!now||!!now.out||!r.players.some(q=>q.id===p.id&&q.here);if(!was&&now?.out)out.push(p.name)}
     // Messages can get lost along with the connection, so say again what the server does not know yet.
     if(r.phase==='loading'&&heat.ready&&!me?.ready)party.send({t:'ready'});
     if(r.phase==='racing'&&me&&me.ms==null&&!me.out){
@@ -806,11 +810,18 @@ function onRoom(r){
       if(heat.ms!=null)party.send(result());
     }
     if(r.phase==='racing')heat.green??=party.local(r.green);
+    gridUI();
+    // So does a race for a car that gets nowhere.
+    if(me?.out==='idle'&&!pending){
+      if(state==='grid')return backToRoom();
+      if(['lights','driving'].includes(state))done('Out','No headway for '+HEADWAY.time/1000+' seconds',false,rules.mode==='knockout'?spectate:backToRoom);
+    }
     // A knockout ends for each driver when the server says so.
     if(rules.mode==='knockout'&&!pending&&['lights','driving'].includes(state)&&me){
-      if(me.out==='last')done('Out','Last on lap '+me.on,false);
+      if(me.out==='last')done('Out','Last on lap '+me.on,false,spectate);
       else if(r.phase==='scores'&&!me.out)done('You win!','The last one left',true);
     }
+    if(state==='spectating')spectated(r,out);
     // It is over. If the player has just crossed the line, that is shown first.
     if((r.phase==='scores'||r.phase==='lobby')&&!pending)backToRoom();
     return;
@@ -822,7 +833,7 @@ function onRoom(r){
 function onMove(data){const p=unpack(data);if(p)heat?.rivals.get(p.seat)?.take(p)}
 // Leave whatever menu is open and go to the grid. A room is only built once someone goes there, so give the words a moment to show.
 function raceUp(r,key){
-  const {rules}=r,next=maps.find(m=>m.id===r.order[r.race]),mine=heat={key,rules,course:next,green:null,ms:null,best:null,sent:0,ready:false,on:true,rivals:new Map(),laps:[],limit:timed(rules.mode)?rules.minutes*60:Infinity,of:r.order.length,race:r.race+1};
+  const {rules}=r,next=maps.find(m=>m.id===r.order[r.race]),mine=heat={key,rules,course:next,green:null,ms:null,best:null,sent:0,way:{d:null,at:0},nudge:'',ready:false,on:true,rivals:new Map(),laps:[],limit:timed(rules.mode)?rules.minutes*60:Infinity,of:r.order.length,race:r.race+1};
   for(let i=0;i<3&&modal.open;i++)hide();
   onClose=()=>{};modal.close();pending=null;goLandscape();
   if(state!=='home')toHome(true);
@@ -849,8 +860,15 @@ function raceUp(r,key){
     pips.hidden=!rules.apexes;for(let i=0;i<next.corners.length;i++)setPip(i,'');
     game.reset(rules.apexes);$('#hint').textContent=next.tip;
     clockUI(true);setHud();initSound();
-    party.sync().then(()=>{if(heat===mine&&party){mine.ready=true;party.send({t:'ready'})}});
+    party.sync().then(()=>{if(heat===mine&&party){mine.ready=true;party.send({t:'ready'});gridUI()}});
   },40);
+}
+// Under the tip on the grid: who everyone is waiting for. The lights stay off until they are all there.
+function gridUI(){
+  if(state!=='grid'||!heat?.ready)return;
+  const r=party.room,late=r.players.filter(p=>p.here&&p.id!==r.you&&r.racers[p.id]&&!r.racers[p.id].ready&&!r.racers[p.id].out).map(p=>p.name);
+  const news=r.phase==='racing'?'Get ready':late.length>2?'Waiting for '+late.length+' drivers…':late.length?'Waiting for '+late.join(' and ')+'…':'';
+  $('#hint').textContent=[heat.course.tip,news].filter(Boolean).join('\n');
 }
 const modeName=id=>MODES.find(m=>m[0]===id)?.[1]??'';
 // Where the player is, going by what has been heard from the others: on the track, on the best lap, or on points.
@@ -860,7 +878,9 @@ function placeNow(){
 }
 // The line over the time, and the time itself. A time attack shows the lap being driven, and a drift contest the points.
 function roomTitle(){
-  const {rules,rivals,limit}=heat,{mode}=rules,others=[...rivals.values()].filter(p=>mode!=='knockout'||!p.gone).length,left=limit-run.time;
+  const {rules,rivals,limit,eye}=heat,{mode}=rules;
+  if(eye)return 'Watching '+eye.name+', '+ordinal(placeNow())+' of '+Math.max(1,inRace().length)+', lap '+run.lap;
+  const others=[...rivals.values()].filter(p=>mode!=='knockout'||!p.gone).length,left=limit-run.time;
   const place=rivals.size?ordinal(heat.place??placeNow())+' of '+(others+1):heat.course.name;
   return place+(mode==='knockout'?', lap '+(run.lap??1):timed(mode)?left>0?', '+clockText(Math.ceil(left))+' left':mode==='attack'?', final lap':'':rules.laps>1?', lap '+(run.lap??1)+' of '+rules.laps:'');
 }
@@ -879,7 +899,7 @@ const result=()=>({t:'finish',ms:heat.ms,best:run.best,score:run.score});
 function others(){
   if(!racing()||!heat)return [];
   const t=state==='driving'?shown.time:heat.green==null?0:Math.max(0,(prev-heat.green)/1000);
-  return [...heat.rivals.values()].filter(p=>!p.gone&&!(p.done&&t-p.last.t>1)).map(p=>p.at(t));
+  return [...heat.rivals.values()].filter(p=>p!==heat.eye&&!p.gone&&!(p.done&&t-p.last.t>1)).map(p=>p.at(t));
 }
 function othersUI(cars){
   if(!racing()||!heat)return;
@@ -892,6 +912,18 @@ function othersUI(cars){
     pin?.setAttribute('cx',u);pin?.setAttribute('cy',v);
   }
 }
+// A car that gets nowhere is taken out by the server. This warns of it.
+function nudge(){
+  const left=Math.ceil(headway(heat.way,run.progress,run.time*1000)/1000),text=left<=8?'Get moving, or you are out in '+Math.max(1,left)+' s':'';
+  if(text===heat.nudge)return;
+  heat.nudge=$('#hint').textContent=text;if(text)sfx?.light();
+}
+// Whoever was idle is back in for the next map as soon as they touch anything.
+function imBack(){
+  const me=party?.room?.players.find(p=>p.id===party.room.you);
+  if(me?.idle){me.idle=false;party.send({t:'back'})}
+}
+document.addEventListener('click',imBack,true);
 // Tell the others where the car is.
 function report(){
   if(!heat.rivals.size||prev<heat.sent)return;
@@ -905,16 +937,66 @@ function crossed(){
   done(ordinal(place),mode==='attack'?'Best lap '+fmt(run.best):mode==='drift'?run.score+' points':fmt(heat.ms),place===1);
 }
 // The end of the race for this car, with a word about it before the scores.
-function done(words,more,good){
+function done(words,more,good,then=backToRoom){
   // Away from the line there are walls to roll into, so the car stops sooner.
   if(!run.finished||heat.rules.mode==='drift'){run.vx*=.25;run.vz*=.25}
   heat.place??=placeNow();run.finished=true;
   state='finished';last=null;keys.clear();finishHold=1.8;$('#lights').hidden=true;
   if(good)game.event({type:'finish'},run);sfx?.medal(good);
   $('#prompt').textContent=words;$('#prompt').classList.add('hint');$('#hint').textContent=more;
-  pending=()=>backToRoom();
+  pending=()=>then();
 }
-function backToRoom(){if(heat)heat.on=false;pending=null;sound?.quiet();$('#tags').innerHTML='';toRooms()}
+// Whoever is knocked out watches the rest of the race, starting with the leader. `heat.eye` is the car being watched. It takes the place
+// of the player's own on the screen: `run` is that car as far as it is known here, and nothing about it is sent anywhere.
+const inRace=()=>[...heat.rivals.values()].filter(p=>!p.gone);
+function spectate(){
+  if(modal.open)hide();
+  if(party?.room?.phase!=='racing'||!inRace().length)return backToRoom();
+  state='spectating';keys.clear();$('#prompt').textContent=$('#hint').textContent=$('#floats').innerHTML='';
+  document.body.classList.add('replay','spectating');
+  for(let i=0;i<course.corners.length;i++)setPip(i,'');
+  lookAt(inRace().reduce((a,b)=>b.progress>a.progress?b:a));
+}
+function lookAt(p){
+  heat.eye=p;follow();
+  game.reset(heat.rules.apexes);clockUI(true);setHud();initSound();
+}
+// The next car, or the one before, always in the same order.
+function switchCar(by){
+  if(state!=='spectating')return;
+  const all=inRace(),i=all.indexOf(heat.eye);
+  if(all.length>1)lookAt(all[(i+by+all.length)%all.length]);
+}
+// The watched car as it is now.
+function follow(){
+  const p=heat.eye,t=Math.max(0,(prev-heat.green)/1000),{length}=course;
+  for(const q of heat.rivals.values())q.at(t);
+  const d=(p.progress%length+length)%length,next=course.corners.findIndex(c=>c.d>d);
+  last=null;run=shown={...p,mark:p.mark,time:t,d,lap:Math.max(1,Math.floor(p.progress/length)+1),next:next<0?course.corners.length:next,cones:course.corners.map(()=>heat.rules.apexes?0:1),charge:0,rules:heat.rules,events:[]};
+}
+function watching(dt){
+  follow();setHud();
+  if(prev>heat.hush){heat.hush=Infinity;$('#hint').textContent=''}
+  sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,run.speed>1?1:0,run.air?0:game.cars?.[carShown()]?.driftIntensity??0);
+}
+// The server said something while the player was watching: who else is `out`, or who has won.
+function spectated(r,out){
+  if(r.phase==='scores'){
+    const winner=[...heat.rivals.values()].find(p=>r.racers[p.id]&&!r.racers[p.id].out);
+    if(!winner)return;
+    if(winner!==heat.eye)lookAt(winner);else follow();
+    state='finished';finishHold=1.8;pending=backToRoom;game.event({type:'finish'},run);sfx?.medal(false);
+    $('#prompt').textContent=winner.name+' wins!';$('#prompt').classList.add('hint');$('#hint').textContent='';
+  }else if(r.phase==='racing'){
+    if(out.length){$('#hint').textContent=out.join(' and ')+(out.length>1?' are out':' is out');heat.hush=prev+2500}
+    if(heat.eye.gone&&inRace().length)lookAt(inRace().reduce((a,b)=>b.progress>a.progress?b:a));
+  }
+}
+for(const [id,act] of [['prev',()=>switchCar(-1)],['next',()=>switchCar(1)],['leave',()=>backToRoom()]]){
+  const b=$('#eye-'+id);
+  b.onmousedown=e=>e.preventDefault();b.onclick=act;
+}
+function backToRoom(){if(heat){heat.on=false;heat.eye=null}pending=null;sound?.quiet();$('#tags').innerHTML='';toRooms()}
 // The race does not wait for anyone, so this is not a pause.
 function raceMenu(){
   if(state==='finished')return;
@@ -926,20 +1008,25 @@ function raceMenu(){
   $('#quit').onclick=()=>{leaveRoom();toRooms()};
 }
 const invite=code=>(/^https?:$/.test(location.protocol)?location.origin+location.pathname:GAME_URL)+'#room='+code;
+// The next map of a series starts by itself. This counts down to it under the scores.
+const soon=r=>Math.max(0,Math.ceil((r.next-performance.now())/1000))+' s';
+setInterval(()=>{const r=party?.room;if(r?.next&&roomsOpen()&&$('#soon'))$('#soon').textContent=soon(r)},250);
 // Inside: the settings before a series, and the scores after each race. Drawn again whenever the server says something.
 function drawRoom(){
   if(!inside||!roomsOpen()){page('rooms','<div class="body rooms" id="party" tabindex="-1"></div>',toRooms);inside=true;$('#party').focus({preventScroll:true})}
   // A password being typed stays, whatever else changes meanwhile.
   const r=party.room,focus=document.activeElement?.id,lost=!party.open,typed=$('#lockWord')?.value??'';
   if(!r){$('#party').innerHTML='<div class="title"><div><h2>Room '+party.code+'</h2><p>Connecting…</p></div><button class="secondary" id="leave">Cancel</button></div>';$('#leave').onclick=()=>{leaveRoom();door()};return}
-  const {rules}=r,boss=r.host===r.you,host=r.players.find(p=>p.id===r.host),here=r.players.filter(p=>p.here),set=r.phase==='lobby',over=r.phase==='scores',more=r.race<r.order.length-1;
+  const {rules}=r,boss=r.host===r.you,host=r.players.find(p=>p.id===r.host),here=r.players.filter(p=>p.here),able=here.filter(p=>!p.idle),off=r.players.find(p=>p.id===r.you)?.idle,set=r.phase==='lobby',over=r.phase==='scores',more=r.race<r.order.length-1;
   const name=id=>maps.find(m=>m.id===id)?.name??id,waiting=text=>'<p class="wait">'+text+'</p>';
-  const act=set?(boss?here.length<DRIVERS.min?waiting('Waiting for another driver.')+'<button class="primary" id="ask">Copy invite link</button>':'<button class="primary" id="go">'+icon('flag')+'Start</button>':waiting('Waiting for '+esc(host?.name??'the host')+' to start.')):
+  const act=off?waiting('You were idle, so you sit out. Press any key or tap to get back in.'):
+    set?(boss?able.length<DRIVERS.min?waiting(here.length<DRIVERS.min?'Waiting for another driver.':'Everyone else is idle.')+'<button class="primary" id="ask">Copy invite link</button>':'<button class="primary" id="go">'+icon('flag')+'Start</button>':waiting('Waiting for '+esc(host?.name??'the host')+' to start.')):
+    over&&more&&r.next?waiting('Next: '+name(r.order[r.race+1])+' in <b id="soon">'+soon(r)+'</b>')+(boss?'<button class="primary" id="go">'+icon('flag')+'Start now</button><button class="text" id="again">End the series here</button>':''):
     over?(boss?(more?'<button class="primary" id="go">'+icon('flag')+'Next: '+name(r.order[r.race+1])+'</button><button class="text" id="again">End the series here</button>':'<button class="primary" id="again">Set up another</button>'):waiting(more?'Next: '+name(r.order[r.race+1])+'. Waiting for '+esc(host?.name??'the host')+'.':'That was the last race. Waiting for '+esc(host?.name??'the host')+'.')):
     waiting(r.racers[r.you]?'The others are still on the track.':'A race is on. You are in the next one.');
   $('#party').innerHTML='<div class="title"><div><h2>Room '+r.code+'</h2><p role="status">'+(lost?'Connection lost. Trying again…':set?(boss?'You are the host. Changes show for everyone at once.':esc(host?.name??'The host')+' picks the maps and the rules.'):r.order.length>1?'Race '+(r.race+1)+' of '+r.order.length:'')+'</p></div><div class="pager"><button class="secondary" id="invite">Copy invite link</button><button class="secondary" id="leave">Leave</button></div></div><div id="copy"></div>'+
     '<div class="party"><section class="sheet">'+(set?rulesForm(rules,boss,here.length):scoreTable(r))+'</section>'+
-    '<section class="sheet crew"><h3>Drivers<small>'+here.length+' of '+rules.size+'</small></h3><ul>'+[...r.players].sort((a,b)=>set?0:b.points-a.points).map(p=>'<li class="'+(p.here?'':'off')+'">'+swatch(p.paint)+'<span>'+esc(p.name)+'</span><small>'+[p.id===r.you&&'You',p.id===r.host&&'Host',!p.here&&'Away'].filter(Boolean).join(', ')+'</small>'+(set?'':'<b>'+p.points+'</b>')+'</li>').join('')+'</ul>'+lockForm(r,boss)+
+    '<section class="sheet crew"><h3>Drivers<small>'+here.length+' of '+rules.size+'</small></h3><ul>'+[...r.players].sort((a,b)=>set?0:b.points-a.points).map(p=>'<li class="'+(p.here?'':'off')+'">'+swatch(p.paint)+'<span>'+esc(p.name)+'</span><small>'+[p.id===r.you&&'You',p.id===r.host&&'Host',p.here?p.idle&&'Idle':'Away'].filter(Boolean).join(', ')+'</small>'+(set?'':'<b>'+p.points+'</b>')+'</li>').join('')+'</ul>'+lockForm(r,boss)+
       (r.phase==='loading'||r.phase==='racing'?'':'<div class="cars" role="group" aria-label="Your car">'+garage.map(([name,c],i)=>'<button id="car-'+i+'" style="--paint:'+c+'" aria-label="'+name+'" title="'+name+'" aria-pressed="'+(i===paint)+'"></button>').join('')+'<span>'+garage[paint][0]+'</span></div>')+'<div class="act">'+act+'</div></section></div>';
   for(const b of [$('#invite'),$('#ask')])if(b)b.onclick=()=>copy(invite(r.code),b,'Link copied');
   $('#leave').onclick=()=>{leaveRoom();door()};
@@ -988,7 +1075,7 @@ const lapOf=x=>x.best?fmt(x.best):'—',gapTo=ms=>'+'+(ms/1000).toFixed(3);
 const COLUMNS={
   race:['Best lap',lapOf,'Time',(x,lead)=>x===lead?fmt(x.ms):gapTo(x.ms-lead.ms)],
   attack:['Laps',x=>x.laps+(x.ms!=null?1:0)||'—','Best lap',(x,lead)=>x===lead?fmt(x.best):gapTo(x.best-lead.best)],
-  knockout:['Best lap',lapOf,'Result',(x,lead,over)=>!x.out?over?'Winner':'Still in':x.out==='last'?'Out, lap '+x.on:'Left'],
+  knockout:['Best lap',lapOf,'Result',(x,lead,over)=>!x.out?over?'Winner':'Still in':x.out==='last'?'Out, lap '+x.on:x.out==='idle'?'Idle':'Left'],
   drift:['Best lap',lapOf,'Score',x=>x.score],
 };
 function scoreTable(r){
@@ -1343,6 +1430,7 @@ function retry(){
 $('#retry').onclick=retry;
 const drivingKeys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space'];
 addEventListener('keydown',e=>{
+  if(!e.repeat)imBack();
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   // Typing a name is not driving. R in a name must not restart the lap.
   if(e.target?.matches?.('input[type=text],input[type=password]'))return;
@@ -1350,6 +1438,11 @@ addEventListener('keydown',e=>{
     const act={Space:()=>hold(),KeyP:()=>hold(),KeyR:spool,Escape:unspool}[e.code];
     if(!act||e.code==='Space'&&e.target?.closest?.('button'))return;
     e.preventDefault();if(!e.repeat)act();
+    return;
+  }
+  if(racing()&&heat?.eye){
+    const act={ArrowLeft:()=>switchCar(-1),KeyA:()=>switchCar(-1),ArrowRight:()=>switchCar(1),KeyD:()=>switchCar(1),Escape:backToRoom,KeyP:backToRoom}[e.code];
+    if(act){e.preventDefault();if(!e.repeat)act()}
     return;
   }
   if(e.code==='KeyR'&&!e.repeat&&retry())return;
@@ -1409,6 +1502,7 @@ function readInput(){
   const pad=navigator.getGamepads?.()?.find?.(Boolean);
   if(pad){
     const axis=pad.axes[0]||0,rt=pad.buttons[7]?.value||0,lt=pad.buttons[6]?.value||0;
+    if(Math.abs(axis)>.5||pad.buttons.some(b=>b.pressed))imBack();
     if(Math.abs(axis)>.12)x=axis;
     if(rt>.1)gas=rt;if(lt>.1)brake=lt;
     slide||=!!(pad.buttons[0]?.pressed||pad.buttons[5]?.pressed);
@@ -1458,11 +1552,13 @@ function coast(dt){
 }
 function step(dt){
   if(state==='replay')return turn(dt);
+  if(state==='spectating')return watching(dt);
   const room=racing(),input=readInput();
-  if(room&&state==='grid'&&heat.green!=null)lights();
+  // The room says when it will be green. The lights come on in time for that, and until then the grid waits.
+  if(room&&state==='grid'&&heat.green!=null&&heat.green-prev<=LIGHTS*1000)lights();
   if(state==='lights'){
-    const before=clock,gap=LIGHTS/3,lit=Math.min(3,Math.floor((LIGHTS-clock)/gap)+1);
     clock=room?(heat.green-prev)/1000:clock-dt;
+    const lit=Math.min(3,Math.floor((LIGHTS-clock)/(LIGHTS/3))+1);
     [...$('#lights').children].forEach((l,i)=>{if(i<lit&&l.className!=='on'){l.className='on';sfx?.light()}});
     if(clock>0)return;
     state='driving';dt=-clock;clock=0;document.body.classList.add('moving');
@@ -1486,14 +1582,14 @@ function step(dt){
     if(flagged==null&&spent+run.time>=SESSION){flagged=run.time;$('#hint').textContent='Time is up. Finish this lap: it still counts.';$('#retryKey').hidden=$('#retry').hidden=true;sfx?.go()}
     else if(flagged!=null&&run.time>flagged+4){flagged=Infinity;$('#hint').textContent=''}
   }
-  if(room&&!run.finished)report();
+  if(room&&!run.finished){report();nudge()}
   setHud();
   if(run.finished)finish();
 }
 function render(t){
   const dt=Math.min(.25,Math.max(0,(t-prev)*.001));prev=t;
   step(dt);shown=between();const cars=others();
-  game.draw({run:shown,racing:state!=='home'||preview,fov,moving:state==='driving'||!!reel&&!reel.held&&!run.finished,t:motion?t*.001:0,dt:state==='paused'||reel?.held?0:dt,rivals:ghosts(),cars,shaky:shake,paint});
+  game.draw({run:shown,racing:state!=='home'||preview,fov,moving:state==='driving'||state==='spectating'||!!reel&&!reel.held&&!run.finished,t:motion?t*.001:0,dt:state==='paused'||reel?.held?0:dt,rivals:ghosts(),cars,shaky:shake,paint:carShown()});
   chargeUI();othersUI(cars);
   requestAnimationFrame(render);
 }
@@ -1503,14 +1599,14 @@ function setPace(target){
   pacing=true;
   const job=search(target.course);
   (function slice(){
-    if(['driving','lights','replay'].includes(state))return setTimeout(slice,400);
+    if(['driving','lights','replay','spectating'].includes(state))return setTimeout(slice,400);
     const until=performance.now()+7;let step;
     do step=job.next();while(!step.done&&performance.now()<until);
     if(!step.done)return setTimeout(slice,4);
     target.paced=true;
     if(step.value){
       target.pace=medalsFrom(step.value,target.course.pace);medalUI();
-      if(target.course===course&&state==='grid')lineUp();
+      if(target.course===course&&state==='grid'&&mode!=='room')lineUp();
       // Maps have their times written down, and have no days.
       if(target.course.day>=LAUNCH)keepPace(target.course.day,step.value.time);
       target.medals?.();redraw?.();

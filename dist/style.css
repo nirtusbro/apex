@@ -159,7 +159,7 @@ body.driving:not(.moving) #shade{background:radial-gradient(26rem 12rem at 0 0,#
 #lights .on{background:#ff3b24;box-shadow:none}#lights.go i,.lamp i{background:#45e07c;box-shadow:none}
 #prompt{left:50%;top:30%;transform:translate(-50%,-50%);font:italic 800 8rem/1 var(--tall);text-transform:uppercase;white-space:nowrap;text-shadow:0 2px 18px #0009}
 #prompt.hint{font-size:3.6rem;font-weight:700;text-transform:none}#prompt:empty{display:none}
-#hint{left:50%;top:71%;transform:translate(-50%,-50%);width:max-content;max-width:min(90vw,44rem);font-size:1.19rem;font-weight:600;text-align:center;text-wrap:balance}#hint:empty{display:none}
+#hint{left:50%;top:71%;transform:translate(-50%,-50%);width:max-content;max-width:min(90vw,44rem);font-size:1.19rem;font-weight:600;text-align:center;text-wrap:balance;white-space:pre-line}#hint:empty{display:none}
 #charge,.charge{display:flex;gap:2px;padding:2px;background:#111419e6;border-radius:2px}#charge{left:0;top:0;will-change:transform}
 #charge i,.charge i{width:1.56rem;height:7px;background:linear-gradient(90deg,var(--c) var(--f,0%),#ffffff3d 0)}
 :is(#charge,.charge) i:nth-child(1){--c:#4cc3ff}:is(#charge,.charge) i:nth-child(2){--c:#ff9d2e;width:2.1rem}:is(#charge,.charge) i:nth-child(3){--c:#d26bff;width:2.65rem}
@@ -719,7 +719,7 @@ main{top:4.6rem;gap:.5rem;width:30rem}#event{font-size:.9375rem}#yours{width:25.
 .swatch{flex:none;display:inline-block;width:1.15rem;height:1.15rem;border-radius:3px;background:var(--paint);transform:skew(-10deg)}.who .swatch{width:.95rem;height:.95rem;margin-right:.7rem;vertical-align:-.1em}
 .cars{display:flex;align-items:center;gap:.5rem;margin-top:auto}.cars button{width:2.5rem;height:2.4rem;padding:.2rem;border:2px solid transparent;border-radius:.36rem;transform:skew(-10deg)}
 .cars button::before{content:"";width:100%;height:100%;border-radius:.18rem;background:var(--paint)}.cars [aria-pressed=true]{border-color:var(--ink)}.cars span{margin-left:.4rem;font-weight:600}
-.act{display:flex;flex-direction:column;gap:.75rem}.act .primary{padding:0 1rem}.wait{padding:1rem;border-radius:var(--r);background:var(--mist);line-height:1.35;font-weight:600}
+.act{display:flex;flex-direction:column;gap:.75rem}.act .primary{padding:0 1rem}.wait b{font-variant-numeric:tabular-nums}.wait{padding:1rem;border-radius:var(--r);background:var(--mist);line-height:1.35;font-weight:600}
 .party .rows{flex:none}.party .rows td.m{font:700 1.2rem/1 var(--digits)}
 /* Names over the other cars. No boxes here either. */
 #tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
@@ -736,6 +736,8 @@ body:has(dialog[open]) .pin{visibility:hidden}
 #party{outline:0}
 /* The controls of a replay stand where the keys are explained before a race. No boxes here either. */
 #reel{display:none;position:absolute;left:50%;bottom:1.75rem;transform:translateX(-50%);gap:.5rem;white-space:nowrap;text-shadow:0 0 2px #000c,0 1px 3px #000c,0 0 8px #000a,0 0 16px #0008}
+/* Watching the rest of a knockout has buttons of its own. */
+.spectating #reel>:not(.eye),body:not(.spectating) #reel>.eye{display:none}
 .replay #reel{display:flex}.replay :is(#keys,#touch),.driving.replay #stop{display:none}
 #reel button{display:inline-flex;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 .75rem;color:#fff;font-weight:600;text-shadow:inherit}#reel button:hover span{text-decoration:underline;text-underline-offset:4px}#reel b{font-weight:600;opacity:.75}
 /* The replay is in the heading of a board, so that the column beside the board fits without scrolling. */

@@ -1,17 +1,18 @@
 // A multiplayer room: a Durable Object for each one, named by its code. It keeps the settings, who is there and the points,
-// starts everyone at the same moment, and passes positions from each car to the others without looking inside them.
+// starts everyone at the same moment, and passes positions from each car to the others. All it reads in them is whether the car gets anywhere.
 // It drives nothing itself. Each browser times its own car, so results are only as honest as the players.
 //
-// A game says: hello, rules, password, paint, start, lobby, sync, ready, lap, finish, out, leave. It hears: room, sync, no.
+// A game says: hello, rules, password, paint, start, lobby, sync, ready, lap, finish, out, back, leave. It hears: room, sync, no.
 // Positions are the only messages that are not JSON.
 //
 // Between races nothing runs here, so Cloudflare can put the room to sleep with everyone still connected, which costs nothing.
 // It may be woken as a new instance at any time: whatever matters is in storage or attached to a socket.
-import {rulesOf, passwordOf, timed, worth, DRIVERS, POINTS, RATE, TONGUE} from '../../dist/js/lobby.js';
+import {rulesOf, passwordOf, timed, worth, headway, DRIVERS, HEADWAY, POINTS, RATE, TONGUE} from '../../dist/js/lobby.js';
 import {nameOf} from '../../dist/js/online.js';
-import {BYTES} from '../../dist/js/race.js';
+import {BYTES, unpack} from '../../dist/js/race.js';
 
-const COUNTDOWN = 4000;                      // from everyone being ready to the green light
+const COUNTDOWN = 3000;                      // from everyone being ready to the green light. Longer than LIGHTS in main.js, so the news is there before the first one
+const BREAK = 10000;                         // to look at the scores before the next map starts by itself
 const LOADING = 20000;                       // how long to wait for a slow device
 const LAP = 150000;                          // the longest a race can take, for each lap
 const rest = ms => Math.max(20000, ms * .4); // what is left for the others once someone has finished
@@ -56,8 +57,11 @@ export class Room {
   who(ws) { const id = ws.deserializeAttachment()?.id; return id && this.s?.players.find(p => p.id === id); }
   sockets(id) { return this.ctx.getWebSockets().filter(ws => { const at = ws.deserializeAttachment(); return at?.id && (!id || at.id === id); }); }
   // Whoever made the room is the host. While they are away the driver who has been there longest stands in.
-  get host() { const {owner, players} = this.s; return (players.find(p => p.id === owner && p.here) ?? players.find(p => p.here))?.id ?? owner; }
+  // The same goes for a host who is idle, so that nobody waits for them to start.
+  get host() { const {owner} = this.s, {here, able} = this; return (able.find(p => p.id === owner) ?? able[0] ?? here.find(p => p.id === owner) ?? here[0])?.id ?? owner; }
   get here() { return this.s.players.filter(p => p.here); }
+  // Whoever was taken out for being idle sits out until they touch something.
+  get able() { return this.here.filter(p => !p.idle); }
 
   async webSocketMessage(ws, data) {
     if (typeof data !== 'string') return this.relay(ws, data);
@@ -73,11 +77,12 @@ export class Room {
     else if (m.t === 'paint' && Number.isInteger(m.paint) && m.paint >= 0 && m.paint < PAINTS && s.phase !== 'loading' && s.phase !== 'racing') p.paint = m.paint;
     else if (m.t === 'rules' && host && s.phase === 'lobby') { s.rules = rulesOf(m.rules); s.rules.size = Math.max(s.rules.size, this.here.length); }
     else if (m.t === 'password' && host && !this.running) { const password = passwordOf(m.password); s.lock = password && await seal(s.code, password); }
-    else if (m.t === 'start' && host && (s.phase === 'lobby' && this.here.length >= DRIVERS.min || s.phase === 'scores' && s.race < s.order.length - 1)) this.start();
+    else if (m.t === 'start' && host && (s.phase === 'lobby' && this.able.length >= DRIVERS.min || s.phase === 'scores' && s.race < s.order.length - 1 && this.able.length)) this.start();
     else if (m.t === 'lobby' && host && s.phase === 'scores') this.lobby();
     else if (m.t === 'ready' && s.phase === 'loading' && me) me.ready = true;
     else if (m.t === 'finish' && s.phase === 'racing' && me && me.ms == null && !me.out && s.rules.mode !== 'knockout') this.finish(me, m);
     else if (m.t === 'lap' && s.phase === 'racing' && me && me.ms == null && !me.out && m.n === me.laps + 1) this.lap(me, m);
+    else if (m.t === 'back' && p.idle) p.idle = false;
     else if (m.t === 'out' && this.running && me && me.ms == null && !me.out) this.fall(me, 'left');
     else return;
     await this.settle();
@@ -120,6 +125,8 @@ export class Room {
     // The same seat opened twice: the newer one has it.
     for (const old of this.sockets(p.id)) { old.serializeAttachment({}); old.close(4001, 'moved'); }
     p.here = true; p.name = nameOf(name);
+    // Nothing could be heard of their car meanwhile.
+    if (s.phase === 'racing' && s.racers[p.id]) s.racers[p.id].way = {d: null, at: Math.max(Date.now(), s.green)};
     if (Number.isInteger(paint) && paint >= 0 && paint < PAINTS && !this.running) p.paint = paint;
     ws.serializeAttachment({id: p.id, seat: p.seat});
     await this.settle();
@@ -142,7 +149,7 @@ export class Room {
     } else s.race++;
     // Whoever did worst last time starts at the front. Whoever was not there starts at the back.
     const before = s.racers, place = p => before[p.id]?.place ?? 0;
-    const grid = this.here.map((p, i) => [p, i]).sort(([p, i], [q, j]) => place(q) - place(p) || i - j);
+    const grid = this.able.map((p, i) => [p, i]).sort(([p, i], [q, j]) => place(q) - place(p) || i - j);
     s.racers = Object.fromEntries(grid.map(([p], slot) => [p.id, {slot, ready: false, ms: null, best: null, score: 0, laps: 0, at: [], out: null, fell: 0}]));
     s.phase = 'loading'; s.round = 1; s.fallen = 0; s.called = 0; s.judge = 0; s.green = 0; s.until = Date.now() + LOADING;
   }
@@ -150,15 +157,16 @@ export class Room {
     const {s} = this;
     const {mode, laps, minutes} = s.rules, length = timed(mode) ? minutes * 60000 + (mode === 'attack' ? TAIL : 10000) : mode === 'knockout' ? LAP : laps * LAP;
     s.phase = 'racing'; s.green = Date.now() + COUNTDOWN; s.until = s.green + length;
+    for (const r of Object.values(s.racers)) r.way = {d: null, at: s.green};
   }
   // The browser timed its own car. Take its word unless that is far from what the clock here says.
   honest(ms) { const run = Date.now() - this.s.green; return Number.isSafeInteger(ms) && ms > run - 5000 && ms < run + 1000 ? ms : run; }
   lap(me, {at, best, score}) {
     if (Date.now() - this.s.green < 3000) return;
-    me.laps++; me.at.push(this.honest(at)); this.mark(me, best, score);
+    me.laps++; me.at.push(this.honest(at)); this.mark(me, best, score); me.way.at = Date.now();
   }
   mark(me, best, score) { me.best = number(best, me.ms ?? me.at.at(-1) ?? 0) ?? me.best; me.score = number(score, 999999) ?? me.score; }
-  // Out of the race: `why` is `last` in a knockout, `left` for giving up and `gone` for a connection that never came back.
+  // Out of the race: `why` is `last` in a knockout, `left` for giving up, `idle` for getting nowhere and `gone` for a connection that never came back.
   fall(me, why) { me.out = why; me.fell = ++this.s.fallen; me.on = this.s.round; }
   finish(me, {ms, best, score}) {
     const {s} = this;
@@ -204,15 +212,19 @@ export class Room {
     const {s} = this, racing = Object.entries(s.racers), find = id => s.players.find(p => p.id === id), here = id => !!find(id)?.here;
     const back = id => { const p = find(id); return !p ? 0 : p.here ? Infinity : p.left + GRACE; };   // until when to wait for someone
     if (s.phase === 'loading' && racing.every(([id, r]) => r.ready || r.out || !here(id))) { if (racing.some(([id, r]) => r.ready && here(id))) this.go(); else this.score(); }
+    const due = r => (r.way?.at ?? Infinity) + HEADWAY.time, driving = ([id, r]) => r.ms == null && !r.out && here(id);
     if (s.phase === 'racing') {
+      for (const [id, r] of racing.filter(driving)) if (due(r) <= Date.now()) { this.fall(r, 'idle'); find(id).idle = true; }
       const gone = racing.filter(([id, r]) => r.ms == null && !r.out && back(id) <= Date.now());
       if (s.rules.mode === 'knockout') { for (const [, r] of gone) this.fall(r, 'gone'); this.judging(); }
       // Elsewhere someone who comes back late can still finish, if the others are not done yet.
       else if (racing.every(([, r]) => r.ms != null || r.out || gone.some(([, q]) => q === r))) this.score();
     }
-    // Look again when the time of whoever is missing is up.
-    s.check = s.phase === 'racing' ? Math.min(...racing.filter(([, r]) => r.ms == null && !r.out).map(([id]) => back(id)).filter(at => at > Date.now()), s.judge || Infinity) : Infinity;
-    if (!this.running) s.until = Date.now() + (this.here.length ? IDLE : EMPTY);
+    // Look again when the time of whoever is missing, or gets nowhere, is up.
+    s.check = s.phase === 'racing' ? Math.min(...racing.filter(([, r]) => r.ms == null && !r.out).map(([id]) => back(id)).filter(at => at > Date.now()), ...racing.filter(driving).map(([, r]) => due(r)), s.judge || Infinity) : Infinity;
+    // The next map of a series starts by itself, as long as there is someone to race.
+    s.next = s.phase === 'scores' && s.race < s.order.length - 1 && this.able.length >= DRIVERS.min ? s.next || Date.now() + BREAK : 0;
+    if (!this.running) s.until = s.next || Date.now() + (this.here.length ? IDLE : EMPTY);
     await this.keep();
     this.tell();
     await this.list(s.code);
@@ -224,8 +236,8 @@ export class Room {
   }
   tell() {
     const {s, host} = this, {code, lock, phase, rules, order, race, series, green, until} = s;
-    const players = s.players.map(({pass, left, ...p}) => p);
-    for (const ws of this.sockets()) this.say(ws, JSON.stringify({t: 'room', you: ws.deserializeAttachment().id, code, locked: !!lock, phase, host, rules, order, race, series, green, until, players, racers: s.racers}));
+    const players = s.players.map(({pass, left, ...p}) => p), wait = s.next ? Math.max(1, s.next - Date.now()) : 0;   // until the next map, or 0 if it does not start by itself
+    for (const ws of this.sockets()) this.say(ws, JSON.stringify({t: 'room', you: ws.deserializeAttachment().id, code, locked: !!lock, phase, host, rules, order, race, series, green, until, wait, players, racers: s.racers}));
   }
   say(ws, data) { try { ws.send(data); } catch {} }
   async alarm() {
@@ -234,6 +246,7 @@ export class Room {
     if (Date.now() < s.until - 100) return this.settle();
     if (s.phase === 'loading') { if (Object.values(s.racers).some(r => r.ready)) this.go(); else this.score(); return this.settle(); }
     if (s.phase === 'racing') { if (s.rules.mode !== 'knockout') this.score(); return this.settle(); }
+    if (s.next) { this.start(); return this.settle(); }
     // Nothing has happened here for a long time.
     for (const ws of this.ctx.getWebSockets()) { this.say(ws, '{"t":"no","why":"idle"}'); ws.close(4000, 'idle'); }
     this.s = null;
@@ -270,6 +283,9 @@ export class Room {
     // A little room above the usual rate, for messages that arrive in clumps.
     const second = Math.floor(Date.now() / 1000), pace = this.pace.get(at.seat);
     if (pace?.second !== second) this.pace.set(at.seat, {second, n: 1}); else if (++pace.n > 2 * RATE + 5) return;
+    const p = unpack(data), r = s.racers[at.id];
+    if (!p) return;
+    if (r.way) headway(r.way, p.d, Date.now());
     new DataView(data).setFloat32(0, at.seat, true);
     for (const other of this.ctx.getWebSockets()) { const to = other.deserializeAttachment(); if (to && to.id !== at.id && s.racers[to.id]) this.say(other, data); }
   }

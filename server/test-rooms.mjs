@@ -25,15 +25,23 @@ for (const bad of ['', 'ABCDE', 'KRTW', 'KRTWBB', null]) assert.equal(codeOf(bad
 // --- Rooms ---
 const real = Date.now; let clock = Date.UTC(2026, 11, 29, 12); Date.now = () => clock;
 const DB = database(), ROOMS = rooms({DB}), env = {ROOMS, DB}, settle = async () => { for (let i = 0; i < 30; i++) { await new Promise(r => setImmediate(r)); if (i % 10 === 5) await ROOMS.idle(); } };
-const later = async ms => { clock += ms; await ROOMS.tick(); await settle(); };
+// Time goes by. Whoever is in a race drives on meanwhile, at a leisurely pace, unless `parked`.
+const drivers = [], driving = p => !p.parked && p.socket.readyState === 1 && p.room?.phase === 'racing' && p.room.racers[p.room.you]?.ms === null && !p.room.racers[p.room.you].out;
+const later = async ms => {
+  for (const end = clock + ms; clock < end;) {
+    const on = drivers.filter(driving); clock += Math.min(end - clock, on.length ? 5000 : Infinity);
+    for (const p of on) p.socket.send(pack({time: 1, x: 0, y: 0, z: 0, h: 0, vx: 0, vy: 0, vz: 0, w: 0, steer: 0, progress: p.far += p.pace ?? 50, mark: 0, tier: 0}));
+    await settle(); await ROOMS.tick(); await settle();
+  }
+};
 const ask = async (path, init) => { const reply = await worker.fetch(new Request('https://api.test' + path, init), env); return {status: reply.status, ...await reply.json()}; };
 async function make(rules = {}) { const r = await ask('/v1/rooms', {method: 'POST', body: JSON.stringify(rules)}); assert.equal(r.status, 200); assert.equal(codeOf(r.code), r.code); return r.code; }
 let passes = 0;
 async function enter(code, name, more = {}) {
-  const socket = ROOMS.connect(code), me = {socket, moves: [], pass: (++passes).toString(16).padStart(32, '0'), say: async m => { socket.send(m instanceof ArrayBuffer ? m : JSON.stringify(m)); await settle(); }};
+  const socket = ROOMS.connect(code), me = {socket, far: 0, moves: [], pass: (++passes).toString(16).padStart(32, '0'), say: async m => { socket.send(m instanceof ArrayBuffer ? m : JSON.stringify(m)); await settle(); }};
   socket.onmessage = ({data}) => { if (typeof data !== 'string') return me.moves.push(unpack(data)); const m = JSON.parse(data); if (m.t === 'room') me.room = m; else if (m.t === 'no') me.no = m.why; else me.last = m; };
   socket.onclose = ({code}) => me.closed = code;
-  await settle(); await me.say({t: 'hello', v: TONGUE, pass: me.pass, name, paint: 1, ...more}); if (more.pass) me.pass = more.pass;
+  await settle(); await me.say({t: 'hello', v: TONGUE, pass: me.pass, name, paint: 1, ...more}); drivers.push(me); if (more.pass) me.pass = more.pass;
   return me;
 }
 const names = r => r.players.map(p => p.name).join(), points = r => Object.fromEntries(r.players.map(p => [p.name, p.points]));
@@ -65,18 +73,18 @@ await ben.say(position()); assert.equal(ada3.moves.length, 0, 'no positions befo
 await ada3.say({t: 'ready'}); await ben.say({t: 'ready'}); assert.equal(ben.room.phase, 'loading');
 await ben.say({t: 'sync', c: 12}); assert.deepEqual(ben.last, {t: 'sync', c: 12, s: clock});
 // One driver never gets there. The race does not wait for ever.
-await later(21000); r = ben.room; assert.equal(r.phase, 'racing'); assert.equal(r.green, clock + 4000);
+await later(21000); r = ben.room; assert.equal(r.phase, 'racing'); assert.equal(r.green, clock + 3000);
 // Positions go to the others, marked with whose they are, and not back. They survive the room going to sleep.
 ROOMS.sleep(code); await ben.say(position()); assert.equal(ada3.moves.length, 1); assert.equal(cy.moves.length, 1); assert.equal(ben.moves.length, 0); assert.equal(ada3.moves[0].seat, r.players[1].seat);
 await ben.say(new Uint8Array(BYTES + 4).buffer); await ben.say(new Uint8Array(3).buffer); assert.equal(ada3.moves.length, 1);
 for (let i = 0; i < 100; i++) ben.socket.send(position());
 await settle(); assert.ok(ada3.moves.length < 45, 'a flood is not passed on');
 await ada3.say({t: 'finish', ms: 1}); assert.equal(ben.room.racers[ada3.room.you].ms, null, 'nobody finishes before the start');
-await later(34000); await ben.say({t: 'finish', ms: 29950, best: 29950}); assert.equal(ben.room.racers[ben.room.you].ms, 29950); assert.equal(ben.room.phase, 'racing');
+await later(33000); await ben.say({t: 'finish', ms: 29950, best: 29950}); assert.equal(ben.room.racers[ben.room.you].ms, 29950); assert.equal(ben.room.phase, 'racing');
 await later(1000); await ada3.say({t: 'finish', ms: 5, best: 9e9}); r = ben.room; assert.equal(r.racers[ada3.room.you].ms, 31000, 'a time that cannot be is the time on the clock here'); assert.equal(r.racers[ada3.room.you].best, null);
 // The last one gets a while longer, and no more.
 await later(15000); assert.equal(ben.room.phase, 'racing'); await later(10000); r = ben.room; assert.equal(r.phase, 'scores');
-assert.deepEqual(points(r), {Ada: POINTS[1], Ben: POINTS[0], Cy: 0}); assert.equal(r.racers[cy.room.you].ms, null);
+assert.deepEqual(points(r), {Ada: POINTS[1], Ben: POINTS[0], Cy: 0}); assert.equal(r.racers[cy.room.you].ms, null); assert.equal(r.wait, 10000);
 // The next race starts with the last at the front. Someone dropping out does not end it for them at once.
 await ben.say({t: 'start'}); assert.equal(ada3.room.phase, 'scores'); await ada3.say({t: 'start'}); r = ben.room; assert.equal(r.race, 1); assert.equal(r.racers[cy.room.you].slot, 0); assert.equal(r.racers[ben.room.you].slot, 2);
 for (const p of [ada3, ben, cy]) await p.say({t: 'ready'});
@@ -97,6 +105,18 @@ await later(59 * 60000); assert.equal(ben2.closed, undefined); await later(2 * 6
 // So does an empty one, but not before a friend had the time to open the link in another app.
 code = await make(); const eve = await enter(code, 'Eve'); eve.socket.close(); await settle(); await later(14 * 60000); const eve2 = await enter(code, 'Eve', {pass: eve.pass}); assert.equal(eve2.room.host, eve2.room.you);
 eve2.socket.close(); await settle(); await later(16 * 60000); assert.equal((await enter(code, 'Eve')).no, 'gone');
+// The next map starts by itself, whether or not the host is there, and whoever comes or goes meanwhile does not put it off.
+{
+  const code = await make({maps: ['kitchen', 'attic', 'garage'], laps: 1}), a = await enter(code, 'Ada'), b = await enter(code, 'Ben');
+  const race = async (...who) => { for (const p of who) await p.say({t: 'ready'}); await later(40000); for (const p of who) await p.say({t: 'finish', ms: 36000}); };
+  await a.say({t: 'start'}); await race(a, b); assert.equal(b.room.phase, 'scores'); assert.equal(b.room.wait, 10000);
+  await later(4000); const c = await enter(code, 'Cy'); assert.equal(c.room.wait, 6000); ROOMS.sleep(code); a.socket.close(); await settle(); assert.equal(b.room.wait, 6000);
+  await later(5000); assert.equal(b.room.phase, 'scores'); await later(1000); assert.equal(b.room.phase, 'loading'); assert.equal(b.room.race, 1); assert.equal(Object.keys(b.room.racers).length, 2);
+  // Nobody is sent off alone. The ten seconds start over once there is someone to race, and after the last map nothing starts.
+  await race(b, c); await c.say({t: 'leave'}); assert.equal(b.room.phase, 'scores'); assert.equal(b.room.wait, 0); await later(60000); assert.equal(b.room.phase, 'scores');
+  const back = await enter(code, 'Ada', {pass: a.pass}); assert.equal(back.room.wait, 10000); await later(10000); assert.equal(b.room.race, 2);
+  await race(back, b); assert.equal(b.room.phase, 'scores'); assert.equal(b.room.wait, 0); await later(60000); assert.equal(b.room.phase, 'scores');
+}
 // A shuffled series has every map once.
 code = await make({maps: mapIds, shuffle: true}); { const a = await enter(code, 'Ada'); await enter(code, 'Ben'); await a.say({t: 'start'}); assert.deepEqual([...a.room.order].sort(), [...mapIds].sort()); }
 // --- Modes ---
@@ -142,10 +162,32 @@ const lap = (p, n, at, more) => p.say({t: 'lap', n, at, best: 30000, score: 0, .
 }
 {
   // Nobody moves at all: it ends anyway. When all but one leave, that one has won.
-  const still = await grid({mode: 'knockout'}, 'Ada', 'Ben'); await later(151000); assert.equal(still.room().phase, 'scores');
+  const still = await grid({mode: 'knockout'}, 'Ada', 'Ben'); for (const p of still) p.parked = true; await later(14000); assert.equal(still.room().phase, 'racing'); await later(1000); assert.equal(still.room().phase, 'scores');
   const all = await grid({mode: 'knockout'}, 'Ada', 'Ben'); await later(5000); await all[0].say({t: 'out'}); assert.equal(all.room().phase, 'scores'); assert.equal(table(all.room()), 'Ben 10,Ada 8');
   // Laps the server missed while the connection was down can be told afterwards.
   const [a, b] = await grid({mode: 'knockout'}, 'Ada', 'Ben', 'Cy'); await later(29000); a.socket.close(); await settle(); await later(3000); const back = await enter(a.room.code, 'Ada', {pass: a.pass}); await lap(back, 1, 30000); assert.equal(b.room.racers[a.room.you].laps, 1);
+}
+// Getting nowhere: parked, crawling and going backwards all end the same way, in any mode, and a slow driver has nothing to fear.
+{
+  const all = await grid({maps: ['kitchen', 'attic'], laps: 5}, 'Ada', 'Ben', 'Cy', 'Dee', 'Eve'), [a, b, c, d, e] = all; a.parked = true; b.pace = 10; c.pace = -50; d.pace = 14;
+  await later(14999); for (const p of all) assert.equal(p.me().out, null); await later(1); for (const p of [a, b, c]) assert.equal(p.me().out, 'idle'); assert.equal(all.room().phase, 'racing');
+  await later(60000); assert.equal(d.me().out, null, 'slow is not idle'); assert.equal(e.me().out, null);
+  // The room goes to sleep with a car standing on the track, and still knows.
+  d.parked = e.parked = true; ROOMS.sleep(a.room.code); await later(15000); assert.equal(all.room().phase, 'scores'); assert.equal(e.me().out, 'idle'); assert.equal(table(all.room()).replace(/\w+ /g, ''), '0,0,0,0,0');
+  // Nobody is there to race, so the next map waits. One is not enough. Idle drivers do not come along, and the host is someone who is there.
+  await later(60000); assert.equal(a.room.phase, 'scores'); assert.equal(a.room.wait, 0); await d.say({t: 'back'}); assert.equal(a.room.wait, 0); assert.equal(a.room.host, d.room.you);
+  await e.say({t: 'back'}); assert.equal(a.room.wait, 10000); await later(10000); assert.equal(a.room.phase, 'loading'); assert.deepEqual(Object.keys(a.room.racers).sort(), [d.room.you, e.room.you].sort());
+  // Back in the middle of a race is in time for the next one, and the room is the host's again.
+  await a.say({t: 'back'}); assert.equal(a.room.host, a.room.you); assert.equal(a.room.racers[a.room.you], undefined); assert.equal(a.room.players[0].idle, false);
+  d.parked = e.parked = false; d.pace = 50; for (const p of [d, e]) await p.say({t: 'ready'}); await later(40000); for (const p of [d, e]) await p.say({t: 'finish', ms: 36000}); assert.equal(a.room.phase, 'scores');
+  await a.say({t: 'lobby'}); await a.say({t: 'start'}); assert.equal(Object.keys(a.room.racers).length, 3, 'whoever is still idle sits out');
+}
+{
+  // What was driven before still counts against the clock. A lost connection is not standing still, and the time starts again after it.
+  const all = await grid({mode: 'drift', minutes: 2}, 'Ada', 'Ben'), [a, b] = all; await later(30000); await lap(a, 1, 30000, {score: 700}); a.parked = true; await later(15000); assert.equal(a.me().out, 'idle'); assert.equal(b.me().out, null);
+  await later(60000); await later(16000); await b.say({t: 'finish', ms: 120000, best: 29000, score: 300}); assert.equal(table(all.room()), 'Ada 10,Ben 8');
+  const more = await grid({laps: 5}, 'Ada', 'Ben'), [c, d] = more; await later(10000); c.socket.close(); await settle(); await later(9000); const back = await enter(c.room.code, 'Ada', {pass: c.pass}); back.parked = true;
+  await later(14000); assert.equal(d.room.racers[c.room.you].out, null); await later(1000); assert.equal(d.room.racers[c.room.you].out, 'idle');
 }
 assert.equal(worth('race', {ms: null, out: 'left'}), null); assert.ok(worth('knockout', {out: null}) < worth('knockout', {out: 'last', fell: 3})); assert.ok(worth('knockout', {out: 'last', fell: 3}) < worth('knockout', {out: 'left', fell: 1}));
 // --- Passwords ---
@@ -270,4 +312,4 @@ for (const lag of [0, .05, .1]) {
   }
   assert.ok(front.speed > back.speed, 'the one in front is pushed on, lag ' + lag); before = 12 * Math.exp(-1.21); assert.ok(Math.abs(total() - before) < .9, 'lag ' + lag + ': ' + total().toFixed(2) + ' of ' + before.toFixed(2)); assert.ok(front.d - back.d > 1.5);
 }
-console.log('Passed room settings, codes, seats, hosts, reconnecting, the start, positions, a flood, finishing, points, dropping out, idle rooms, the four modes, passwords, the public list, laps, rules and bumps. A minute of sliding scores ' + scores[0] + ', of tidy driving ' + scores[1] + ', and of donuts ' + scores[2] + '. At 50 ms other cars are drawn ' + (Math.max(...report) * 100 / 1.62).toFixed(0) + '% of a car length off at most, usually.');
+console.log('Passed room settings, codes, seats, hosts, reconnecting, the start, positions, a flood, finishing, points, dropping out, idle drivers, idle rooms, the four modes, passwords, the public list, laps, rules and bumps. A minute of sliding scores ' + scores[0] + ', of tidy driving ' + scores[1] + ', and of donuts ' + scores[2] + '. At 50 ms other cars are drawn ' + (Math.max(...report) * 100 / 1.62).toFixed(0) + '% of a car length off at most, usually.');

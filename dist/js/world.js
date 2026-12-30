@@ -376,7 +376,7 @@ export async function world(canvas, first) {
   // A multiplayer room can do without the apex markers.
   let marked = true;
   const stand = () => cones.forEach(c => { c.reset(); c.g.visible = marked; });
-  function reset(markers = true) { marked = markers; stand(); fx.clear(); wasRacing = false; shake = kick = 0; }
+  function reset(markers = true) { marked = markers; stand(); fx.clear(); wasRacing = false; shake = kick = 0; for (const t of marks.trails) t.active = false; }
   // Physics events become things you can see.
   function event(e, run) {
     if (e.type === 'cone') {
