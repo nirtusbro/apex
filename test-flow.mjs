@@ -467,6 +467,27 @@ a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(aw
   // A menu lets go of the wheel.
   pad.onpointerdown(at(1, 100)); pad.onpointermove(at(1, 200)); assert.equal(x(), 1); a.key('Escape'); assert.ok(x() === 0); a.dom['#dismiss'].onclick(); pad.onpointerup(at(1, 200));
   a = await launch(); assert.equal(a.get('steering'), 'drag'); saved.set('apex.steering', '"toString"'); a = await launch(); assert.equal(a.get('steering'), 'arrows'); saved.delete('apex.steering'); a = await launch();
+  // Sensitivity: each way of steering has its own. With the arrows, less of it eases into the turn, and letting go is still at once.
+  const set = (id, value) => { a.dom[id].value = value; a.dom[id].oninput(); a.dom[id].onchange(); };
+  const mode = value => { a.dom['#steering'].value = value; a.dom['#steering'].onchange(); };
+  const ready = () => { pad.children = [arrow('ArrowLeft'), arrow('ArrowRight')]; a.dom['#steer'].children = pad.children; a.dom['#steer'].setPointerCapture = () => {}; a.dom['#steer'].getBoundingClientRect = pad.getBoundingClientRect; a.dom['#thumb'].classList.toggle = () => {}; return a.dom['#steer']; };
+  let wheel = ready();
+  a.dom['#options'].onclick(); assert.equal(a.get('senseText()'), '100% (default)'); set('#sense', 40);
+  mode('drag'); assert.equal(a.dom['#sense'].value, 100); assert.equal(a.dom['#sense'].max, 200); set('#sense', 200); assert.equal(a.dom['#senseValue'].textContent, '200%');
+  a.dom['#ok'].onclick(); practise();
+  wheel.onpointerdown(at(1, 100)); wheel.onpointermove(at(1, 115)); assert.equal(x(), .5); wheel.onpointermove(at(1, 125)); assert.equal(x(), 1, 'half the way at twice the sensitivity'); wheel.onpointerup(at(1, 125));
+  a.key('Escape'); a.dom['#dismiss'].onclick(); a.dom['#options'].onclick(); set('#sense', 50); a.dom['#ok'].onclick(); practise();
+  wheel.onpointerdown(at(1, 100)); wheel.onpointermove(at(1, 150)); assert.equal(x(), .47); wheel.onpointermove(at(1, 200)); assert.equal(x(), 1); wheel.onpointerup(at(1, 200));
+  a.key('Escape'); a.dom['#dismiss'].onclick(); a.dom['#options'].onclick(); mode('arrows'); assert.equal(a.dom['#sense'].value, 40); assert.equal(a.dom['#sense'].max, 100); a.dom['#ok'].onclick(); practise();
+  wheel.onpointerdown(at(1, 60)); assert.equal(x(), -.4); a.advance(.2); assert.ok(x() < -.7 && x() > -.9, 'easing in'); a.advance(.2); assert.equal(x(), -1);
+  wheel.onpointermove(at(1, 230)); assert.equal(x(), .4, 'the other way starts over'); wheel.onpointerup(at(1, 230)); assert.ok(x() === 0);
+  a.key('ArrowLeft'); assert.equal(x(), -1, 'the keyboard is left alone'); a.up('ArrowLeft'); a.key('Escape'); a.dom['#dismiss'].onclick();
+  // The height of the controls. The menu makes way while the slider moves, and comes back.
+  const shades = []; a.get('document').body.classList.add = c => shades.push('+' + c); a.get('document').body.classList.remove = c => shades.push('-' + c);
+  a.dom['#options'].onclick(); shades.length = 0; set('#lift', 60); assert.equal(a.get('document').body.style['--raise'], 60); assert.equal(a.dom['#liftValue'].textContent, '60%'); assert.ok(shades.includes('+placing') && !shades.includes('-placing')); a.pump(); assert.ok(shades.includes('-placing')); a.dom['#ok'].onclick();
+  a = await launch(); assert.equal(a.get('lift'), 60); assert.equal(a.get('sense.drag'), 50); assert.equal(a.get('sense.arrows'), 40);
+  saved.set('apex.lift', '"high"'); saved.set('apex.sense', '{"drag":9999}'); a = await launch(); assert.equal(a.get('lift'), 0); assert.equal(a.get('sense.drag'), 200); assert.equal(a.get('sense.arrows'), 100);
+  for (const k of ['apex.lift', 'apex.sense', 'apex.steering']) saved.delete(k); a = await launch();
   // The restart button does what R does.
   practise(); assert.equal(a.dom['#retry'].hidden, false); a.dom['#retry'].onclick(); assert.equal(a.get('state'), 'grid');
   a.key('KeyW'); a.advance(3); assert.equal(a.get('state'), 'driving'); a.dom['#retry'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('run.time'), 0);
@@ -630,4 +651,4 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   // A room that is gone says so.
   await quietly(h); now += 20 * 60000; await ROOMS.tick(); const g = await visit('#room=' + code); type(g, '#nick', 'Gil'); type(g, '#code', code); g.dom['#enter'].onclick(); await quietly(g); assert.match(page(g), /does not exist/); assert.equal(g.get('party'), null);
 }
-console.log('Passed the first visit, map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, replays, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, music, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, the archive, landscape on phones, the steering pad, steering by dragging, the restart button and multiplayer rooms.');
+console.log('Passed the first visit, map menu, all six maps, launch windows, the five minutes of the daily, free play, pause, finish, ghosts, replays, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, music, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, the archive, landscape on phones, the steering pad, steering by dragging, the sensitivity and height of the touch controls, the restart button and multiplayer rooms.');

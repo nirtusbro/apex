@@ -452,14 +452,16 @@ dialog.solo{width:min(39rem,94vw)}
 }
 @media(pointer:coarse),(max-width:800px){
 #keys{display:none}.driving #stop,.driving.moving:not(.replay) #retry:not([hidden]){display:inline-flex}
-#touch{display:flex;justify-content:space-between;align-items:flex-end;bottom:max(1.25rem,env(safe-area-inset-bottom));left:4%;right:4%}
+/* Settings can raise the controls, and what stands above them goes along. */
+body{--lift:calc(var(--raise,0)*.33dvh)}.replay{--lift:0px}
+#touch{display:flex;justify-content:space-between;align-items:flex-end;bottom:calc(max(1.25rem,env(safe-area-inset-bottom)) + var(--lift));left:4%;right:4%}
 #touch>div{display:flex;align-items:flex-end;gap:.625rem}
 #touch button{width:clamp(63px,11vw,94px);height:88px;border-radius:6px;background:#11141973;border:1px solid #ffffff59;font:700 1.56rem/1 var(--tall);touch-action:none}
 #touch button[data-key=Space]{width:clamp(100px,17vw,148px);background:#db2f17b3}#touch button[data-key=ArrowDown]{width:52px;height:52px}#touch button.active{opacity:.6}
 /* The arrows, with room around them that counts as a press. The room stops short of Brake. */
 #steer{position:relative;touch-action:none}#steer::before{content:"";position:absolute;inset:-30px -8px -40px -60px}
 #touch #steer button{width:min(104px,(92vw - 183px)/2);font-family:var(--body);font-size:1.6rem}
-.driving #route,#speed{bottom:calc(88px + 2.6rem)}.driving #map{--w:7rem;--most:45vw}#speed b{font-size:2.5rem}#speed{gap:.4rem;font-size:.875rem}
+.driving #route,#speed{bottom:calc(88px + 2.6rem + var(--lift))}.driving #map{--w:7rem;--most:45vw}#speed b{font-size:2.5rem}#speed{gap:.4rem;font-size:.875rem}
 .touch-only{display:block}
 }
 @media(orientation:landscape){#steer::before{right:-40px}}
@@ -757,16 +759,30 @@ body:has(dialog[open]) .pin{visibility:hidden}
 /* Steering by dragging. That whole side of the screen takes the thumb, and a thin line shows how far it has gone.
    The line waits on the grid to say what to do, and once the car moves it is only there under a thumb. */
 @media(pointer:coarse),(max-width:800px){
-.drag-steer #touch{left:0;right:0;bottom:0;padding:0 max(4%,env(safe-area-inset-right)) max(1.25rem,env(safe-area-inset-bottom)) max(4%,env(safe-area-inset-left))}
-.drag-steer #steer{position:absolute;left:0;bottom:0;width:48%;height:60dvh}.drag-steer.swapped #steer{left:auto;right:0}
+.drag-steer #touch{left:0;right:0;bottom:0;padding:0 max(4%,env(safe-area-inset-right)) calc(max(1.25rem,env(safe-area-inset-bottom)) + var(--lift)) max(4%,env(safe-area-inset-left))}
+.drag-steer #steer{position:absolute;left:0;bottom:0;width:48%;height:min(60dvh + var(--lift),85dvh)}.drag-steer.swapped #steer{left:auto;right:0}
 .drag-steer #steer::before,.drag-steer #steer button{display:none}
 .drag-steer #steer+div{margin-left:auto}.drag-steer.swapped #steer+div{margin:0 auto 0 0}
-.drag-steer #touch>#thumb{display:block;position:absolute;left:calc(max(4%,env(safe-area-inset-left)) + 80px);bottom:calc(max(1.25rem,env(safe-area-inset-bottom)) + 44px);width:0;height:0;pointer-events:none;transition:opacity .15s}
+.drag-steer #touch>#thumb{display:block;position:absolute;left:calc(max(4%,env(safe-area-inset-left)) + 80px);bottom:calc(max(1.25rem,env(safe-area-inset-bottom)) + 44px + var(--lift));width:0;height:0;pointer-events:none;transition:opacity .15s}
 .drag-steer.swapped #touch>#thumb:not(.on){left:auto;right:calc(max(4%,env(safe-area-inset-right)) + 80px)}
 .drag-steer #touch>#thumb.on{left:var(--x);right:auto;bottom:calc(100dvh - var(--y))}
-#thumb::before{content:"";position:absolute;left:-50px;width:100px;top:-1.5px;height:3px;border-radius:2px;background:#ffffffb3;box-shadow:0 1px 4px #000a}
+#thumb{--half:min(var(--reach,50px),80px)}#thumb.on{--half:var(--reach,50px)}
+#thumb::before{content:"";position:absolute;left:calc(var(--half)*-1);width:calc(var(--half)*2);top:-1.5px;height:3px;border-radius:2px;background:#ffffffb3;box-shadow:0 1px 4px #000a}
 #thumb i{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;border:2px solid #fff;background:#11161d72;box-shadow:0 1px 5px #0008}
 #thumb.on i{transform:translateX(var(--off,0))}
 #thumb span{position:absolute;top:28px;left:0;transform:translateX(-50%);white-space:nowrap;font-size:.875rem;font-weight:600}
 #thumb.on span,.moving #thumb span{display:none}.moving #thumb:not(.on){opacity:0}
+/* While the slider for their height moves, only that slider stays in front of the controls. */
+body.placing:has(dialog[open])>#race{display:block!important}.placing:has(dialog[open]) #touch{visibility:visible}
+.placing #thumb:not(.on){opacity:1!important}
+.placing dialog{background:none;box-shadow:none}.placing dialog::backdrop{background:#11141926;backdrop-filter:none}
+.placing :is(#content,#dismiss){visibility:hidden}.placing .slider:has(#lift){visibility:visible;color:#fff;text-shadow:0 0 2px #000c,0 1px 3px #000c,0 0 8px #000a}.placing .slider:has(#lift) small{visibility:hidden}
 }
+/* Held upright, the words in the middle keep clear of raised controls: above them, or below once there is room. */
+@media(max-width:899px) and (orientation:portrait){
+body.driving #hint{top:calc(58% - var(--lift)*.6)}
+body.driving:not(.moving) #prompt.hint{top:calc(71% - var(--lift))}body.driving:not(.moving) #hint{top:calc(77% - var(--lift))}
+body.lifted.driving:not(.moving) #prompt.hint{top:83%}body.lifted.driving:not(.moving) #hint{top:89%}
+}
+/* On its side, they fit between the raised controls. */
+@media(max-height:570px) and (orientation:landscape) and (pointer:coarse){body.raised.driving:not(.moving) #hint{max-width:clamp(10rem,92vw - 460px,51vw)}}

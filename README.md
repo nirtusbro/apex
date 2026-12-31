@@ -85,6 +85,8 @@ The place never affects the handling.
 - **Camera shake.** The jolt on hits and landings. It starts off if your device asks for reduced motion.
 - **Graphics.** Smoother draws fewer pixels and coarser shadows, for a phone or laptop that cannot keep up.
 - **Touch steering.** Arrows, which are the default, or Drag. Only shown on touchscreens.
+- **Steering sensitivity.** Arrows and Drag each have their own, both 100% by default. With Drag, 50% to 200%: at 200% the thumb goes half as far for a full turn, and at 50% twice as far. With Arrows, 30% to 100%: lower eases into the turn while the arrow is held, and 100% turns fully at once. Only shown on touchscreens.
+- **Height of the controls.** Moves the touch controls up, by as much as a third of the screen. The menu makes way while you move the slider, so you can see where they go. Only shown on touchscreens.
 - **Steer on the right.** Swaps the sides of the touch buttons. Only shown on screens that have them.
 
 Bronze, silver, gold and the hidden Apex medal come from a bot that drives the day's circuit through the same physics while the title screen is open. The maps get their medal times the same way. You race the bot's ghost for the next medal, plus your own best lap in cyan.

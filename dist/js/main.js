@@ -120,7 +120,7 @@ garage.forEach(([name,c],i)=>{
 });
 choose(0);$('#paint').append(carName);
 const modal=$('#dialog'),content=$('#content'),keys=new Set();
-const storageKey='apex.v3.'+day,mutedKey='apex.muted',volumeKey='apex.volume',musicKey='apex.music',fovKey='apex.fov',mapKey='apex.map',chaseKey='apex.ghosts',shakeKey='apex.shake',looksKey='apex.graphics',swapKey='apex.swap',steeringKey='apex.steering';
+const storageKey='apex.v3.'+day,mutedKey='apex.muted',volumeKey='apex.volume',musicKey='apex.music',fovKey='apex.fov',mapKey='apex.map',chaseKey='apex.ghosts',shakeKey='apex.shake',looksKey='apex.graphics',swapKey='apex.swap',steeringKey='apex.steering',senseKey='apex.sense',liftKey='apex.lift';
 const memory={};
 let persistent=true;
 try{localStorage.setItem("apex.storageCheck","1");localStorage.removeItem("apex.storageCheck")}catch{persistent=false}
@@ -173,12 +173,30 @@ let steering=load(steeringKey,'arrows');
 if(!Object.hasOwn(STEERING,steering))steering='arrows';
 // How far the dragging thumb steers, from -1 to 1. Null while there is no such thumb.
 let pull=null;
-const steerTouch=()=>{pull=null;document.body.classList[steering==='drag'?'add':'remove']('drag-steer')};
+// How readily each of the two steers, in percent. Dragging: how short the way to full lock is, which is REACH pixels at 100%.
+// The arrows: how much of the turn comes at once. The rest follows while the arrow is held, over up to EASE seconds.
+const SENSE={arrows:{min:30,max:100,usual:100},drag:{min:50,max:200,usual:100}},REACH=50,EASE=.5;
+const stored=load(senseKey,{}),sense={arrows:within(stored.arrows,SENSE.arrows),drag:within(stored.drag,SENSE.drag)};
+const senseText=()=>sense[steering]+'%'+(sense[steering]===SENSE[steering].usual?' (default)':'');
+const senseNote=()=>steering==='drag'?'Higher needs less thumb travel for a full turn.':'Lower eases into a turn while you hold the arrow.';
+const reach=()=>REACH*100/sense.drag;
+const steerTouch=()=>{pull=null;document.body.classList[steering==='drag'?'add':'remove']('drag-steer');document.body.style.setProperty('--reach',reach()+'px')};
 steerTouch();
+// How far up the touch controls are, in percent of the way they can go.
+const LIFT={min:0,max:100,usual:0};
+let lift=within(load(liftKey,LIFT.usual),LIFT),placed;
+const liftText=()=>lift+'%'+(lift===LIFT.usual?' (default)':'');
+const liftTouch=()=>{document.body.style.setProperty('--raise',lift);document.body.classList[lift?'add':'remove']('raised');document.body.classList[lift>55?'add':'remove']('lifted')};
+liftTouch();
+// The menu makes way for the controls while they are being moved.
+function placing(on){
+  clearTimeout(placed);
+  if(on)document.body.classList.add('placing');else placed=setTimeout(()=>document.body.classList.remove('placing'),700);
+}
 const picker=(id,label,list,value,about,look='')=>'<label class="slider'+look+'"><span>'+label+'</span><select id="'+id+'">'+Object.entries(list).map(([key,name])=>'<option value="'+key+'"'+(key===value?' selected':'')+'>'+name+'</option>').join('')+'</select>'+note(about)+'</label>';
 const toggle=(id,label,on,about,look='')=>'<label class="slider switch'+look+'"><span>'+label+'<input type="checkbox" role="switch" id="'+id+'"'+(on?' checked':'')+'></span>'+note(about)+'</label>';
 // The controls of the settings and the pause menu. The pause menu is a long one, so there they go without their notes.
-const slider=(id,label,text,{min,max,step=1},value,about)=>'<label class="slider"><span>'+label+'<output id="'+id+'Value">'+text+'</output></span><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'">'+note(about)+'</label>';
+const slider=(id,label,text,{min,max,step=1},value,about,look='')=>'<label class="slider'+look+'"><span>'+label+'<output id="'+id+'Value">'+text+'</output></span><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'">'+note(about)+'</label>';
 const note=text=>text?'<small>'+text+'</small>':'';
 const controls=notes=>'<div class="knobs">'+slider('volume','Volume',volumeText(),{min:0,max:100,step:5},muted?0:loud,notes&&'All the way down is mute.')+
   slider('music','Music',musicText(),{...MUSIC,step:5},music,notes&&'All the way down turns it off.')+
@@ -188,6 +206,8 @@ const controls=notes=>'<div class="knobs">'+slider('volume','Volume',volumeText(
   picker('looks','Graphics',LOOKS,looks,notes&&'Smoother runs faster.')+
   toggle('shake','Camera shake',shake,notes&&'Hits and landings.')+
   picker('steering','Touch steering',STEERING,steering,notes&&'With Drag, put your thumb anywhere on that side and slide it. The further, the harder the turn.',' touch-only')+
+  slider('sense','Steering sensitivity',senseText(),{...SENSE[steering],step:5},sense[steering],notes&&senseNote(),' touch-only')+
+  slider('lift','Height of the controls',liftText(),{...LIFT,step:5},lift,notes&&'Moves the touch controls up the screen.',' touch-only')+
   toggle('swap','Steer on the right',swap,notes&&'Swaps the sides of the touch buttons.',' touch-only')+'</div>';
 function bindControls(){
   const bind=(id,text,input,change)=>{const el=$('#'+id);el.oninput=()=>{input(Number(el.value));$('#'+id+'Value').textContent=text()};el.onchange=change;return el};
@@ -202,7 +222,15 @@ function bindControls(){
   $('#chase').onchange=()=>{chase=$('#chase').value;save(chaseKey,chase)};
   $('#shake').onchange=()=>{shake=$('#shake').checked;save(shakeKey,shake)};
   $('#looks').onchange=()=>{looks=$('#looks').value;save(looksKey,looks);game?.detail(looks==='sharp')};
-  $('#steering').onchange=()=>{steering=$('#steering').value;save(steeringKey,steering);steerTouch()};
+  const ease=bind('sense',senseText,v=>{sense[steering]=v;steerTouch()},()=>save(senseKey,sense));
+  // Each way of steering has a sensitivity of its own.
+  $('#steering').onchange=()=>{
+    steering=$('#steering').value;save(steeringKey,steering);steerTouch();
+    const {min,max}=SENSE[steering],about=ease.parentElement?.querySelector('small');
+    ease.min=min;ease.max=max;ease.value=sense[steering];$('#senseValue').textContent=senseText();
+    if(about)about.textContent=senseNote();
+  };
+  bind('lift',liftText,v=>{lift=v;liftTouch();placing(true)},()=>{save(liftKey,lift);placing(false)});
   $('#swap').onchange=()=>{swap=$('#swap').checked;save(swapKey,swap);swapTouch()};
 }
 // Android can hold the page in landscape, but only in full screen and only from a tap. iPhones cannot, so they are left alone.
@@ -1456,17 +1484,18 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code));
 // The two arrows are one pad, so a thumb can slide between them or land just beside them. The newest finger steers.
 const pad=$('#steer'),thumbs=new Map();
-// Dragging needs no arrows. Full lock is REACH pixels from the middle, which starts under the thumb and is towed along
+// Dragging needs no arrows. Full lock is reach() pixels from the middle, which starts under the thumb and is towed along
 // beyond that, so that turning back works at once. SLACK keeps a resting thumb straight.
-const REACH=50,SLACK=5,middles=new Map(),mark=$('#thumb');
+const SLACK=5,middles=new Map(),mark=$('#thumb');
 function tow(){
   const [id,x]=[...thumbs].at(-1)??[],held=id!=null;
   mark.classList.toggle('on',held);
   if(!held){pull=null;return}
+  const far=reach();
   let {from,y}=middles.get(id);
-  from=Math.min(x+REACH,Math.max(x-REACH,from));middles.set(id,{from,y});
+  from=Math.min(x+far,Math.max(x-far,from));middles.set(id,{from,y});
   const off=x-from;
-  pull=Math.sign(off)*Math.max(0,Math.abs(off)-SLACK)/(REACH-SLACK);touch=true;
+  pull=Math.sign(off)*Math.max(0,Math.abs(off)-SLACK)/(far-SLACK);touch=true;
   for(const [k,v] of [['--x',from],['--y',y],['--off',off]])mark.style.setProperty(k,v+'px');
 }
 function aim(){
@@ -1495,9 +1524,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&alone())pa
 addEventListener('storage',e=>{if(state==='home'&&e.key===storageKey)homeUI()});
 addEventListener('pagehide',()=>keep(null,false));
 let padHeld=false;
+// The arrow on screen that is held, as -1 or 1, and since when.
+let leaning={way:0,since:0};
 function readInput(){
   const has=(...k)=>k.some(x=>keys.has(x));
   let x=Number(has('ArrowRight','KeyD'))-Number(has('ArrowLeft','KeyA')),brake=Number(has('ArrowDown','KeyS')),gas=Number(has('ArrowUp','KeyW')),slide=has('Space');
+  if(x!==leaning.way)leaning={way:x,since:prev};
+  if(touch&&steering==='arrows')x*=Math.min(1,sense.arrows/100+(prev-leaning.since)*.001/EASE);
   if(pull!=null)x=pull;
   const pad=navigator.getGamepads?.()?.find?.(Boolean);
   if(pad){
