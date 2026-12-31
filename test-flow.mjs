@@ -88,7 +88,7 @@ for (const id of a.get('maps.map(m=>m.id)')) {
   openMap(id); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('modal.open'), false); assert.equal(a.get('mode'), id);
   assert.equal(a.get('course.id===mode&&course===tracks[mode].course&&game.course===course&&run.course===course'), true);
   assert.ok(a.get('track.pace.length===4&&track.pace[0].frames.length>200&&rivals[1].label==="Bronze"'));
-  assert.equal(a.get('Math.abs(track.pace[0].ms-course.pace*1040)<=100'), true);
+  assert.equal(a.get('Math.abs(track.pace[0].ms-course.quick*1000)<1&&track.pace[3].ms>course.pace*1000'), true);
   a.key('Escape'); assert.equal(a.get('state'), 'home'); assert.ok(a.get('modal.open'), 'Escape on the grid goes back to the map menu');
 }
 assert.equal(new Set(a.get('maps.map(m=>tracks[m.id].ghostKey)')).size, 6);
@@ -381,7 +381,11 @@ assert.equal(ended(), stood); assert.equal(a.get('runs.length'), 0); assert.equa
 assert.ok(![...saved.keys()].some(k => k.includes('undefined')));
 // From there to both boards of the day, and back to the archive, where the card has the new time.
 a.dom['#more'].onclick(); assert.equal(a.get('state'), 'home'); assert.match(html(), /id="tab-free" aria-pressed="true">All laps/); assert.ok(html().includes('id="drive"')); assert.ok(a.dom['#fastest'].innerHTML.includes(course.fmt(late)));
-a.dom['#others'].onclick(); assert.ok(html().includes('<b>' + course.fmt(late) + '</b>')); assert.match(html(), /class="disc/);
+a.dom['#others'].onclick(); assert.ok(html().includes('<b>' + course.fmt(late) + '</b>'));
+// That lap is too slow for a medal, so the card has none. A lap in the bronze time puts one there.
+const slow = saved.get('apex.v3.past.20815'); assert.ok(late > a.get('paceOn(20815)[3].ms')); assert.doesNotMatch(html(), /class="disc/);
+a.get('save(pastKey(20815),{...load(pastKey(20815),null),ms:paceOn(20815)[3].ms})'); a.get('toArchive()'); assert.match(html(), /class="disc"[^>]*aria-label="Bronze"/);
+saved.set('apex.v3.past.20815', slow); a.get('toArchive()');
 a.dom['#dismiss'].onclick(); assert.equal(a.get('modal.open'), false); assert.equal(a.get('course===daily'), true);
 // The next day has a new daily track, but the same maps and the same best laps to chase.
 practise(); assert.equal(a.get('course.length'), drill); assert.equal(a.get('rivals[0].ms'), practised);

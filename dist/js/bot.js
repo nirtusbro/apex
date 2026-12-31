@@ -78,12 +78,15 @@ export function bestLap(course, options) {
   for (;;) { const s = it.next(); if (s.done) return s.value; }
 }
 
-const PACE = [1.04, 1.14, 1.26, 1.42];
-// `seconds` is the bot's time, given when it is known beforehand.
-export function medalsFrom(run, seconds = run.time) {
-  const base = seconds * 1000;
+// The Apex medal is the lap of a strong player, and the others allow this much more time.
+const PACE = [1, 1.06, 1.2, 1.4];
+// The bot drives carefully. On the daily tracks strong players need about this much of its time.
+const STRONG = .81;
+// `run` is the bot's lap. The maps have the lap of a strong player written down, as `quick`.
+export function medalsFrom(run, {quick = run.time * STRONG} = {}) {
   return MEDALS.map((m, i) => {
-    const ms = Math.ceil(base * PACE[i] / 100) * 100, rate = ms / base;
+    // Rounded up to a tenth, and not up another one because of a floating-point crumb.
+    const ms = Math.ceil(quick * PACE[i] * 10 - 1e-6) * 100, rate = ms / (run.time * 1000);
     return {...m, ms, rate, frames: run.frames, splits: run.splits.map(s => Math.round(s * rate))};
   });
 }

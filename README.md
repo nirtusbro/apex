@@ -89,7 +89,7 @@ The place never affects the handling.
 - **Height of the controls.** Moves the touch controls up, by as much as a third of the screen. The menu makes way while you move the slider, so you can see where they go. Only shown on touchscreens.
 - **Steer on the right.** Swaps the sides of the touch buttons. Only shown on screens that have them.
 
-Bronze, silver, gold and the hidden Apex medal come from a bot that drives the day's circuit through the same physics while the title screen is open. The maps get their medal times the same way. You race the bot's ghost for the next medal, plus your own best lap in cyan.
+The hidden Apex medal is about the lap of a strong player. Gold allows 6% more time, silver 20% and bronze 40%. For a daily track that lap is worked out from a bot, which drives the circuit through the same physics while the title screen is open: strong players need about 81% of its time. For the maps it is written down, from the best laps on the leaderboard. You race the bot's ghost for the next medal, plus your own best lap in cyan.
 
 The game was called Apex Daily until 29 December 2026. The Cloudflare projects, their own addresses and the `apex.` keys in the browser's storage keep their old names, so that links, leaderboards and saved laps go on working.
 
@@ -190,7 +190,7 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 
 - `dist/js/settings.js` lists the seven daily places, the places only the map pack uses, their wording and the daily rotation. Add `?room=kitchen` to the URL to see today's track in another place (`bathroom`, `kitchen`, `dining`, `desk`, `playroom`, `workbench`, `patio`).
 - `dist/js/course.js` generates the seeded circuit, apex markers and jump, plus formatting and sharing helpers. One world unit is 4.5 cm. `LAUNCH` is the day of Daily #1, which is as far back as the archive goes.
-- `dist/js/maps.js` is the map pack. Each map is a short list of corners, crests and landmarks, so a new one is a few lines there plus, if it needs one, a new room. After changing a map, give it a new `seed` and copy the `pace` that `node test.mjs` reports.
+- `dist/js/maps.js` is the map pack. Each map is a short list of corners, crests and landmarks, so a new one is a few lines there plus, if it needs one, a new room. After changing a map, give it a new `seed`, copy the `pace` that `node test.mjs` reports, and set `quick`, the lap of a strong player that the medal times are based on. Without `quick` it is worked out from `pace`, as on the daily tracks.
 - `dist/js/physics.js` is the driving model, stepped at 120 Hz. All handling constants are at the top.
 - `dist/js/bot.js` searches for a fast lap and derives the medal times and ghosts.
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js`.

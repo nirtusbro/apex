@@ -28,7 +28,7 @@ tracks.free={id:'free',course:daily,ghostKey:'apex.v3.free',ranked:tracks.race,p
 // The attic used to be the practice track, and keeps that name in storage so nobody loses their best lap.
 // Medal times for the maps are known in advance. The ghosts that go with them are worked out in the background.
 // `menu` is where a track that is not today's is picked from, and `back` what the button that goes there says.
-for(const course of maps)tracks[course.id]={id:course.id,course,board:course.id,ghostKey:course.id==='attic'?'apex.v3.practice':'apex.v3.map.'+course.id,pace:medalsFrom({time:course.pace,frames:[],splits:[]}),menu:toMaps,back:'All maps'};
+for(const course of maps)tracks[course.id]={id:course.id,course,board:course.id,ghostKey:course.id==='attic'?'apex.v3.practice':'apex.v3.map.'+course.id,pace:medalsFrom({time:course.pace,frames:[],splits:[]},course),menu:toMaps,back:'All maps'};
 let track,course,point;
 // Same order as the cars in toys.js.
 const garage=[['Comet','#f0301f'],['Beetle','#ffc21a'],['Vintage racer','#1f9d57'],['Hot rod','#8a4df0']];
@@ -1638,7 +1638,7 @@ function setPace(target){
     if(!step.done)return setTimeout(slice,4);
     target.paced=true;
     if(step.value){
-      target.pace=medalsFrom(step.value,target.course.pace);medalUI();
+      target.pace=medalsFrom(step.value,target.course);medalUI();
       if(target.course===course&&state==='grid'&&mode!=='room')lineUp();
       // Maps have their times written down, and have no days.
       if(target.course.day>=LAUNCH)keepPace(target.course.day,step.value.time);

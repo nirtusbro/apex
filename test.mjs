@@ -46,10 +46,12 @@ const checkDay = d => checkCourse(generate(d), DAILY);
 function checkPace(course) {
   const {day: d} = course, best = bestLap(course), again = bestLap(course);
   assert.ok(best?.finished && best.time === again.time, 'medal times must be repeatable');
-  const pace = medalsFrom(best), players = [1, 2, 3].map(seed => human(course, {seed}));
+  const pace = medalsFrom(best, course), players = [1, 2, 3].map(seed => human(course, {seed}));
   assert.ok(players.every(p => p.finished), 'fallible driver must be able to finish ' + d);
   assert.equal(best.splits.length, course.corners.length);
-  return {best: best.time, bronze: pace[3].ms / 1000, human: Math.min(...players.map(p => p.time)), cones: coneCount(best) / best.cones.length};
+  // The bot's careful lap is worth a medal, so bronze is within reach, but never gold.
+  assert.ok(medalFor(Math.round(best.time * 1000), pace.map(m => m.ms)) >= 2, 'the careful lap should win bronze or silver on ' + d);
+  return {best: best.time, apex: pace[0].ms / 1000, bronze: pace[3].ms / 1000, human: Math.min(...players.map(p => p.time)), cones: coneCount(best) / best.cones.length};
 }
 
 // Each map is a different kind of track, so the size limits are loose.
@@ -58,7 +60,6 @@ function checkMap(map) {
   const pace = checkPace(map);
   // Medal times are written down in maps.js. After changing a track or the physics, copy the new lap from here.
   assert.ok(Math.abs(pace.best - map.pace) < .001, map.name + ' pace should be ' + pace.best.toFixed(3));
-  assert.ok(pace.human < pace.bronze, map.name + ' bronze is within reach: ' + pace.human + ' of ' + pace.bronze);
   // Landmarks stand clear of the barriers.
   for (const t of map.things) for (const p of map.path) assert.ok(Math.hypot(p.x - t.x, p.z - t.z) > map.wall + t.r, map.name + ' ' + t.key + ' is on the track');
   // A bridge is high and long enough for the road underneath, which is flat.
@@ -164,7 +165,7 @@ if (!isMainThread) {
   assert.equal(days.length, DAYS); assert.equal(new Set(days.map(d => d.key)).size, DAYS);
   const mapped = parts.flatMap(p => p.maps).sort((a, b) => a.i - b.i);
   assert.equal(mapped.length, pack.length);
-  console.log(mapped.map(m => pack[m.i].name + ': best ' + m.best.toFixed(1) + ' s, bronze ' + m.bronze.toFixed(1) + ' s, clumsy driver ' + m.human.toFixed(1) + ' s').join('\n'));
+  console.log(mapped.map(m => pack[m.i].name + ': best ' + m.best.toFixed(1) + ' s, apex ' + m.apex.toFixed(1) + ' s, bronze ' + m.bronze.toFixed(1) + ' s, clumsy driver ' + m.human.toFixed(1) + ' s').join('\n'));
   const lucky = days.filter(d => d.idle !== null).length;
   assert.ok(lucky < DAYS * .05, lucky + ' circuits can be finished without steering');
   // Music: every bar is full, every place has a tune, and each one loops without a click or clipping.
