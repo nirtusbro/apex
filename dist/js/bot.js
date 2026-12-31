@@ -1,4 +1,4 @@
-// Drives the day's circuit through the real physics to set fair medal times and pace ghosts.
+// Drives the day's circuit through the real physics to set fair medal times.
 import {angle, clamp, random, MEDALS} from './course.js';
 import {Run} from './physics.js';
 
@@ -86,8 +86,8 @@ const STRONG = .81;
 export function medalsFrom(run, {quick = run.time * STRONG} = {}) {
   return MEDALS.map((m, i) => {
     // Rounded up to a tenth, and not up another one because of a floating-point crumb.
-    const ms = Math.ceil(quick * PACE[i] * 10 - 1e-6) * 100, rate = ms / (run.time * 1000);
-    return {...m, ms, rate, frames: run.frames, splits: run.splits.map(s => Math.round(s * rate))};
+    const ms = Math.ceil(quick * PACE[i] * 10 - 1e-6) * 100;
+    return {...m, ms, splits: run.splits.map(s => Math.round(s * ms / (run.time * 1000)))};
   });
 }
 

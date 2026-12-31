@@ -81,7 +81,7 @@ The place never affects the handling.
 - **Music.** How loud the music is next to the rest, with 60% as the default. All the way down turns it off. It is jungle, with three tunes, and the place decides which one plays. The menus have it without the breaks.
 - **Map size.** 100% is the default. How large it can get depends on the screen. You can also drag the top left corner of the course map at any time, or double-click the corner to reset it.
 - **Field of view.** 30° to 60°, with 38° as the default.
-- **Ghosts.** Your best lap, the next medal, both or none. The gap shown at each split is to your best lap, or to the medal if only that ghost is on.
+- **Ghost.** Shows or hides your best lap as a car to race. The gap shown at each split is to your best lap, or to the next medal until you have one.
 - **Camera shake.** The jolt on hits and landings. It starts off if your device asks for reduced motion.
 - **Graphics.** Smoother draws fewer pixels and coarser shadows, for a phone or laptop that cannot keep up.
 - **Touch steering.** Arrows, which are the default, or Drag. Only shown on touchscreens.
@@ -89,7 +89,7 @@ The place never affects the handling.
 - **Height of the controls.** Moves the touch controls up, by as much as a third of the screen. The menu makes way while you move the slider, so you can see where they go. Only shown on touchscreens.
 - **Steer on the right.** Swaps the sides of the touch buttons. Only shown on screens that have them.
 
-The hidden Apex medal is about the lap of a strong player. Gold allows 6% more time, silver 20% and bronze 40%. For a daily track that lap is worked out from a bot, which drives the circuit through the same physics while the title screen is open: strong players need about 81% of its time. For the maps it is written down, from the best laps on the leaderboard. You race the bot's ghost for the next medal, plus your own best lap in cyan.
+The hidden Apex medal is about the lap of a strong player. Gold allows 6% more time, silver 20% and bronze 40%. For a daily track that lap is worked out from a bot, which drives the circuit through the same physics while the title screen is open: strong players need about 81% of its time. For the maps it is written down, from the best laps on the leaderboard. The only ghost you race is your own best lap, in cyan.
 
 The game was called Apex Daily until 29 December 2026. The Cloudflare projects, their own addresses and the `apex.` keys in the browser's storage keep their old names, so that links, leaderboards and saved laps go on working.
 
@@ -192,8 +192,8 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 - `dist/js/course.js` generates the seeded circuit, apex markers and jump, plus formatting and sharing helpers. One world unit is 4.5 cm. `LAUNCH` is the day of Daily #1, which is as far back as the archive goes.
 - `dist/js/maps.js` is the map pack. Each map is a short list of corners, crests and landmarks, so a new one is a few lines there plus, if it needs one, a new room. After changing a map, give it a new `seed`, copy the `pace` that `node test.mjs` reports, and set `quick`, the lap of a strong player that the medal times are based on. Without `quick` it is worked out from `pace`, as on the daily tracks.
 - `dist/js/physics.js` is the driving model, stepped at 120 Hz. All handling constants are at the top.
-- `dist/js/bot.js` searches for a fast lap and derives the medal times and ghosts.
-- `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, ghosts and effects, with `particles.js`.
+- `dist/js/bot.js` searches for a fast lap and derives the medal times.
+- `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, the ghost and effects, with `particles.js`.
 - `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the cars, apex markers and audience. All are built in code from the shapes in `shapes.js`.
 - `dist/js/main.js` handles input, the race flow, the archive, scoring, persistence and sharing. `sfx.js` has the short sound cues.
 - `dist/js/music.js` has the music: the three jungle tunes as notes, the breaks, the instruments, which place has which tune, and the player. It is all made in code when a tune is needed, in a worker, which takes about a second. Everything is in C major or A minor, to go with the chimes of the apex markers.

@@ -26,9 +26,9 @@ const maps=mapPack(),tracks={race:{id:'race',course:daily,ghostKey:'apex.v3.ghos
 // Those laps chase the best lap of the day, `ranked` or not, and count on a board of their own.
 tracks.free={id:'free',course:daily,ghostKey:'apex.v3.free',ranked:tracks.race,paced:true,board:'free',tab:'All laps',heading:'Fastest laps today',get pace(){return tracks.race.pace}};
 // The attic used to be the practice track, and keeps that name in storage so nobody loses their best lap.
-// Medal times for the maps are known in advance. The ghosts that go with them are worked out in the background.
+// Medal times for the maps are known in advance. The splits that go with them are worked out in the background.
 // `menu` is where a track that is not today's is picked from, and `back` what the button that goes there says.
-for(const course of maps)tracks[course.id]={id:course.id,course,board:course.id,ghostKey:course.id==='attic'?'apex.v3.practice':'apex.v3.map.'+course.id,pace:medalsFrom({time:course.pace,frames:[],splits:[]},course),menu:toMaps,back:'All maps'};
+for(const course of maps)tracks[course.id]={id:course.id,course,board:course.id,ghostKey:course.id==='attic'?'apex.v3.practice':'apex.v3.map.'+course.id,pace:medalsFrom({time:course.pace,splits:[]},course),menu:toMaps,back:'All maps'};
 let track,course,point;
 // Same order as the cars in toys.js.
 const garage=[['Comet','#f0301f'],['Beetle','#ffc21a'],['Vintage racer','#1f9d57'],['Hot rod','#8a4df0']];
@@ -37,7 +37,8 @@ const garage=[['Comet','#f0301f'],['Beetle','#ffc21a'],['Vintage racer','#1f9d57
 // tape: what the driver does on each tick of this run, so that a lap can be checked by the leaderboard server
 let run,tape,state='home',mode='race',paint=0,game,prev=0,clock=0;
 let party=null,heat=null;   // multiplayer: see the rooms further down
-let rivals=[],pressedAt=null,touch=false,finishHold=0;
+// ghost: your best lap on this track, driven beside you. toBeat: what the gap at each split is to, your best lap or else the next medal.
+let ghost=null,toBeat=null,pressedAt=null,touch=false,finishHold=0;
 const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dateOf=d=>new Date(d*86400000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
 $('#round').textContent='Daily #'+roundNumber(day);
@@ -151,11 +152,9 @@ const MUSIC={min:0,max:100,usual:60};
 let music=within(load(musicKey,MUSIC.usual),MUSIC);
 const musicText=()=>music?music+'%'+(music===MUSIC.usual?' (default)':''):'Off';
 const mapText=()=>Math.round(mapScale*100)+'%'+(mapScale===MAP.usual?' (default)':'');
-// Which ghosts to show in a race. The gap at each split is to the one that is there, or to the usual one if there is none.
-const CHASE={both:'Best lap and medal',best:'Your best lap',medal:'Next medal',none:'None'};
-let chase=load(chaseKey,'both');
-if(!Object.hasOwn(CHASE,chase))chase='both';
-const ghosts=()=>state==='driving'?rivals.map((r,i)=>chase==='both'||chase===['best','medal'][i]?r:null):[];
+// Whether your best lap races you as a ghost. This was once a choice of ghosts: 'none' and 'medal' were the ones without your best lap.
+let chase=![false,'none','medal'].includes(load(chaseKey,true));
+const ghostShown=()=>chase&&state==='driving'?ghost:null;
 // Camera shake starts off for those who ask their device for less motion.
 let shake=load(shakeKey,motion);
 if(typeof shake!=='boolean')shake=motion;
@@ -202,7 +201,7 @@ const controls=notes=>'<div class="knobs">'+slider('volume','Volume',volumeText(
   slider('music','Music',musicText(),{...MUSIC,step:5},music,notes&&'All the way down turns it off.')+
   slider('mapSize','Map size',mapText(),{min:MAP.min*100,max:MAP.max*100,step:5},Math.round(mapScale*100),notes&&'You can also drag the top left corner of the map.')+
   slider('fov','Field of view',fovText(),FOV,fov,notes&&'Wider shows more track.')+
-  picker('chase','Ghosts',CHASE,chase,notes&&'The cars you race against.')+
+  toggle('chase','Ghost',chase,notes&&'Your best lap, as a car to race.')+
   picker('looks','Graphics',LOOKS,looks,notes&&'Smoother runs faster.')+
   toggle('shake','Camera shake',shake,notes&&'Hits and landings.')+
   picker('steering','Touch steering',STEERING,steering,notes&&'With Drag, put your thumb anywhere on that side and slide it. The further, the harder the turn.',' touch-only')+
@@ -219,7 +218,7 @@ function bindControls(){
   // The slider ends where the map stops growing on this screen.
   size.max=Math.max(100,Math.floor(mostMap()*20)*5);size.value=Math.round(mapScale*100);
   bind('fov',fovText,v=>{fov=v},()=>save(fovKey,fov));
-  $('#chase').onchange=()=>{chase=$('#chase').value;save(chaseKey,chase)};
+  $('#chase').onchange=()=>{chase=$('#chase').checked;save(chaseKey,chase)};
   $('#shake').onchange=()=>{shake=$('#shake').checked;save(shakeKey,shake)};
   $('#looks').onchange=()=>{looks=$('#looks').value;save(looksKey,looks);game?.detail(looks==='sharp')};
   const ease=bind('sense',senseText,v=>{sense[steering]=v;steerTouch()},()=>save(senseKey,sense));
@@ -488,7 +487,7 @@ function grid(next=mode){
 }
 function lineUp(){
   const own=readGhost(),goal=nextMedal(own?.ms??null);
-  rivals=[own&&{...own,rate:1,color:0x6ff4ff,label:'your best'},goal&&{...goal,label:goal.label}];
+  ghost=own;toBeat=own?{...own,label:'your best'}:goal;
   const ref=(label,time)=>'<span>'+label+' <b>'+time+'</b></span>';
   $('#best').innerHTML=(dare?.on===course.day?ref(esc(dare.by??'Challenge'),fmt(dare.ms)):'')+(own?ref('Best',fmt(own.ms)):'')+(goal?ref(goal.label,brief(goal.ms)):'');
 }
@@ -682,7 +681,7 @@ const watchable=from=>{const lap=readGhost(from);return lap?.log||lap?.frames.le
 const toReplay=(from,back)=>depart(from.id,$('#watch'),()=>watch(from,back));
 function watch(from,back){
   const was={state,mode,id:track.id,run,tape};
-  reel={lap:watchable(from),was,back};state='replay';mode=from.id;keys.clear();rivals=[];enter(from.id);
+  reel={lap:watchable(from),was,back};state='replay';mode=from.id;keys.clear();ghost=toBeat=null;enter(from.id);
   $('#race').hidden=false;document.body.classList.add('driving','moving','replay');
   $('#lights').hidden=true;$('#hint').textContent='';$('#delta').className='';
   $('#best').innerHTML='<span>Your best <b>'+fmt(reel.lap.ms)+'</b></span>';
@@ -867,7 +866,7 @@ function raceUp(r,key){
   if(state!=='home')toHome(true);
   // On a phone the gas is automatic, and here nobody has to tap to start.
   if(matchMedia('(pointer: coarse)').matches)touch=true;
-  mode='room';state='grid';keys.clear();pressedAt=null;accum=0;rivals=[];run=shown=new Run(course);last=null;
+  mode='room';state='grid';keys.clear();pressedAt=null;accum=0;ghost=toBeat=null;run=shown=new Run(course);last=null;
   $('#race').hidden=false;document.body.classList.add('driving');document.body.classList.remove('moving');
   $('#prompt').textContent=next.name;$('#prompt').classList.add('hint');$('#hint').textContent='Loading…';
   $('#lights').hidden=$('#retryKey').hidden=$('#retry').hidden=true;$('#delta').className='';$('#floats').innerHTML=$('#tags').innerHTML='';
@@ -1132,7 +1131,7 @@ function courseOn(d){
 const paceKey='apex.v3.pace';
 function paceOn(d){
   const all=load(paceKey,null),seconds=all?.rules===RULES?all.of?.[d]:null;
-  return Number.isFinite(seconds)?medalsFrom({time:seconds,frames:[],splits:[]}):null;
+  return Number.isFinite(seconds)?medalsFrom({time:seconds,splits:[]}):null;
 }
 function keepPace(d,seconds){
   const all=load(paceKey,null);
@@ -1560,11 +1559,11 @@ function onEvent(e){
   else if(e.type==='spill')float('Lost '+e.points,'#ff9a86');
   else if(e.type==='land')sfx?.land();
   else if(e.type==='split'){
-    const rival=chase==='medal'&&rivals[1]?.splits?.length?rivals[1]:rivals.find(Boolean),theirs=rival?.splits?.[e.index];
+    const theirs=toBeat?.splits?.[e.index];
     if(theirs==null||e.index%2===0&&course.corners.length>7)return;
     const gap=run.splits[e.index]-theirs,el=$('#delta');
     el.textContent=gapText(gap);
-    el.setAttribute('aria-label',gapText(gap)+' seconds vs '+rival.label);
+    el.setAttribute('aria-label',gapText(gap)+' seconds vs '+toBeat.label);
     el.className='';void el.offsetWidth;el.className='show '+(gap<=0?'ahead':'behind');
   }
 }
@@ -1622,7 +1621,7 @@ function step(dt){
 function render(t){
   const dt=Math.min(.25,Math.max(0,(t-prev)*.001));prev=t;
   step(dt);shown=between();const cars=others();
-  game.draw({run:shown,racing:state!=='home'||preview,fov,moving:state==='driving'||state==='spectating'||!!reel&&!reel.held&&!run.finished,t:motion?t*.001:0,dt:state==='paused'||reel?.held?0:dt,rivals:ghosts(),cars,shaky:shake,paint:carShown()});
+  game.draw({run:shown,racing:state!=='home'||preview,fov,moving:state==='driving'||state==='spectating'||!!reel&&!reel.held&&!run.finished,t:motion?t*.001:0,dt:state==='paused'||reel?.held?0:dt,ghost:ghostShown(),cars,shaky:shake,paint:carShown()});
   chargeUI();othersUI(cars);
   requestAnimationFrame(render);
 }

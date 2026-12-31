@@ -265,7 +265,7 @@ export async function world(canvas, first) {
   const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: false, powerPreference: 'high-performance'});
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
-  // The camera, cars, ghosts and particles move between stages.
+  // The camera, cars, ghost and particles move between stages.
   const actors = new T.Group(), cam = new T.PerspectiveCamera(40, 1, .1, 520), stages = new Map();
   let course, look, scene, sun, beam, land, cones, marks;
   actors.add(cam);
@@ -282,16 +282,16 @@ export async function world(canvas, first) {
       if (p) { c.container.position.set(p.x, -.04, p.z); c.container.rotation.y = p.a; }
     });
   }
-  function makeGhost(color) {
+  function makeGhost() {
     const g = cars[0].container.clone(); g.visible = false;
-    const mat = new T.MeshStandardMaterial({color, emissive: color, emissiveIntensity: .18, roughness: .3, transparent: true, opacity: .6, depthWrite: false, side: T.DoubleSide}), meshes = [];
+    const color = 0x6ff4ff, mat = new T.MeshStandardMaterial({color, emissive: color, emissiveIntensity: .18, roughness: .3, transparent: true, opacity: .6, depthWrite: false, side: T.DoubleSide}), meshes = [];
     // Lay down depth first, so only the outer skin shows and overlapping parts do not blend twice.
     const skin = new T.MeshBasicMaterial({colorWrite: false, transparent: true, side: T.DoubleSide});
     g.traverse(c => { if (c.isMesh) meshes.push(c); });
     for (const c of meshes) { const depth = c.clone(); depth.material = skin; depth.renderOrder = 3; c.material = mat; c.renderOrder = 4; c.castShadow = c.receiveShadow = depth.castShadow = depth.receiveShadow = false; c.parent.add(depth); }
     actors.add(g); return {g, mat};
   }
-  const ghosts = [makeGhost(0x6ff4ff), makeGhost(0xffd23c)];
+  const ghostCar = makeGhost();
   // Under a bridge the car shows through as a flat shape. The offset keeps it from painting over itself in the open.
   const hidden = new T.MeshBasicMaterial({color: 0x1d2340, transparent: true, depthFunc: T.GreaterDepth, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetUnits: -8000});
   const outlines = cars.map(c => {
@@ -392,7 +392,7 @@ export async function world(canvas, first) {
     else if (e.type === 'finish') fx.burst(run.x, .6, run.z, 90, 8, {color: '#fff', life: 1.7, from: .26, to: .16, gravity: 7, vy: 8, drag: 1.2}, ['#ffd23c', '#ff5a43', '#4cc3ff', '#ffffff', '#d26bff']);
   }
 
-  function draw({run, racing, moving, t, dt, fov, shaky = true, rivals = [], cars: racers = [], paint = 0}) {
+  function draw({run, racing, moving, t, dt, fov, shaky = true, ghost = null, cars: racers = [], paint = 0}) {
     const portrait = innerWidth < 900 && innerHeight > innerWidth;
     if (cam.view?.enabled) cam.clearViewOffset();
     if (chosen !== paint) { chosen = paint; car = cars[paint]; park(paint); }
@@ -402,15 +402,13 @@ export async function world(canvas, first) {
       g.visible = racing && i === paint && course.bridges.some(b => Math.abs(run.d - b.under) < b.half + 3);
       if (g.visible) { g.position.copy(pos); g.rotation.y = run.h; }
     });
-    ghosts.forEach(({g, mat}, i) => {
-      const r = racing && rivals[i]; g.visible = false;
-      if (!r) return;
-      const f = run.time / r.rate * 20, j = Math.floor(f), a = r.frames[j], b = r.frames[j + 1];
-      if (!a || !b) return;
-      const u = f - j; g.visible = true; mat.color.set(r.color); mat.emissive.set(r.color);
-      g.position.set(a[0] + (b[0] - a[0]) * u, .02 + a[3] + (b[3] - a[3]) * u, a[1] + (b[1] - a[1]) * u); g.rotation.y = a[2] + angle(b[2] - a[2]) * u;
+    const at = run.time * 20, from = racing && ghost?.frames[Math.floor(at)], to = racing && ghost?.frames[Math.floor(at) + 1];
+    ghostCar.g.visible = !!(from && to);
+    if (from && to) {
+      const {g, mat} = ghostCar, u = at % 1;
+      g.position.set(from[0] + (to[0] - from[0]) * u, .02 + from[3] + (to[3] - from[3]) * u, from[1] + (to[1] - from[1]) * u); g.rotation.y = from[2] + angle(to[2] - from[2]) * u;
       mat.opacity = clamp((g.position.distanceTo(pos) - .5) * .4, .06, .6);
-    });
+    }
 
     drawOthers(racing ? racers : [], dt, pos);
 

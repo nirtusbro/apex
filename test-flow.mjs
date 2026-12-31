@@ -82,12 +82,12 @@ saved.clear(); a = await launch(); a.dom['#skip'].onclick();
 assert.equal(a.dom['#start'].disabled, false); assert.ok(a.get('tracks.race.pace.length') === 4);
 // The days are counted from the one the game launched on. Until it is over there is nothing in the archive.
 assert.equal(a.dom['#round'].textContent, 'Daily #1'); assert.equal(a.dom['#past'].hidden, true);
-// Every map opens from the menu, on its own track, with medal times and a ghost to race.
+// Every map opens from the menu, on its own track, with medal times. Until there is a best lap, there is no ghost, and the splits are to the next medal.
 const openMap = id => { a.dom['#pack'].onclick(); assert.ok(a.get('modal.open')); a.dom['#map-' + id].onclick(); a.pump(); };
 for (const id of a.get('maps.map(m=>m.id)')) {
   openMap(id); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('modal.open'), false); assert.equal(a.get('mode'), id);
   assert.equal(a.get('course.id===mode&&course===tracks[mode].course&&game.course===course&&run.course===course'), true);
-  assert.ok(a.get('track.pace.length===4&&track.pace[0].frames.length>200&&rivals[1].label==="Bronze"'));
+  assert.ok(a.get('track.pace.length===4&&track.pace[0].splits.length===course.corners.length&&!track.pace[0].frames&&ghost===null&&toBeat.label==="Bronze"'));
   assert.equal(a.get('Math.abs(track.pace[0].ms-course.quick*1000)<1&&track.pace[3].ms>course.pace*1000'), true);
   a.key('Escape'); assert.equal(a.get('state'), 'home'); assert.ok(a.get('modal.open'), 'Escape on the grid goes back to the map menu');
 }
@@ -138,7 +138,7 @@ a.key('KeyR', {target: {matches: () => true}}); assert.equal(a.get('state'), 'fi
   const all = () => JSON.stringify([...saved].sort()), kept = all(), laps = posted(), end = a.get('run');
   const watch = () => { assert.match(a.dom['#content'].innerHTML, /id="watch"/); a.dom['#watch'].onclick(); a.pump(); assert.equal(a.get('state'), 'replay'); assert.equal(a.get('modal.open'), false); };
   const isBack = () => { assert.equal(a.get('state'), 'finished'); assert.equal(a.get('mode'), 'attic'); assert.ok(a.get('modal.open')); assert.equal(a.get('reel'), null); assert.equal(a.get('run'), end); assert.match(a.dom['#content'].innerHTML, /Attic, The long way round/); assert.equal(all(), kept); assert.equal(posted(), laps); };
-  watch(); assert.equal(a.get('reel.play instanceof Reel'), true); assert.equal(a.dom['#trial'].textContent, 'Replay'); assert.equal(a.get('ghosts().length'), 0);
+  watch(); assert.equal(a.get('reel.play instanceof Reel'), true); assert.equal(a.dom['#trial'].textContent, 'Replay'); assert.equal(a.get('ghostShown()'), null);
   // The keys of a race do nothing. Space holds it, R starts it again, and Escape closes it.
   a.key('KeyW'); a.key('ArrowLeft'); a.advance(5); assert.ok(Math.abs(a.get('run.time') - 5) < .05); a.up('KeyW'); a.up('ArrowLeft');
   a.key('Space'); const at = a.get('run.time'); a.advance(2); assert.equal(a.get('run.time'), at); assert.equal(a.dom['#replay-hold span'].textContent, 'Play'); a.dom['#replay-hold'].onclick(); a.advance(1); assert.ok(a.get('run.time') > at + .9);
@@ -167,7 +167,7 @@ assert.ok(a.dom['#world-attic'].innerHTML.includes('Record, you') && a.dom['#wor
 assert.equal(a.dom['#rank-kitchen'].textContent, '0 drivers');
 // The next time the menu opens, it opens with what was there before.
 a.dom['#dismiss'].onclick(); a.dom['#world-attic'].innerHTML = ''; a.dom['#pack'].onclick(); assert.match(a.dom['#world-attic'].innerHTML, /Record, you/);
-practise(); assert.equal(a.get('rivals[0].ms'), practised); a.key('KeyW'); a.advance(3); a.up('KeyW');
+practise(); assert.equal(a.get('ghost.ms'), practised); assert.equal(a.get('toBeat.ms'), practised); a.key('KeyW'); a.advance(3); a.up('KeyW');
 // A map can be left from the pause menu too.
 a.key('Escape'); assert.equal(a.get('state'), 'paused'); a.dom['#others'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(a.get('mode'), 'attic'); assert.equal(a.get('course===daily'), true);
 practise(); a.key('KeyW'); a.advance(3); a.up('KeyW');
@@ -195,7 +195,7 @@ a.dom['#again'].onclick(); silent('on the grid of the next lap'); a.get('delete 
 const html = () => a.dom['#content'].innerHTML, onBoard = id => db.prepare('SELECT ms FROM laps WHERE board = ?').get(id + '/20815/' + replay.RULES)?.ms ?? null;
 a.key('Escape'); a.dom['#dismiss'].onclick(); assert.match(a.dom['#attempts'].innerHTML, /<b>5:00</); assert.equal(a.dom['#start span'].textContent, 'Start race');
 a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'race'); assert.equal(a.get('course===daily&&game.course===daily&&run.course===daily'), true);
-assert.ok(!a.get('rivals[0]'), 'a lap on a map must not become the ghost on the daily track'); assert.equal(a.dom['#trial'].textContent, '5:00'); assert.equal(a.dom['#left'].textContent, 'left'); assert.equal(a.get('runs.length'), 0, 'waiting on the grid costs nothing');
+assert.equal(a.get('ghost'), null, 'a lap on a map must not become the ghost on the daily track'); assert.equal(a.dom['#trial'].textContent, '5:00'); assert.equal(a.dom['#left'].textContent, 'left'); assert.equal(a.get('runs.length'), 0, 'waiting on the grid costs nothing');
 a.key('ArrowUp'); assert.equal(a.get('runs.length'), 1); a.advance(1.7); assert.equal(a.get('state'), 'lights'); assert.equal(a.get('usedOf(load(storageKey,[]))'), 0, 'nor do the start lights');
 a.advance(1.3); assert.equal(a.get('state'), 'driving'); assert.equal(a.dom['#trial'].textContent, '4:59');
 // The clock stands still while the game is paused.
@@ -246,7 +246,7 @@ assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard
 a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LINKS + '/20815?by=Tess+T&beat=' + ranked); assert.equal(a.dom['#dare'].textContent, 'Challenge link copied');
 // Free play: the day's track with no limit on laps, once the five minutes are used. Nothing there changes the result.
 a.dom['#dismiss'].onclick(); a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'free'); assert.equal(a.get('course===daily&&game.course===daily&&run.course===daily'), true);
-assert.equal(a.get('rivals[0].ms'), ranked, 'free play chases the best lap of the day'); assert.equal(a.get('track.pace===tracks.race.pace&&track.pace.length'), 4, 'the same medal times');
+assert.equal(a.get('ghost.ms'), ranked, 'free play chases the best lap of the day'); assert.equal(a.get('track.pace===tracks.race.pace&&track.pace.length'), 4, 'the same medal times');
 a.key('KeyW'); a.advance(3); assert.equal(a.get('state'), 'driving'); a.key('KeyR'); assert.equal(a.get('state'), 'grid', 'R restarts a lap in free play'); assert.equal(a.get('runs.length'), count);
 // A slower lap is not worth posting.
 drive(a, 3.1); assert.equal(a.get('state'), 'finished'); assert.ok(a.get('run.time') * 1000 > ranked); assert.match(html(), /, Free play</); assert.equal(a.get('taped(tracks.free)'), null);
@@ -309,14 +309,17 @@ a.advance(2.5); assert.equal(a.get('state'), 'driving'); assert.equal(playing(),
 a = await launch(); assert.equal(a.get('music'), 50);
 for (const [junk, want] of [['"x"', 60], ['900', 100], ['0', 0]]) { saved.set('apex.music', junk); a = await launch(); assert.equal(a.get('music'), want); }
 saved.delete('apex.music'); saved.delete('apex.muted'); saved.delete('apex.volume');
-// Ghosts: both at first, and what is chosen survives a reload. Only a race shows them.
-a = await launch(); a.get("rivals=[{label:'best'},{label:'medal'}]");
-const chasing = () => a.get("state='driving';var seen=ghosts().map(r=>r?.label??'-').join();state='home';seen");
-assert.equal(chasing(), 'best,medal'); assert.equal(a.get('ghosts().length'), 0);
-for (const [pick, want] of [['best', 'best,-'], ['medal', '-,medal'], ['none', '-,-'], ['both', 'best,medal'], ['medal', '-,medal']]) {
-  a.dom['#options'].onclick(); a.dom['#chase'].value = pick; a.dom['#chase'].onchange(); a.dom['#ok'].onclick(); assert.equal(chasing(), want);
+// The ghost of the best lap: there at first, and what is chosen survives a reload. Only a race shows it.
+a = await launch(); a.get("ghost={ms:1}");
+const chasing = () => a.get("state='driving';var seen=ghostShown()?.ms===1;state='home';seen");
+assert.equal(chasing(), true); assert.equal(a.get('ghostShown()'), null);
+for (const pick of [false, true, false]) {
+  a.dom['#options'].onclick(); a.dom['#chase'].checked = pick; a.dom['#chase'].onchange(); a.dom['#ok'].onclick(); assert.equal(chasing(), pick);
 }
-a = await launch(); assert.equal(a.get('chase'), 'medal'); saved.set('apex.ghosts', '"toString"'); a = await launch(); assert.equal(a.get('chase'), 'both'); saved.delete('apex.ghosts');
+a = await launch(); assert.equal(a.get('chase'), false);
+// It used to be a choice of ghosts, one of them the medal's. Whoever had their best lap hidden still does.
+for (const [old, want] of [['both', true], ['best', true], ['medal', false], ['none', false], ['toString', true]]) { saved.set('apex.ghosts', JSON.stringify(old)); a = await launch(); assert.equal(a.get('chase'), want); }
+saved.delete('apex.ghosts'); a = await launch();
 // Graphics: sharp at first, applied at once and again after a reload.
 assert.equal(a.get('game.sharp'), true); a.dom['#options'].onclick(); a.dom['#looks'].value = 'smooth'; a.dom['#looks'].onchange(); a.dom['#ok'].onclick(); assert.equal(a.get('game.sharp'), false);
 a = await launch(); assert.equal(a.get('game.sharp'), false); saved.set('apex.graphics', '7'); a = await launch(); assert.equal(a.get('game.sharp'), true); saved.delete('apex.graphics');
@@ -351,13 +354,13 @@ assert.ok(a.dom['#five'].innerHTML.includes(course.fmt(ranked))); assert.ok(a.do
 await until(() => shown().includes('As it ended') && shown().includes(course.fmt(ranked)), 'the board of the five minutes as it ended'); assert.ok(shown().includes('Tess T')); assert.ok(!shown().includes('id="post"'));
 a.dom['#tab-free'].onclick(); await until(() => shown().includes('As it ended') && shown().includes(course.fmt(loose)), 'and the board of every lap');
 // Medal times for a past day are worked out when it is opened, and remembered for its card.
-a.pump(); assert.equal(a.get('tracks.day20815.pace.length'), 4); assert.ok(a.get('tracks.day20815.pace[0].frames.length') > 200); assert.equal(a.get('paceOn(20815)[3].ms'), a.get('tracks.day20815.pace[3].ms'));
+a.pump(); assert.equal(a.get('tracks.day20815.pace.length'), 4); assert.ok(a.get('tracks.day20815.pace[0].splits.length') > 6); assert.equal(a.get('paceOn(20815)[3].ms'), a.get('tracks.day20815.pace[3].ms'));
 // The best lap of the day came along whole, so it can be watched here.
 a.dom['#watch'].onclick(); a.pump(); assert.equal(a.get('reel.play instanceof Reel'), true); assert.equal(a.get('reel.lap.ms'), loose); assert.equal(a.get('game.course.day'), 20815); a.advance(2); a.key('Escape');
 assert.equal(a.get('state'), 'home'); assert.match(html(), /archive picked/); assert.equal(ended(), stood);
 a.dom['#drive'].onclick(); a.pump();
 assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'day20815'); assert.equal(a.get('course.day'), 20815); assert.equal(a.get('course!==daily&&game.course===course&&run.course===course'), true); assert.equal(a.get('course.length'), before);
-assert.equal(a.get('rivals[0].ms'), loose); assert.ok(a.get('rivals[0].frames.length') > 100, 'the ghost of the day itself'); assert.ok(a.get('rivals[1].label')); assert.match(a.dom['#hint'].textContent, /^Daily #1, from the archive/);
+assert.equal(a.get('ghost.ms'), loose); assert.ok(a.get('ghost.frames.length') > 100, 'the ghost of the day itself'); assert.match(a.dom['#hint'].textContent, /^Daily #1, from the archive/);
 // Escape on the grid goes back to the archive, and so does the pause menu.
 a.key('Escape'); assert.equal(a.get('state'), 'home'); assert.match(html(), /<h2>Archive<\/h2>/); assert.ok(a.get('modal.open'));
 a.dom['#day20815'].onclick(); a.dom['#drive'].onclick(); a.pump(); a.key('KeyW'); a.advance(3); a.key('Escape'); assert.equal(a.get('state'), 'paused'); assert.match(html(), /id="others">Archive</);
@@ -371,7 +374,7 @@ assert.equal(a.get('readGhost().ms'), loose);
 a.get('for(let d=1;d<=GHOSTS;d++)shelve({day:d,ms:1000,cones:"",frames:[[0,0,0,0]],splits:[1]})');
 assert.equal(a.get('readGhost().ms'), loose); assert.equal(a.get('readGhost().frames.length'), 0); assert.equal(a.get('readGhost().log'), undefined); assert.equal(a.get('watchable(track)'), null); assert.equal(a.get('load(pastKey(1),null).frames.length'), 1); assert.equal(a.get('load(shelfKey,[]).length'), a.get('GHOSTS'));
 // A faster lap is kept, ghost and all. With no ghost, the best lap of the five minutes is the one to beat.
-a.get('save(pastKey(20815),null)'); a.key('KeyR'); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('rivals[0].ms'), ranked); assert.equal(a.get('rivals[0].frames.length'), 0);
+a.get('save(pastKey(20815),null)'); a.key('KeyR'); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('ghost.ms'), ranked); assert.equal(a.get('ghost.frames.length'), 0);
 a.key('KeyW'); a.up('KeyW'); a.advance(1.85); a.key('KeyW'); assert.ok(a.get('run.boost') > .5); drive(a);
 const late = Math.round(a.get('run.time') * 1000);
 assert.equal(a.get('state'), 'finished'); assert.ok(late < ranked); assert.match(html(), /New best!/); assert.equal(a.get('readGhost().ms'), late); assert.ok(a.get('readGhost().frames.length') > 100); assert.equal(a.get('load(shelfKey,[])[0]'), 20815);
@@ -388,7 +391,7 @@ a.get('save(pastKey(20815),{...load(pastKey(20815),null),ms:paceOn(20815)[3].ms}
 saved.set('apex.v3.past.20815', slow); a.get('toArchive()');
 a.dom['#dismiss'].onclick(); assert.equal(a.get('modal.open'), false); assert.equal(a.get('course===daily'), true);
 // The next day has a new daily track, but the same maps and the same best laps to chase.
-practise(); assert.equal(a.get('course.length'), drill); assert.equal(a.get('rivals[0].ms'), practised);
+practise(); assert.equal(a.get('course.length'), drill); assert.equal(a.get('ghost.ms'), practised);
 // Leaderboards from the map menu: a tab for each map, and the player's own row marked.
 a.key('Escape'); a.dom['#boards'].onclick(); assert.ok(a.get('modal.open')); assert.equal(a.get('state'), 'home');
 await until(() => shown().includes('No times yet'), 'an empty board says so'); assert.match(shown(), /0 drivers/);
