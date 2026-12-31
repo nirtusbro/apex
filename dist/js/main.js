@@ -1366,9 +1366,9 @@ async function fillBoard(from,rows,full=false){
     if(full)goals(from);
   })();
 }
-// The medal times of a track, and how far off they are.
+// The medal times of a track, and how far off they are. The lap on the board can be faster than the one this browser kept.
 function goals(from){
-  const {pace}=from,ms=readGhost(from)?.ms??glimpse[from.id]?.me?.ms??null,have=pace?medalFor(ms,pace.map(m=>m.ms)):-1;
+  const {pace}=from,ms=bestOf([readGhost(from),glimpse[from.id]?.me].filter(Boolean)),have=pace?medalFor(ms,pace.map(m=>m.ms)):-1;
   $('#goals').innerHTML=pace?'<h3>Medal times</h3>'+[0,1,2,3].filter(i=>i||have===0).map(i=>'<div class="goal">'+disc(pace[i])+'<b>'+pace[i].label+'</b><span>'+brief(pace[i].ms)+'</span><span>'+(have>=0&&i>=have?'Won':ms==null?'':((ms-pace[i].ms)/1000).toFixed(2)+' s to go')+'</span></div>').join(''):'';
 }
 // The player's place on every board, down the side of the leaderboards.

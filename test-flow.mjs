@@ -406,6 +406,14 @@ assert.equal(db.prepare("SELECT ms FROM laps WHERE board LIKE 'attic%'").get().m
 a.key('KeyR'); a.key('Escape'); assert.equal(a.get('state'), 'home'); a.dom['#boards'].onclick(); a.dom['#tab-attic'].onclick();
 await until(() => shown().includes('Tess T'), 'the board comes back'); assert.equal(posted(), 1);
 assert.equal(db.prepare("SELECT ms FROM laps WHERE board LIKE 'attic%'").get().ms, quickest, 'the server has the faster lap, launch and all'); assert.ok(shown().includes(course.fmt(quickest))); assert.equal(a.get('taped(tracks.attic).log'), undefined);
+// The medal times go by the faster of the lap on the board and the one kept here. The Apex time shows once it is won.
+{
+  const kept = saved.get('apex.v3.practice'), [apex, gold] = a.get('tracks.attic.pace.map(m=>m.ms)'), me = a.get('glimpse.attic.me'), real = me.ms, medals = () => a.dom['#goals'].innerHTML;
+  const lap = (here, there) => { saved.set('apex.v3.practice', JSON.stringify({...JSON.parse(kept), ms: here})); me.ms = there; a.get('goals(tracks.attic)'); };
+  lap(gold, gold); assert.match(medals(), /Gold/); assert.doesNotMatch(medals(), /Apex/);
+  lap(gold, apex); assert.match(medals(), /Apex/); lap(apex, gold); assert.match(medals(), /Apex/);
+  saved.set('apex.v3.practice', kept); me.ms = real;
+}
 // A new name reaches the server from the settings.
 a.dom['#dismiss'].onclick(); a.dom['#options'].onclick(); assert.ok(a.dom['#content'].innerHTML.includes('value="Tess T"'));
 a.dom['#nick'].value = '!'; a.dom['#nick'].onchange(); assert.match(a.dom['#nickNote'].textContent, /2 to 16/);
