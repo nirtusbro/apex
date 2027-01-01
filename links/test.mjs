@@ -42,6 +42,16 @@ for (const m of pack) {
   for (let i = 0; i < jpg.length - 1; i++) if (jpg[i] === 0xff && jpg[i + 1] >= 0xd0 && jpg[i + 1] <= 0xd7) assert.equal(jpg[i + 1], 0xd0 + marks++ % 8);
   assert.equal(marks, HEIGHT / 8 * 2 - 1); assert.deepEqual([jpg.readUInt16BE(0), jpg.readUInt16BE(jpg.length - 2)], [0xffd8, 0xffd9]);
 }
+// Daily links must keep the actual garage choices, including independent changes to each accessory.
+{
+  const lap = {id: LAUNCH, by: 'Tess T', ms: 26913}, base = await picture(lap);
+  assert.ok(base.equals(await picture({...lap, car: START})));
+  const variants = ['petit','petit.pink','petit.pink.mesh','petit.pink.mesh.tall','petit.pink.mesh.tall.duck','petit.pink.mesh.tall.duck.blue'];
+  const rendered = new Set([base.toString('base64')]);
+  for (const car of variants) rendered.add((await picture({...lap, car})).toString('base64'));
+  assert.equal(rendered.size, variants.length + 1);
+  for (const delta of [{by: 'Ada'}, {ms: 26914}]) assert.ok(!base.equals(await picture({...lap, ...delta})));
+}
 // Every part of every car has a sheet, and each of them shows. Parts that are its own are in the sheet of the paint.
 for (const {id} of CARS) for (const [kind, {list}] of Object.entries(PARTS)) for (const p of list) for (const name of sheetsOf(tidyLook(id + Object.keys(PARTS).map(k => '.' + (k === kind ? p.id : 'own')).join('')))) assert.ok(existsSync(new URL('public/cards/' + name + '.bin', import.meta.url)), name);
 for (const {id} of PARTS.paint.list) for (const wing of PAINTED) assert.ok(existsSync(new URL('public/cards/car-petit-wing-' + wing + '-' + id + '.bin', import.meta.url)), wing + ' ' + id);

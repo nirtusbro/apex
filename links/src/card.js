@@ -16,6 +16,13 @@ export const PANEL = [17, 20, 26];
 export const LINES = {from: ['text', 23, 7], time: ['digits', 32, 18], track: ['title', 53, 9]};
 // The rows of the right column that a car may take up. build.mjs checks that every car fits.
 export const AREA = {first: 9, rows: 58};
+// Leave headroom for the landmark above the tallest hats. Both halves use the same background colour.
+export const firstRow = place => AREA.first + (place.startsWith('daily-') ? 6 : 0);
+const INKS = {
+  'daily-bathroom': [5, 42, 52], 'daily-playroom': [16, 31, 57], 'daily-desk': [17, 33, 57],
+  'daily-kitchen': [46, 28, 24], 'daily-dining': [44, 22, 35], 'daily-patio': [11, 43, 38], 'daily-workbench': [20, 34, 43],
+};
+export const panelFor = place => INKS[place] ?? PANEL;
 const ACROSS = HALF / BLOCK, CELLS = ACROSS * AREA.rows;
 
 // The sheets of a car, from the bottom up. The wings that take the colour of the car have a sheet for each paint.
@@ -139,7 +146,7 @@ export function measure({letters}, text) {
   return wide;
 }
 // Writes a line on the panel and gives the pieces of the left column that it takes up.
-function write({letters, tall, ink}, text, rows) {
+function write({letters, tall, ink}, text, rows, panel) {
   const line = new Uint8Array(HALF * tall), marked = new Uint8Array(HALF / BLOCK * rows);
   let pen = LEFT;
   for (const c of text) {
@@ -147,7 +154,7 @@ function write({letters, tall, ink}, text, rows) {
     for (let y = 0, i = at, o = x0; y < tall; y++, o += HALF - wide) for (let x = 0; x < wide; x++, i++, o++) if (ink[i] > line[o]) line[o] = ink[i];
     for (let r = 0; r < rows; r++) marked.fill(1, r * 75 + (x0 >> 3), r * 75 + (x0 + wide - 1 >> 3) + 1);
   }
-  const base = luma(...PANEL), reach = (127 - base) / 255, tint = [blue(...PANEL), red(...PANEL)], d = new Float64Array(64), pieces = [];
+  const base = luma(...panel), reach = (127 - base) / 255, tint = [blue(...panel), red(...panel)], d = new Float64Array(64), pieces = [];
   for (let r = 0; r < rows; r++) {
     begin();
     for (let b = 0; b < 75; b++) {
@@ -166,16 +173,17 @@ function write({letters, tall, ink}, text, rows) {
 
 /** The JPEG. `place` is the packed picture, `faces` a buffer for each typeface, and `words` has for each line what to try, best first.
     `floor` is the sheet of the place behind the car and `car` the sheets of the car, from the bottom up. */
-export function assemble(place, faces, words, floor, car) {
+export function assemble(place, faces, words, floor, car, id = '') {
+  const firstCarRow = firstRow(id), panel = panelFor(id);
   const lengths = new Uint32Array(place, 0, ROWS * 2), pieces = [];
   let at = lengths.byteLength;
   for (const n of lengths) { pieces.push(new Uint8Array(place, at, n)); at += n; }
   for (const [key, [face, first, rows]] of Object.entries(LINES)) {
     const type = typeface(faces[face], words[key]), text = words[key].find(t => measure(type, t) <= ROOM);
-    if (text) write(type, text, rows).forEach((p, i) => { pieces[(first + i) * 2] = p; });
+    if (text) write(type, text, rows, panel).forEach((p, i) => { pieces[(first + i) * 2] = p; });
   }
   const sheets = [floor, ...car].map(readSheet), own = sheets.slice(1).filter(s => s.tall);
-  for (let y = Math.min(...own.map(s => s.y)); y < Math.max(...own.map(s => s.y + s.tall)); y++) pieces[(AREA.first + y) * 2 + 1] = drive(sheets, y);
+  for (let y = Math.min(...own.map(s => s.y)); y < Math.max(...own.map(s => s.y + s.tall)); y++) pieces[(firstCarRow + y) * 2 + 1] = drive(sheets, y);
   const top = header(WIDTH, HEIGHT, HALF / BLOCK), all = new Uint8Array(top.length + pieces.reduce((n, p) => n + p.length + 2, 0));
   all.set(top); at = top.length;
   pieces.forEach((p, i) => {

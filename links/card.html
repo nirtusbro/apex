@@ -18,27 +18,36 @@ canvas{position:fixed;left:0;top:0;width:1200px!important;height:632px!important
 <script type="module">
 import * as T from 'three';
 import {world} from './js/world.js';
-import {generate, LAUNCH} from './js/course.js';
+import {drawDaily} from './links/daily.js';
 import {mapPack} from './js/maps.js';
 import {SETTINGS} from './js/settings.js';
 import {Run} from './js/physics.js';
 import {makeCar} from './js/cars.js';
 import {CARS, PARTS, writeLook} from './js/garage.js';
 import {reflections} from './js/shapes.js';
-import {sheet, edges, AREA, HALF, BLOCK, WIDTH, HEIGHT, PAINTED} from './links/card.js';
+import {sheet, edges, AREA, HALF, BLOCK, WIDTH, HEIGHT, PAINTED, panelFor} from './links/card.js';
 const $ = s => document.querySelector(s), maps = mapPack();
 const [, box, logo] = (await (await fetch('./index.html')).text()).match(/<symbol id="logotype" viewBox="([^"]+)">([\s\S]*?)<\/symbol>/);
 $('#logo').setAttribute('viewBox', box); $('#logo').innerHTML = logo;
 await document.fonts.load('800 48px "Saira Condensed"');
-const places = [...maps.map(course => ['map-' + course.id, course, 'Map pack']), ...SETTINGS.map(s => ['daily-' + s.id, generate(LAUNCH, s), 'Daily track, ' + s.name.toLowerCase()])];
+const places = [...maps.map(course => ['map-' + course.id, course, 'Map pack']), ...SETTINGS.map(s => ['daily-' + s.id, null, s.name])];
 const game = await world($('#scene'), places[0][1]), frame = () => new Promise(requestAnimationFrame);
 window.places = places.map(([id]) => id);
 // How the car stands: turned a little towards the camera, whole, with its nose over the edge of the panel.
 const POSE = {turn: .27, away: 1.02, aside: [-.284, -.06]};
 // Here it only casts its shadow. Any car will do for that: they all stand on the same wheels.
 game.car.container.traverse(o => { if (o.isMesh) o.material = new T.MeshBasicMaterial({colorWrite: false, depthWrite: false}); });
+const artwork = document.createElement('canvas');
+artwork.width = WIDTH; artwork.height = HEIGHT; artwork.hidden = true; document.body.append(artwork);
 window.setPlace = async i => {
-  const [, course, about] = places[i], run = new Run(course);
+  const [id, course, about] = places[i];
+  artwork.hidden = !!course;
+  if (!course) {
+    await drawDaily(artwork, './art/' + id.slice(6) + '.webp', $('#logo'), about, panelFor(id));
+    await frame();
+    return;
+  }
+  const run = new Run(course);
   $('#place').textContent = about; game.show(course); game.reset();
   for (let n = 0; n < 12; n++) { game.draw({run, racing: false, moving: false, t: 0, dt: .016, fov: 38, ...POSE}); await frame(); }
 };

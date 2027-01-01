@@ -19,7 +19,7 @@ async function picture(env, {place, words, look}) {
   };
   const names = Object.values(LINES).map(([face]) => face), car = sheetsOf(look);
   const [back, floor, ...rest] = await Promise.all([place, place + '-floor', ...names, ...car].map(part)), faces = Object.fromEntries(names.map((n, i) => [n, rest[i]]));
-  return new Response(assemble(back, faces, words, floor, rest.slice(names.length)), {headers: {...KEEP, 'content-type': 'image/jpeg'}});
+  return new Response(assemble(back, faces, words, floor, rest.slice(names.length), place), {headers: {...KEEP, 'content-type': 'image/jpeg'}});
 }
 
 // The apps that show previews read the tags and stop there, while a browser runs the script and goes on to the game.

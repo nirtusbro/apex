@@ -8,12 +8,15 @@ import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, w
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {inflateSync} from 'node:zlib';
-import {cut, pack, sheet, AREA, BLOCK, HALF, LINES, WIDTH, HEIGHT} from './src/card.js';
+import {cut, pack, sheet, firstRow, AREA, BLOCK, HALF, LINES, WIDTH, HEIGHT} from './src/card.js';
 
 const here = import.meta.dirname, dist = path.join(here, '../dist'), out = path.join(here, 'public/cards'), stampFile = path.join(out, 'stamp.txt');
 const inputs = [...['card.html', 'build.mjs', 'src/card.js', 'src/jpeg.js'].map(f => path.join(here, f)), path.join(dist, 'index.html'),
   ...['cars', 'course', 'garage', 'maps', 'physics', 'props', 'rooms', 'settings', 'shapes', 'toys', 'Vehicle', 'world'].map(f => path.join(dist, 'js', f + '.js'))];
 const hash = createHash('sha256'); for (const f of inputs) hash.update(readFileSync(f, 'utf8').replaceAll('\r\n', '\n'));
+const art = path.join(here, 'art');
+hash.update(readFileSync(path.join(here, 'src/daily.js')));
+for (const name of readdirSync(art).filter(n => n.endsWith('.webp')).sort()) hash.update(name).update(readFileSync(path.join(art, name)));
 const stamp = hash.digest('hex');
 if (existsSync(stampFile) && readFileSync(stampFile, 'utf8') === stamp) { console.log('The pictures are up to date.'); process.exit(0); }
 
@@ -43,9 +46,10 @@ const chrome = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/
 if (!chrome) { console.error('Chrome not found. Set CHROME=/path/to/chrome'); process.exit(1); }
 const WINDOWS = 4, sleep = ms => new Promise(r => setTimeout(r, ms));
 // The game's modules only load over HTTP. card.html is served from among its files, and so is src/, which reads the game's own garage.js.
-const types = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css'};
+const types = {'.webp': 'image/webp', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css'};
 const site = createServer((ask, reply) => {
-  const name = new URL(ask.url, 'http://x').pathname, file = name === '/card.html' ? path.join(here, 'card.html') : name.startsWith('/links/') ? path.join(here, 'src', path.basename(name)) : path.join(dist, path.normalize(name.replace(/^\/dist/, '')));
+  const name = new URL(ask.url, 'http://x').pathname, file = name.startsWith('/art/') ? path.join(art, path.basename(name)) :
+    name === '/card.html' ? path.join(here, 'card.html') : name.startsWith('/links/') ? path.join(here, 'src', path.basename(name)) : path.join(dist, path.normalize(name.replace(/^\/dist/, '')));
   try { const body = readFileSync(file); reply.writeHead(200, {'content-type': types[path.extname(file)] ?? 'application/octet-stream'}); reply.end(body); } catch { reply.writeHead(404); reply.end(); }
 });
 await new Promise(r => site.listen(0, '127.0.0.1', r));
@@ -100,8 +104,8 @@ try {
   for (const [place, img] of shots) {
     parts.set(place, pack(cut(img)));
     // The part of it that the car stands in front of, which can only be made once it is known where the edges of the cars are
-    const tall = AREA.rows * BLOCK, behind = new Uint8Array(HALF * tall * 3);
-    for (let y = 0; y < tall; y++) for (let x = 0; x < HALF; x++) for (let c = 0; c < 3; c++) behind[(y * HALF + x) * 3 + c] = img.data[((y + AREA.first * BLOCK) * WIDTH + HALF + x) * img.channels + c];
+    const first = firstRow(place), tall = AREA.rows * BLOCK, behind = new Uint8Array(HALF * tall * 3);
+    for (let y = 0; y < tall; y++) for (let x = 0; x < HALF; x++) for (let c = 0; c < 3; c++) behind[(y * HALF + x) * 3 + c] = img.data[((y + first * BLOCK) * WIDTH + HALF + x) * img.channels + c];
     parts.set(place + '-floor', sheet({data: behind, channels: 3}, cell => mixed.has(cell)));
   }
   for (const ws of sockets) ws.close();
