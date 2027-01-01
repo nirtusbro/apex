@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The picture of a challenge without its words, and the letters for them. build.mjs opens this in headless Chrome.
+<!-- The picture of a challenge without its words and its car, the letters for the words, and every part of every car. build.mjs opens this in headless Chrome.
      The panel has to stay plain, left of 600 pixels, in the rows of blocks that LINES in src/card.js gives to the words. -->
 <html lang="en">
 <meta charset="utf-8">
@@ -16,11 +16,16 @@ canvas{position:fixed;left:0;top:0;width:1200px!important;height:632px!important
 </style>
 <canvas id="scene"></canvas><div id="panel"></div><div id="edge"></div><svg id="logo"></svg><div id="place"></div>
 <script type="module">
+import * as T from 'three';
 import {world} from './js/world.js';
 import {generate, LAUNCH} from './js/course.js';
 import {mapPack} from './js/maps.js';
 import {SETTINGS} from './js/settings.js';
 import {Run} from './js/physics.js';
+import {makeCar} from './js/cars.js';
+import {CARS, PARTS, writeLook} from './js/garage.js';
+import {reflections} from './js/shapes.js';
+import {sheet, edges, AREA, HALF, BLOCK, WIDTH, HEIGHT, PAINTED} from './links/card.js';
 const $ = s => document.querySelector(s), maps = mapPack();
 const [, box, logo] = (await (await fetch('./index.html')).text()).match(/<symbol id="logotype" viewBox="([^"]+)">([\s\S]*?)<\/symbol>/);
 $('#logo').setAttribute('viewBox', box); $('#logo').innerHTML = logo;
@@ -28,10 +33,73 @@ await document.fonts.load('800 48px "Saira Condensed"');
 const places = [...maps.map(course => ['map-' + course.id, course, 'Map pack']), ...SETTINGS.map(s => ['daily-' + s.id, generate(LAUNCH, s), 'Daily track, ' + s.name.toLowerCase()])];
 const game = await world($('#scene'), places[0][1]), frame = () => new Promise(requestAnimationFrame);
 window.places = places.map(([id]) => id);
+// How the car stands: turned a little towards the camera, whole, with its nose over the edge of the panel.
+const POSE = {turn: .27, away: 1.02, aside: [-.284, -.06]};
+// Here it only casts its shadow. Any car will do for that: they all stand on the same wheels.
+game.car.container.traverse(o => { if (o.isMesh) o.material = new T.MeshBasicMaterial({colorWrite: false, depthWrite: false}); });
 window.setPlace = async i => {
   const [, course, about] = places[i], run = new Run(course);
   $('#place').textContent = about; game.show(course); game.reset();
-  for (let n = 0; n < 12; n++) { game.draw({run, racing: false, moving: false, t: 0, dt: .016, fov: 38}); await frame(); }
+  for (let n = 0; n < 12; n++) { game.draw({run, racing: false, moving: false, t: 0, dt: .016, fov: 38, ...POSE}); await frame(); }
+};
+// --- The cars, seen from the same camera, on nothing ---
+const darkroom = new T.WebGLRenderer({canvas: document.createElement('canvas'), antialias: true, alpha: true}), TALL = AREA.rows * BLOCK, FINE = 2;
+darkroom.setSize(HALF * FINE, TALL * FINE, false); darkroom.setClearColor(0, 0);
+darkroom.shadowMap.enabled = true; darkroom.shadowMap.type = T.PCFShadowMap; darkroom.toneMapping = T.ACESFilmicToneMapping;
+const table = new T.Scene(), sun = new T.DirectionalLight(0xfff3df, 2.7), lens = new T.PerspectiveCamera();
+// Every place but the bedroom has much the same light, and this is it.
+table.environment = reflections(darkroom, '#e4dccf').texture; table.environmentIntensity = .34;
+table.add(sun, sun.target, new T.HemisphereLight(0xf4f0e8, 0x98866f, .56)); sun.castShadow = true;
+Object.assign(sun.shadow.camera, {left: -3, right: 3, top: 3, bottom: -3, near: 20, far: 50}); sun.shadow.mapSize.setScalar(1024); sun.shadow.normalBias = .02; sun.shadow.bias = -.0004; sun.shadow.radius = 3;
+window.setLens = () => {
+  const {cam, car: {container: {position: at}}} = game;
+  sun.target.position.copy(at); sun.position.set(at.x + 17, at.y + 30, at.z - 9);
+  lens.copy(cam); cam.matrixWorld.decompose(lens.position, lens.quaternion, lens.scale);
+  lens.setViewOffset(WIDTH, HEIGHT, POSE.aside[0] * WIDTH + HALF, POSE.aside[1] * HEIGHT + AREA.first * BLOCK, HALF, TALL); lens.updateProjectionMatrix();
+};
+const KINDS = Object.keys(PARTS), isWheel = o => o.name.startsWith('wheel'), isKey = o => o.name === 'key', isHat = o => o.name === 'hat', isBody = o => !isWheel(o) && !isKey(o) && !isHat(o);
+const kindOf = mesh => { for (let o = mesh; o; o = o.parent) if (!isBody(o)) return o.name.replace(/-.*/, ''); return 'body'; };
+function stand(look) {
+  const root = makeCar(writeLook(look)); root.scale.setScalar(.58); root.position.copy(game.car.container.position); root.rotation.y = POSE.turn;
+  root.traverse(o => { if (isKey(o)) o.rotation.y = .5; if (o.isMesh) { o.userData.kind = kindOf(o); o.castShadow = o.receiveShadow = true; } });
+  return root;
+}
+const drop = root => root.traverse(o => o.geometry?.dispose());
+const ghosts = new Map(), nears = new Map(), like = (map, m, more) => { if (!map.has(m)) map.set(m, Object.assign(m.clone(), more)); return map.get(m); };
+// A picture of the kinds in `show` of one car, as far as the kinds in `behind` of the other do not hide them. In RGBA, multiplied by alpha.
+function picture(car, show, other, behind = [], near = false) {
+  const swaps = [];
+  car.traverse(o => { if (o.isMesh) { o.visible = show.includes(o.userData.kind); if (near) { swaps.push([o, o.material]); o.material = like(nears, o.material, {depthFunc: T.LessDepth}); } } });
+  other?.traverse(o => { if (o.isMesh) { o.visible = behind.includes(o.userData.kind) && !o.material.transparent; o.renderOrder = -1; swaps.push([o, o.material]); o.material = like(ghosts, o.material, {colorWrite: false}); } });
+  table.add(car); if (other) table.add(other);
+  darkroom.render(table, lens);
+  table.remove(car); if (other) table.remove(other);
+  for (const [o, m] of swaps) { o.material = m; o.renderOrder = 0; }
+  const gl = darkroom.getContext(), w = HALF * FINE, raw = new Uint8Array(w * TALL * FINE * 4), data = new Uint8Array(HALF * TALL * 4);
+  gl.readPixels(0, 0, w, TALL * FINE, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+  for (let y = 0; y < TALL; y++) for (let x = 0; x < HALF; x++) for (let c = 0; c < 4; c++) {
+    const p = ((TALL * FINE - 1 - y * 2) * w + x * 2) * 4 + c; data[(y * HALF + x) * 4 + c] = (raw[p] + raw[p + 4] + raw[p - w * 4] + raw[p - w * 4 + 4] + 2) >> 2;
+  }
+  for (let y = 0; y < TALL; y++) for (let x = 0; x < HALF; x++) if ((!y || y === TALL - 1 || !x || x === HALF - 1) && data[(y * HALF + x) * 4 + 3]) throw Error('A car does not fit in its area: ' + show);
+  return {data, channels: 4};
+}
+const text64 = all => { let text = ''; for (let i = 0; i < all.length; i += 8192) text += String.fromCharCode(...all.subarray(i, i + 8192)); return btoa(text); };
+window.cars = CARS.map(c => c.id);
+// Every sheet of a car, as {name: text}, and the blocks in which something else shows through.
+window.drawCar = car => {
+  const out = {}, parts = new Set(), all = new Set(), plain = {car, wing: 'none'}, base = stand(plain), ids = kind => PARTS[kind].list.map(p => p.id);
+  const keep = (kind, id, photo, open) => { const s = sheet(photo, open); out['car-' + car + '-' + kind + '-' + id] = text64(s); for (const cell of edges(s)) { all.add(cell); if (kind !== 'paint') parts.add(cell); } };
+  // Each part hides behind the ones that stand in front of it from here: the hat is before the key, and the key before the wing.
+  for (const kind of ['wheels', 'key', 'hat']) for (const id of ids(kind).slice(1)) {
+    const one = stand({...plain, [kind]: id}), mine = kind === 'wheels' ? 'wheel' : kind;
+    keep(kind, id, picture(one, [mine], base, kind === 'wheels' ? ['body'] : kind === 'key' ? ['body', 'wheel'] : ['body', 'wheel', 'key'])); drop(one);
+  }
+  // A wing is one piece with the body, so it is whatever stands out from the body without one.
+  for (const wing of ids('wing').filter(w => w !== 'none')) for (const paint of PAINTED.includes(wing) ? ids('paint') : ['']) {
+    const one = stand({car, wing, paint: paint || 'own'}); keep('wing', wing + (paint && '-' + paint), picture(one, ['body'], base, ['body', 'wheel', 'key'], true)); drop(one);
+  }
+  for (const paint of ids('paint')) { const one = stand({...plain, paint}); keep('paint', paint, picture(one, ['body', 'wheel', 'key']), cell => parts.has(cell)); drop(one); }
+  drop(base); return {out, open: [...all]};
 };
 // Every letter a name may have, in the typeface that names are shown in. Other alphabets are left out: such a name is still in the text of the preview.
 const range = (from, to) => Array.from({length: to - from + 1}, (_, i) => String.fromCharCode(from + i)), upper = [...' ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
@@ -58,8 +126,7 @@ window.face = (name, tall) => {
     for (let y = 0; y < tall; y++) for (let x = x0; x <= x1; x++) ink.push(data[(y * 220 + x) * 4 + 3]);
   }
   const head = new Uint8Array(new Int16Array(info).buffer), all = new Uint8Array(head.length + ink.length); all.set(head); all.set(ink, head.length);
-  let text = ''; for (let i = 0; i < all.length; i += 8192) text += String.fromCharCode(...all.subarray(i, i + 8192));
-  return btoa(text);
+  return text64(all);
 };
 window.ready = true;
 </script>

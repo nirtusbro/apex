@@ -201,6 +201,11 @@ const box = (m, look, color, [w, h, d], at, turn, r = .02) => m.add(look, rbox(w
 const pair = (m, look, color, size, [x, y, z], [rx, ry, rz] = [0, 0, 0], r) => { for (const s of [-1, 1]) box(m, look, color, size, [s * x, y, z], [rx, s * ry, s * rz], r); };
 // Round lights facing backwards
 const rounds = (m, xs, y, z, r, color = 0xe0181f) => { for (const x of xs) for (const s of [-1, 1]) { m.add('satin', cyl(r * 1.25, r * 1.25, .03, 18), BLACK, [s * x, y, z + .01], [PI / 2, 0, 0]); m.add('gloss', ball(r, 14), color, [s * x, y, z], [0, 0, 0], [1, 1, .4]); } };
+// One lamp a side, lying back in a sloping nose: a lens in a dark surround with the same middle. `w` makes it wider than it is high.
+const sunk = (m, [x, y, z], r, tilt, turn, color, w = 1) => { for (const s of [-1, 1]) {
+  const out = new T.Vector3(0, 0, r * .3).applyEuler(new T.Euler(-tilt, s * turn, 0));
+  m.add('gloss', ball(r * 1.3, 24), 0x2a2e38, [s * x, y, z], [-tilt, s * turn, 0], [w, 1, .42]); m.add('gloss', ball(r, 24), color, [s * x + out.x, y + out.y, z + out.z], [-tilt, s * turn, 0], [w, 1, .5]);
+} };
 const pipes = (m, xs, y, z, r = .045) => { for (const x of xs) { m.add('metal', cyl(r, r, .14, 14), CHROME, [x, y, z], [PI / 2, 0, 0]); m.add('satin', cyl(r * .7, r * .7, .01, 12), BLACK, [x, y, z - .07], [PI / 2, 0, 0]); } };
 const vents = (m, x, y, z, n, [w, h, d], step, color = BLACK, turn = [0, 0, 0]) => { for (let i = 0; i < n; i++) box(m, 'satin', color, [w, h, d], [x, y + step[0] * i, z + step[1] * i], turn, .008); };
 const mirrors = (m, color, x, y, z) => pair(m, 'gloss', color, [.14, .1, .08], [x, y, z], [0, .2, 0], .03);
@@ -365,8 +370,8 @@ function tensec(paint) {
     posts: [[[.54, .82], [.44, .82], [-.02, 1.17], [.08, 1.17]], [[-.56, .88], [-1.02, .89], [-.66, 1.17], [-.48, 1.17]]]});
   // Dark decals sweeping up the flank
   sides(m, [[.44, .4], [.3, .5], [-.3, .66], [-1.0, .72], [-.3, .58], [.2, .42]], x - .002, BLACK, bend); sides(m, [[.4, .33], [.2, .39], [-.25, .5], [.1, .36]], x - .002, 0xffd21a, bend);
-  // Lamps with several eyes, wide mouth
-  pair(m, 'gloss', 0x2a2e38, [.3, .15, .3], [.5, .655, 1.17], [.34, .32, -.1], .06); for (const [q, z] of [[.43, 1.28], [.53, 1.18]]) for (const s of [-1, 1]) m.add('gloss', ball(.065, 12), 0xfff3d4, [s * q, .69 + (1.28 - z) * .2, z]);
+  // One wide lamp a side in a dark surround, wide mouth
+  sunk(m, [.48, .675, 1.2], .1, .85, .3, 0xfff3d4, 1.35);
   box(m, 'satin', BLACK, [.66, .17, .08], [0, .42, 1.4], [0, 0, 0], .05); pair(m, 'satin', BLACK, [.2, .12, .08], [.5, .42, 1.3], [0, .3, 0], .04); m.add('satin', across([[1.5, .22], [1.46, .27, .02], [1.3, .28], [1.3, .22]], 1.24, .02), BLACK);
   pair(m, 'satin', BLACK, [.14, .012, .2], [.24, .775, .92], [.24, 0, 0], .005);
   pair(m, 'satin', 0x26090c, [.44, .18, .05], [.42, .7, -1.325], [0, -.16, 0], .07); rounds(m, [.32, .5], .7, -1.345, .07); pipes(m, [.4], .36, -1.37, .085);
@@ -451,8 +456,8 @@ function sarthe(paint) {
   for (const s of [-1, 1]) m.add(roundel('6'), disc(.18), 0xffffff, [s * (x + .008), .53, .1], [0, s * PI / 2, 0]);
   m.add(roundel('6'), disc(.17), 0xffffff, [-.38, .745, .8], [-PI / 2, 0, 0]);
   sides(m, [[-.06, .66], [-.14, .74], [-.27, .77], [-.25, .66]], x - .003, BLACK);
-  // Lamps under clear covers, two vents between them
-  pair(m, 'gloss', 0x2a2e38, [.24, .16, .2], [.5, .55, 1.2], [.5, .3, 0], .06); for (const s of [-1, 1]) for (const q of [.45, .55]) m.add('gloss', ball(.055, 12), 0xffe08a, [s * q, .6, 1.27 - (q - .45) * .6]);
+  // One round lamp a side in a dark surround, two vents between them
+  sunk(m, [.48, .585, 1.22], .1, .8, .3, 0xffe08a);
   pair(m, 'satin', BLACK, [.17, .012, .14], [.27, .665, 1.12], [.5, 0, 0], .005); box(m, 'satin', BLACK, [.5, .08, .06], [0, .36, 1.43], [0, 0, 0], .03);
   box(m, 'satin', 0x22242b, [1.14, .26, .03], [0, .58, -1.335]); rounds(m, [.44], .6, -1.35, .075); pipes(m, [-.14, .14], .62, -1.4, .055);
   const wing = w => w.add('gloss', across([[-1.14, .82], [-1.24, .88, .03], [-1.36, .94], [-1.36, .9], [-1.3, .78]], 1.26, .015), paint);

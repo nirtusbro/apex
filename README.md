@@ -70,10 +70,14 @@ A race in a room does not pause, and laps there count on no leaderboard. In a ra
 | --- | --- | --- | --- |
 | Gas | W / Up | Right trigger | Automatic |
 | Brake, reverse | S / Down | Left trigger | Brake |
-| Steer | A D / Left Right | Left stick | Arrows, or drag |
+| Steer | A D / Left Right | Left stick or D-pad | Arrows, or drag |
 | Drift | Hold Space | A or right bumper | Drift |
-| Restart the lap | R | | Restart button, next to Pause |
-| Pause | Esc | | Pause button |
+| Restart the lap | R | Y | Restart button, next to Pause |
+| Pause | Esc | Menu (Start) | Pause button |
+
+Sticks and triggers work by degrees: the further, the more. The menus still need a mouse, a touch or the keyboard.
+
+These are the keys the game comes with. **Settings**, under Controls, changes them: click a key, then press the new one. Every action can have two. A key that is taken moves over, and if it was the only one of the other action, the two trade places. Esc always pauses, and Ctrl, Alt, Tab and the F keys cannot be used. The buttons of a replay keep the keys they show. **Controller**, in the same place, has a list of its own with the same rules: click a button, then press the new one or move a stick. The list opens by itself once a controller is used, and the hints on screen follow. Browsers show a controller only after something on it is pressed. With more than one, the last one used counts, and losing it pauses the lap.
 
 There are two ways to steer by touch, and Settings has the choice. With **Arrows** the thumb can slide from one to the other without lifting. With **Drag** it goes down anywhere on that side of the screen, and the further it slides the harder the car turns, like the stick of a gamepad.
 
@@ -97,6 +101,8 @@ The place never affects the handling.
 - **Ghost of your best lap.** Shows or hides your best lap as a car to race. The gap shown at each split is to your best lap, or to the next medal until you have one.
 - **Camera shake.** The jolt on hits and landings. It starts off if your device asks for reduced motion.
 - **Graphics.** Sharp, or Fast, which draws fewer pixels and coarser shadows, for a phone or laptop that cannot keep up.
+- **Keys.** Two for each action, by where they are on the keyboard, so they stay put when the language of the keyboard changes. Not shown on touchscreens.
+- **Controller.** Two buttons, sticks or triggers for each action. Reset to defaults leaves the keys as they are, and the other way around.
 - **Steer with.** Arrows, which are the default, or Drag. Only shown on touchscreens.
 - **Sensitivity.** Arrows and Drag each have their own, both 100% by default. With Drag, 50% to 200%: at 200% the thumb goes half as far for a full turn, and at 50% twice as far. With Arrows, 30% to 100%: lower eases into the turn while the arrow is held, and 100% turns fully at once. Only shown on touchscreens.
 - **Button height.** Moves the touch controls up, by as much as a third of the screen. The menu makes way while you move the slider, so you can see where they go. Only shown on touchscreens.
@@ -112,9 +118,9 @@ The game was called Apex Daily until 29 December 2026. The Cloudflare projects, 
 
 Publish the contents of `dist/` at the root of any static HTTPS site. No build step or API key is required. For local development, run `python -m http.server 8080 --directory dist` and open http://localhost:8080. For Vercel, choose the Other preset, no build command and output directory `dist`.
 
-Share copies your best ranked time of the day and a link to the game. The link carries the UTC day and time in the fragment, so opening it sets a time to beat without altering the visitor’s attempts. On file and loopback URLs the link points to `GAME_URL` in `dist/js/online.js`. If the clipboard is blocked, a selectable text field appears instead.
+Share copies your best ranked time of the day and a challenge link to it, as below. Opening it sets a time to beat without altering the visitor’s attempts. Older links, which carry the day and the time in the fragment, still work. If the clipboard is blocked, a selectable text field appears instead.
 
-**Challenge a friend** in the results of any lap, and Share on the page of a map or a past track, copy a link to your best time on that track, such as `https://play.apexdrifters.io/kitchen?by=Tess+T&beat=26913`. Its preview has the time, the track and your name, if you have one, in the text and in the picture. Opening it leads to the game on that track, with your time to beat. It works for the maps, today's track and past tracks. See Challenge links below.
+**Challenge a friend** in the results of any lap, and Share on the page of a map or a past track, copy a link to your best time on that track, such as `https://play.apexdrifters.io/kitchen?by=Tess+T&car=petit.pink&beat=26913`. Its preview has the time, the track and your name, if you have one, in the text and in the picture. The picture also shows the car you drive, with its paint and parts. Opening it leads to the game on that track, with your time to beat. It works for the maps, today's track and past tracks. See Challenge links below.
 
 Links to the game show `dist/previews/share.jpg` on social sites. The `og:` tags at the top of `dist/index.html` name it by its full address, so change that along with `GAME_URL` if the game moves.
 
@@ -188,16 +194,16 @@ To try it alone, run `npm run dev` in `server/` and open the game in two windows
 
 The game is a static page with one preview for every link, so challenge links go to a small site of their own, in `links/`: Cloudflare Pages Functions, on the free plan. It stores nothing, because all there is to know is in the link. It answers with a page that has the lap in its preview and sends the visitor on to `GAME_URL`.
 
-The picture is made from the link as well. `npm run build` in `links/` draws every place with the game itself in headless Chrome, along with the letters, and cuts them into parts. It takes about half a minute, only when something changed, and needs Chrome on Windows for the typefaces. The site then draws only the words and puts them together with the place into one JPEG, without decoding it. That takes about 1 ms of the 10 ms of CPU the free plan allows, and 6 to 10 ms for the first one after a quiet spell. See `links/src/card.js`. A name in an alphabet other than Latin, Greek or Cyrillic is in the text only.
+The picture is made from the link as well. `npm run build` in `links/` draws every place with the game itself in headless Chrome, along with the letters and every part of every car, and cuts them into some 970 parts, 55 MB in all. It takes about twenty seconds, only when something changed, and needs Chrome on Windows for the typefaces. The site then draws only the words, stacks the parts of the car, and puts them together with the place into one JPEG, without decoding it. That takes about 3 ms on a desktop computer, of the 10 ms of CPU the free plan allows. See `links/src/card.js`. A name in an alphabet other than Latin, Greek or Cyrillic is in the text only.
 
-To try it, run `npm install` and `npm run dev` in `links/`, and open http://localhost:8788/kitchen.jpg?by=Tess&beat=26913. To deploy, in `links/`:
+To try it, run `npm install` and `npm run dev` in `links/`, and open http://localhost:8788/kitchen.jpg?by=Tess&car=petit.pink&beat=26913. To deploy, in `links/`:
 
 1. `npx wrangler login`
 2. `npx wrangler pages project create apex-daily --production-branch main`
 3. `npm run deploy`
 4. In the Cloudflare dashboard, add `play.apexdrifters.io` under Custom domains of the project. Then, where the DNS of the domain is, point the CNAME `play` at `apex-daily.pages.dev`. For another address, change `LINKS` in `dist/js/online.js` and publish the game.
 
-Links to `https://apex-daily.pages.dev`, the address before the domain, go on working. Deploy the site again after changing `GAME_URL`, the tracks, the places or their names. The first links went to `/c/` on the leaderboard server, which sends them on. Their pictures are `dist/previews/challenge-*.jpg`, which can go once that server has been deployed again.
+Links to `https://apex-daily.pages.dev`, the address before the domain, go on working. Deploy the site again after changing `GAME_URL`, the tracks, the places or their names, or the cars and their parts. Until then a new car shows up as the Comet. The first links went to `/c/` on the leaderboard server, which sends them on. Their pictures are `dist/previews/challenge-*.jpg`, which can go once that server has been deployed again.
 
 ## Development
 
@@ -212,6 +218,7 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 - `dist/js/physics.js` is the driving model, stepped at 120 Hz. All handling constants are at the top.
 - `dist/js/bot.js` searches for a fast lap and derives the medal times.
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, the ghost and effects, with `particles.js`.
+- `dist/js/keys.js` has the keys the game comes with, the buttons of a controller and their names, which ones can be picked, and what happens when two actions want the same one.
 - `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the apex markers and audience, and `cars.js` the cars, wheels, wings, hats and keys. All are built in code from the shapes in `shapes.js`.
 - `dist/js/main.js` handles input, the race flow, the menus, past tracks, scoring, persistence and sharing. `sfx.js` has the short sound cues.
 - `dist/js/music.js` has the music: the three jungle tunes as notes, the breaks, the instruments, which place has which tune, and the player. It is all made in code when a tune is needed, in a worker, which takes about a second. Everything is in C major or A minor, to go with the chimes of the apex markers.

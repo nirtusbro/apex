@@ -358,6 +358,9 @@ td.who{overflow:hidden;text-overflow:ellipsis}.who :is(.disc,.swatch){margin-rig
 .party .block .seg button{padding:0 .3rem}
 .set{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:3.4rem;border-bottom:1px solid var(--rule);font-weight:600}
 .set .seg{min-width:12.6rem}.keys{display:flex;gap:.4rem}
+.keys>*{min-width:4.6rem;min-height:2.25rem}.keys button{border:1px solid var(--edging);border-radius:4px;padding:.15rem .6rem;font:600 .875rem/1.25 var(--body);white-space:nowrap}.keys button:hover{background:#ffffff1f}
+#set-keys>.seg{margin:.9rem 0 .35rem}@media(pointer:fine){.set:has(>.keys){min-height:2.8rem}}
+.keys .none{border-style:dashed;color:var(--mute)}.keys .asking{background:#fff!important;color:var(--ink)}.keys kbd{border-color:transparent;color:var(--mute)}
 .switch{cursor:pointer}.switch input{appearance:none;flex:none;position:relative;width:3.1rem;height:1.7rem;margin:0;border-radius:1rem;background:#7d8794;cursor:pointer;transition:background-color .15s}.switch input:checked{background:var(--red)}
 .switch input::before{content:"";position:absolute;left:.2rem;top:.2rem;width:1.3rem;height:1.3rem;border-radius:50%;background:#fff;transition:translate .15s}.switch input:checked::before{translate:1.4rem}
 .slide>span{flex:none;width:8.7rem}.slide output{flex:none;width:3.4rem;text-align:right;font:700 1.1rem/1 var(--digits);font-variant-numeric:tabular-nums}
@@ -427,7 +430,7 @@ body{--lift:calc(var(--raise,0)*.33dvh)}.replay{--lift:0px}
 #touch{display:flex;justify-content:space-between;align-items:flex-end;bottom:calc(max(1.25rem,env(safe-area-inset-bottom)) + var(--lift));left:4%;right:4%}
 #touch>div{display:flex;align-items:flex-end;gap:.625rem}
 #touch button{width:clamp(63px,11vw,94px);height:88px;border-radius:6px;background:#11141973;border:1px solid #ffffff59;font:700 1.56rem/1 var(--tall);touch-action:none}
-#touch button[data-key=Space]{width:clamp(100px,17vw,148px);background:#db2f17b3}#touch button[data-key=ArrowDown]{width:52px;height:52px}#touch button.active{opacity:.6}
+#touch button[data-key=slide]{width:clamp(100px,17vw,148px);background:#db2f17b3}#touch button[data-key=brake]{width:52px;height:52px}#touch button.active{opacity:.6}
 /* The arrows, with room around them that counts as a press. The room stops short of Brake. */
 #steer{position:relative;touch-action:none}#steer::before{content:"";position:absolute;inset:-30px -8px -40px -60px}
 #touch #steer button{width:min(104px,(92vw - 183px)/2);font-family:var(--body);font-size:1.6rem}
@@ -437,9 +440,9 @@ body{--lift:calc(var(--raise,0)*.33dvh)}.replay{--lift:0px}
 @media(orientation:landscape){#steer::before{right:-40px}}
 .swapped #steer::before{left:-8px;right:-60px}@media(orientation:landscape){.swapped #steer::before{left:-40px}}
 @media(pointer:coarse),(max-width:800px){
- #touch button,#touch button[data-key=Space]{border-radius:.88rem;font:800 1.6rem/1 var(--narrow);text-transform:uppercase;background:#11161d72;text-shadow:0 2px 5px #0009}
- #touch button[data-key=Space]{background:#f33c24b5;font-size:1.9rem}
- #touch button[data-key=ArrowDown]{font-size:.95rem;border-color:#ffffff38}
+ #touch button,#touch button[data-key=slide]{border-radius:.88rem;font:800 1.6rem/1 var(--narrow);text-transform:uppercase;background:#11161d72;text-shadow:0 2px 5px #0009}
+ #touch button[data-key=slide]{background:#f33c24b5;font-size:1.9rem}
+ #touch button[data-key=brake]{font-size:.95rem;border-color:#ffffff38}
  #touch #steer button{font:700 0/1 var(--body)}
  #steer button::after{content:"";width:1.25rem;height:1.25rem;border:solid white;border-width:4px 4px 0 0;transform:rotate(45deg);filter:drop-shadow(0 1px 3px #0007)}
  #steer button:first-child::after{transform:rotate(-135deg)}
@@ -568,7 +571,7 @@ body:not(.driving) #route{bottom:.9rem;height:5.4rem;min-width:0;padding:0 1rem;
 .result #dismiss{top:.6rem}#standing b{font-size:2.4rem}.field #board{margin-top:.3rem}
 }
 @media(max-height:570px) and (orientation:landscape) and (pointer:coarse){
-#touch{left:max(4%,env(safe-area-inset-left));right:max(4%,env(safe-area-inset-right))}#touch #steer button{width:104px;height:92px}#touch button[data-key=Space]{width:148px;height:100px}#touch button[data-key=ArrowDown]{width:60px;height:52px}
+#touch{left:max(4%,env(safe-area-inset-left));right:max(4%,env(safe-area-inset-right))}#touch #steer button{width:104px;height:92px}#touch button[data-key=slide]{width:148px;height:100px}#touch button[data-key=brake]{width:60px;height:52px}
 #speed{left:50%;transform:translateX(-50%);bottom:1.25rem}
 .driving #route{top:4.3rem;bottom:auto}.driving #map{--w:6.6rem;--most:30vw}.driving #resize{display:none}
 }

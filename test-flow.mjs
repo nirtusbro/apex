@@ -6,6 +6,7 @@ import * as course from './dist/js/course.js';
 import * as physics from './dist/js/physics.js';
 import * as bot from './dist/js/bot.js';
 import * as settings from './dist/js/settings.js';
+import * as binds from './dist/js/keys.js';
 import * as garage from './dist/js/garage.js';
 import {mapPack} from './dist/js/maps.js';
 import * as replay from './dist/js/replay.js';
@@ -35,7 +36,7 @@ async function launch(more = {}) {
   const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener: (k, f) => heard[k] = f};
   const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); this.fov = o.fov; this.racing = o.racing; this.shaky = o.shaky; }, event() {}, reset() {}, show(c) { this.course = c; }, detail(sharp) { this.sharp = sharp; }, project: () => [0, 0]};
   let frame, t = 0;
-  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...garage, ...replay, ...online, ...challenge, ...lobby, ...race, Party, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
+  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...binds, ...garage, ...replay, ...online, ...challenge, ...lobby, ...race, Party, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
     localStorage: {get length() { return saved.size; }, key: i => [...saved.keys()][i], removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
     URLSearchParams, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), clearTimeout() {}, requestAnimationFrame: fn => frame = fn,
@@ -45,7 +46,7 @@ async function launch(more = {}) {
   const pump = (wait = 8) => { for (let i = 0; i < 9000 && timers.length; i++) { t += wait; timers.shift()(); } };
   pump();   // medal search
   const get = expr => vm.runInContext(expr, context);
-  return {dom, heard, get, pump, key: (code, extra) => events.keydown({code, preventDefault() {}, ...extra}), up: code => events.keyup({code}),
+  return {dom, heard, get, pump, key: (code, extra) => events.keydown({code, preventDefault() {}, ...extra}), up: code => events.keyup({code}), lost: e => events.gamepaddisconnected(e),
     advance(seconds, dt = 1 / 60, each) { for (let i = 0; i < Math.round(seconds / dt); i++) { each?.(); frame(t += dt * 1000); } }};
 }
 // Wait for the leaderboard server to answer.
@@ -248,7 +249,7 @@ await until(() => /#1<i>of 1</.test(a.dom['#spot'].innerHTML), 'the title screen
 assert.equal(a.dom['#today'].hidden, false); a.dom['#today'].onclick(); assert.match(html(), /class="body track"/); assert.match(html(), /<span>Practice<\/span>/); assert.equal(a.dom['#own'].textContent, course.fmt(ranked));
 await until(() => shown().includes('Tess T'), 'the page shows the daily board'); assert.ok(shown().includes(course.fmt(ranked)));
 await a.dom['#share'].onclick();
-assert.match(clipboard, /example.com\/#day=20815&beat=\d+/); assert.ok(clipboard.includes('beat=' + a.get('bestOf(runs)'))); assert.ok(clipboard.includes(course.fmt(a.get('bestOf(runs)')))); assert.equal(clipboard.split('\n').length, 2); assert.match(clipboard, /^Apex Drifters #1 /);
+assert.ok(clipboard.endsWith('\n' + online.LINKS + '/20815?by=Tess+T&car=comet&beat=' + a.get('bestOf(runs)')), 'the link has a preview with the car'); assert.ok(clipboard.includes(course.fmt(a.get('bestOf(runs)')))); assert.equal(clipboard.split('\n').length, 2); assert.match(clipboard, /^Apex Drifters #1 /);
 // Practice: the day's track with no limit on laps, once the five minutes are used. Nothing there changes the result.
 a.dom['#dismiss'].onclick(); a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'free'); assert.equal(a.get('course===daily&&game.course===daily&&run.course===daily'), true);
 assert.equal(a.get('ghost.ms'), ranked, 'practice chases the best lap of the day'); assert.equal(a.get('track.pace===tracks.race.pace&&track.pace.length'), 4, 'the same medal times');
@@ -256,7 +257,7 @@ a.key('KeyW'); a.advance(3); assert.equal(a.get('state'), 'driving'); a.key('Key
 // A slower lap is not worth posting.
 drive(a, 3.1); assert.equal(a.get('state'), 'finished'); assert.ok(a.get('run.time') * 1000 > ranked); assert.match(html(), /, Practice</); assert.equal(a.get('taped(tracks.free)'), null);
 // The best lap also makes a challenge link, with the player's name in it. It goes through the server, which has the preview.
-a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LINKS + '/20815?by=Tess+T&beat=' + ranked); assert.equal(a.dom['#dare'].textContent, 'Link copied');
+a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LINKS + '/20815?by=Tess+T&car=comet&beat=' + ranked); assert.equal(a.dom['#dare'].textContent, 'Link copied');
 await until(() => shown().includes('All laps') && shown().includes(course.fmt(ranked)), 'the board of every lap has the ranked lap'); assert.equal(a.get('readGhost().ms'), ranked);
 // A faster one goes on the board of every lap, and leaves the board of the ranked laps alone.
 a.key('KeyR'); a.key('KeyW'); a.up('KeyW'); a.advance(1.85); a.key('KeyW'); assert.ok(a.get('run.boost') > .5); drive(a);
@@ -481,7 +482,7 @@ a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(aw
 // The arrows on screen are one pad: slide between them, press beside them, and the newest finger wins.
 {
   const pad = a.dom['#steer'], arrow = key => ({dataset: {key}, classList: {toggle(c, on) { this[c] = on; }}}), at = (pointerId, clientX) => ({pointerId, clientX, preventDefault() {}});
-  pad.children = [arrow('ArrowLeft'), arrow('ArrowRight')]; pad.setPointerCapture = () => {}; pad.getBoundingClientRect = () => ({left: 40, width: 216});
+  pad.children = [arrow('left'), arrow('right')]; pad.setPointerCapture = () => {}; pad.getBoundingClientRect = () => ({left: 40, width: 216});
   const x = () => a.get('readInput().x'), lit = () => pad.children.map(b => !!b.classList.active).join();
   practise(); pad.onpointerdown(at(1, 60)); assert.equal(x(), -1); assert.equal(lit(), 'true,false'); assert.equal(a.get('state'), 'grid', 'steering does not start the race');
   pad.onpointermove(at(1, 230)); assert.equal(x(), 1, 'slid across'); assert.equal(lit(), 'false,true'); pad.onpointermove(at(1, 5)); assert.equal(x(), -1, 'past the edge still counts');
@@ -501,7 +502,7 @@ a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(aw
   // Sensitivity: each way of steering has its own. With the arrows, less of it eases into the turn, and letting go is still at once.
   const set = (id, value) => { a.dom[id].value = value; a.dom[id].oninput(); a.dom[id].onchange(); };
   const mode = value => a.dom['#steering-' + value].onclick();
-  const ready = () => { pad.children = [arrow('ArrowLeft'), arrow('ArrowRight')]; a.dom['#steer'].children = pad.children; a.dom['#steer'].setPointerCapture = () => {}; a.dom['#steer'].getBoundingClientRect = pad.getBoundingClientRect; a.dom['#thumb'].classList.toggle = () => {}; return a.dom['#steer']; };
+  const ready = () => { pad.children = [arrow('left'), arrow('right')]; a.dom['#steer'].children = pad.children; a.dom['#steer'].setPointerCapture = () => {}; a.dom['#steer'].getBoundingClientRect = pad.getBoundingClientRect; a.dom['#thumb'].classList.toggle = () => {}; return a.dom['#steer']; };
   let wheel = ready();
   a.dom['#options'].onclick(); assert.equal(a.get('senseText()'), '100%'); set('#sense', 40);
   mode('drag'); assert.equal(a.dom['#sense'].value, 100); assert.equal(a.dom['#sense'].max, 200); set('#sense', 200); assert.equal(a.dom['#senseValue'].textContent, '200%');
@@ -519,6 +520,68 @@ a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(aw
   a = await launch(); assert.equal(a.get('lift'), 60); assert.equal(a.get('sense.drag'), 50); assert.equal(a.get('sense.arrows'), 40);
   saved.set('apex.lift', '"high"'); saved.set('apex.sense', '{"drag":9999}'); a = await launch(); assert.equal(a.get('lift'), 0); assert.equal(a.get('sense.drag'), 200); assert.equal(a.get('sense.arrows'), 100);
   for (const k of ['apex.lift', 'apex.sense', 'apex.steering']) saved.delete(k); a = await launch();
+  // The keys. The on-screen hints go along, and the touch buttons work whatever the keys are.
+  const press = (code, key = code, more) => a.key(code, {key, ...more}), ask = id => a.dom['#keys-' + id].onclick(), says = id => a.dom['#keys-' + id].textContent, note = () => a.dom['#keys-note'].textContent;
+  assert.equal(a.dom['#cap-steer'].textContent, '← →'); a.dom['#options'].onclick(); assert.equal(says('gas-1'), 'W'); assert.equal(says('slide-1'), '+');
+  ask('slide-0'); assert.equal(says('slide-0'), 'Press a key'); press('KeyE', 'e', {repeat: true}); assert.equal(says('slide-0'), 'Press a key');
+  press('F5'); assert.match(note(), /cannot be used/); press('ControlLeft', 'Control', {ctrlKey: true}); assert.match(note(), /cannot be used/); press('KeyT', 't', {ctrlKey: true}); assert.equal(says('slide-0'), 'Press a key', 'shortcuts are the browser’s');
+  press('Escape'); assert.equal(says('slide-0'), 'Space'); assert.ok(a.get('modal.open')); ask('slide-0'); a.dom['#keys-slide-0'].onblur(); assert.equal(says('slide-0'), 'Space');
+  ask('slide-0'); press('ShiftLeft', 'Shift'); assert.equal(says('slide-0'), 'Left Shift'); assert.equal(a.dom['#cap-slide'].textContent, 'Left Shift');
+  // A key with something else to do moves over. The only key of an action is traded, or stays when there is nothing to trade.
+  ask('gas-1'); press('KeyS', 's'); assert.equal(says('gas-1'), 'S'); assert.equal(says('brake-1'), '+'); assert.equal(note(), 'Brake no longer uses S.');
+  ask('gas-0'); press('KeyR', 'r'); assert.equal(says('restart-0'), '↑'); assert.equal(note(), 'Restart lap is now ↑.');
+  ask('brake-1'); press('ShiftLeft', 'Shift'); assert.match(note(), /^Left Shift is the only key for Drift\./); assert.equal(says('brake-1'), '+');
+  ask('left-1'); press('Semicolon', 'č'); assert.equal(says('left-1'), 'Č', 'as printed on the key'); ask('gas-1'); press('KeyR', 'r'); assert.equal(says('gas-0'), 'S'); assert.equal(says('gas-1'), 'R');
+  a.dom['#dismiss'].onclick(); a = await launch(); assert.equal(a.dom['#cap-restart'].textContent, '↑'); assert.equal(a.get("capOf('Semicolon')"), 'Č');
+  // Driving with them.
+  const slides = () => a.get('readInput().slide'), gas = () => a.get('readInput().z');
+  practise(); assert.equal(a.dom['#prompt'].textContent, 'Press S or R to start'); press('KeyW'); assert.equal(a.get('state'), 'grid', 'W is nothing now'); assert.equal(gas(), 0);
+  press('ShiftLeft'); assert.equal(slides(), true); a.up('ShiftLeft'); press('Space'); assert.equal(slides(), false); press('Semicolon'); assert.equal(x(), -1); press('ArrowLeft'); a.up('Semicolon'); assert.equal(x(), -1, 'the other key is still held'); a.up('ArrowLeft');
+  press('KeyS'); a.advance(3); assert.equal(a.get('state'), 'driving'); assert.equal(gas(), 1); press('ArrowUp'); assert.equal(a.get('state'), 'grid', 'the new restart');
+  press('KeyS'); a.advance(3); press('KeyP'); assert.equal(a.get('state'), 'paused'); assert.match(a.dom['#content'].innerHTML, /Restart lap<kbd data-for="restart">↑</); a.dom['#resume'].onclick(); press('Escape'); assert.equal(a.get('state'), 'paused'); a.dom['#quit'].onclick(); a.dom['#dismiss'].onclick();
+  a.get("touch=true;keys.add('left');keys.add('slide')"); assert.equal(x(), -1); assert.equal(slides(), true); a.get('keys.clear();touch=false');
+  // Enter as the key to restart leaves the buttons of a menu alone.
+  a.dom['#options'].onclick(); ask('restart-0'); press('Enter'); a.dom['#dismiss'].onclick(); practise(); press('KeyS'); a.advance(3); press('Escape'); press('Enter'); assert.equal(a.get('state'), 'paused'); a.dom['#resume'].onclick(); press('Enter'); assert.equal(a.get('state'), 'grid'); press('Escape'); a.dom['#dismiss'].onclick();
+  a.dom['#options'].onclick(); a.dom['#reset-keys'].onclick(); assert.equal(says('slide-0'), 'Space'); a.dom['#dismiss'].onclick(); assert.equal(a.get('JSON.stringify(binds.keys)===JSON.stringify(KEYBOARD.usual())'), true);
+  // Anything odd in the storage means the usual keys.
+  const good = binds.KEYBOARD.usual(); assert.deepEqual(binds.readKeys(good), good);
+  for (const bad of [7, {}, {...good, gas: [null, null]}, {...good, gas: ['Space', null]}, {...good, gas: ['F5', null]}, {...good, gas: [['KeyW'], null]}]) assert.deepEqual(binds.readKeys(bad), good);
+  assert.equal(binds.readKeys({...good, pause: ['KeyM', null]}).pause[0], 'Escape', 'Escape always pauses');
+  saved.delete('apex.keys'); a = await launch();
+  // A controller. The stick and the triggers work by degrees, and the hints go by what the player drives with.
+  const padOf = (id = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index = 0, mapping = 'standard') => ({id, index, mapping, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({length: 17}, () => ({pressed: false, value: 0}))});
+  let pads = [], c = padOf(); const plug = (...list) => { pads = list; a.get('navigator').getGamepads = () => pads; }, frame = () => a.advance(1 / 60);
+  const hit = (n, value = 1, p = c) => { p.buttons[n] = {pressed: value > .1, value}; frame(); }, off = (n, p = c) => hit(n, 0, p), push = (n, v, p = c) => { p.axes[n] = v; frame(); }, tap = (n, p = c) => { hit(n, 1, p); off(n, p); };
+  const wants = id => a.dom['#pad-' + id].onclick(), shows = id => a.dom['#pad-' + id].textContent, told = () => a.dom['#pad-note'].textContent, state = () => a.get('state');
+  plug(null, null); practise(); frame(); assert.match(a.dom['#prompt'].textContent, /^Press ↑ or W/); plug(null, c); frame(); assert.match(a.dom['#prompt'].textContent, /^Press ↑ or W/, 'being there is not enough');
+  push(0, .08); assert.ok(x() === 0, 'a stick at rest'); push(0, -.525); assert.equal(x(), -.5); assert.equal(a.dom['#prompt'].textContent, 'Press Right trigger to start'); assert.equal(a.dom['#cap-steer'].textContent, 'Left stick'); assert.equal(a.dom['#cap-slide'].textContent, 'A');
+  const turns = []; for (let v = 0; v <= 1; v += .05) { push(0, v); turns.push(x()); } assert.ok(turns.every((v, i) => !i || v >= turns[i - 1])); assert.ok(new Set(turns).size > 15, 'many steps, not on or off'); assert.equal(turns.at(-1), 1); push(0, 0);
+  hit(14); assert.equal(x(), -1, 'the D-pad steers too'); off(14); assert.ok(x() === 0); tap(9); assert.equal(state(), 'grid', 'Start does not leave the grid');
+  hit(7); assert.equal(state(), 'lights'); a.advance(3); assert.equal(state(), 'driving'); assert.equal(gas(), 1); hit(7, .525); assert.equal(gas(), .5); hit(6, .525); assert.equal(gas(), -.5); off(6); hit(5); assert.equal(slides(), true); off(5); assert.equal(slides(), false);
+  hit(9); assert.equal(state(), 'paused'); a.advance(1); assert.equal(state(), 'paused', 'held is one press'); off(9);
+  a.get("$('#dialog').className='side stop'"); tap(9); assert.equal(state(), 'driving'); tap(3); assert.equal(state(), 'grid', 'Y restarts');
+  // Steering by degrees is what the lap on the tape has, and what is driven.
+  off(7); hit(7); a.advance(3); push(0, .4); a.advance(.5); const tape = a.get('tape.log.steps'); assert.ok(tape.some((v, i) => i % 4 === 1 && v === 35), 'a part of a turn is on the tape'); assert.ok(a.get('run.steer') > .3 && a.get('run.steer') < .4); push(0, 0); off(7);
+  plug(); frame(); assert.equal(a.get('joy'), null); plug(null, c); frame();
+  press('ArrowUp'); a.up('ArrowUp'); assert.equal(a.dom['#cap-slide'].textContent, 'Space', 'back to the keys'); press('Escape'); a.dom['#quit'].onclick(); a.dom['#dismiss'].onclick();
+  // Changing the buttons. The same rules go for these as for the keys, and each list is kept by itself.
+  a.dom['#options'].onclick(); assert.equal(a.dom['#on-pad'].hidden, true); a.dom['#device-pad'].onclick(); assert.equal(a.dom['#on-pad'].hidden, false); assert.equal(a.dom['#on-keys'].hidden, true); assert.equal(shows('gas-0'), 'Right trigger'); assert.equal(shows('left-0'), 'Left stick ←');
+  wants('slide-0'); assert.equal(shows('slide-0'), 'Press a button'); press('KeyE', 'e'); assert.equal(shows('slide-0'), 'Press a button', 'a key is no answer'); hit(2); assert.equal(shows('slide-0'), 'X'); a.advance(.5); off(2);
+  wants('slide-1'); press('Escape'); assert.equal(shows('slide-1'), 'Right bumper'); assert.ok(a.get('modal.open')); wants('slide-1'); wants('slide-1'); assert.equal(shows('slide-1'), 'Right bumper', 'a second click leaves it');
+  wants('restart-0'); tap(9); assert.equal(shows('pause-0'), 'Y'); assert.equal(told(), 'Pause is now Y.'); assert.ok(a.get('modal.open')); wants('brake-1'); tap(7); assert.match(told(), /^Right trigger is the only button for Gas\./);
+  // Another stick, with the other axis moving along a little.
+  wants('left-0'); c.axes[3] = .35; push(2, -.9); push(3, 0); push(2, 0); assert.equal(shows('left-0'), 'Right stick ←'); wants('right-0'); push(2, .9); push(2, 0); assert.equal(shows('right-0'), 'Right stick →'); assert.equal(says('slide-0'), 'Space'); a.dom['#dismiss'].onclick();
+  a = await launch(); plug(c);
+  practise(); frame(); push(0, .9); assert.ok(x() === 0, 'the left stick is free now'); push(0, 0); push(2, .525); assert.equal(x(), .5); push(2, 0); assert.equal(a.dom['#cap-steer'].textContent, 'Right stick'); hit(2); assert.equal(slides(), true); off(2); press('Escape'); a.dom['#dismiss'].onclick();
+  a.dom['#options'].onclick(); a.dom['#device-pad'].onclick(); a.dom['#reset-keys'].onclick(); assert.equal(shows('left-0'), 'Left stick ←'); assert.equal(shows('slide-0'), 'A'); a.dom['#dismiss'].onclick();
+  // Two controllers: the one that is used counts. The names go by the brand.
+  const other = padOf('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 1); plug(c, other); practise(); frame(); push(0, -1, other); assert.equal(x(), -1); assert.equal(a.dom['#cap-slide'].textContent, 'Cross'); push(0, 0, other); push(0, 1); assert.equal(x(), 1); assert.equal(a.dom['#cap-slide'].textContent, 'A'); push(0, 0);
+  // A wheel whose pedals rest at the far end presses nothing, and a cross that rests beyond 1 is nothing either.
+  const wheel2 = padOf('Racing Wheel', 2, ''); wheel2.axes = [0, -1, 3.28]; plug(wheel2); frame(); frame(); assert.equal(state(), 'grid'); assert.ok(x() === 0); push(0, .4, wheel2); assert.equal(x(), .35); assert.equal(a.dom['#cap-steer'].textContent, 'Axis 1');
+  // Losing it pauses a lap.
+  plug(c); frame(); hit(7); a.advance(3); assert.equal(state(), 'driving'); a.lost({gamepad: c}); assert.equal(state(), 'paused'); a.dom['#quit'].onclick(); a.dom['#dismiss'].onclick(); off(7);
+  for (const bad of [7, {...binds.PAD.usual(), gas: ['KeyW', null]}, {...binds.PAD.usual(), gas: ['b0', null]}]) assert.deepEqual(binds.readKeys(bad, binds.PAD), binds.PAD.usual());
+  saved.delete('apex.pad'); saved.delete('apex.keys'); a = await launch();
   // The restart button does what R does.
   practise(); assert.equal(a.dom['#retry'].hidden, false); a.dom['#retry'].onclick(); assert.equal(a.get('state'), 'grid');
   a.key('KeyW'); a.advance(3); assert.equal(a.get('state'), 'driving'); a.dom['#retry'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('run.time'), 0);
@@ -530,7 +593,7 @@ a = await arrive({id: 'kitchen', ms: 60000, by: 'Tess T'}); assert.ok(a.get('mod
 a.dom['#accept'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('mode'), 'kitchen'); assert.equal(a.get('preview'), false); assert.match(a.dom['#best'].innerHTML, /Tess T <b>1:00\.000/);
 // The results say how it went, and a friend can be challenged from there with the player's own best.
 drive(a); assert.equal(a.get('state'), 'finished'); assert.match(html(), /You beat Tess T by \d+\.\d{3} s\./); const mine = a.get('readGhost().ms');
-a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LINKS + '/kitchen?by=' + a.get('player.name') + '&beat=' + mine);
+a.dom['#dare'].onclick(); await settle(); assert.equal(clipboard, online.LINKS + '/kitchen?by=' + a.get('player.name') + '&car=comet&beat=' + mine);
 // A slower lap still sends the best one. Other tracks have nothing to do with the challenge.
 a.key('KeyR'); drive(a, 3.1); assert.ok(a.get('run.time') * 1000 > mine); a.dom['#dare'].onclick(); await settle(); assert.ok(clipboard.endsWith('beat=' + mine));
 a.dom['#dismiss'].onclick(); practise(); assert.doesNotMatch(a.dom['#best'].innerHTML, /Tess T/); a.key('Escape');
@@ -545,7 +608,7 @@ for (const lap of [{id: 'cellar', ms: 1000}, {id: 'kitchen', ms: -5}, {id: 99999
 {
   const old = saved; saved = new Map(); a = await arrive({id: 'kitchen', ms: 1000, by: 'Una'}); assert.match(html(), /Una challenges you/); a.dom['#dismiss'].onclick(); assert.ok(asks());
   saved = new Map(); a = await arrive({id: 'kitchen', ms: 1000, by: 'Una'}); a.dom['#accept'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(a.get('modal.open'), false);
-  drive(a); a.dom['#dare'].onclick(); await settle(); assert.match(clipboard, /\/kitchen\?beat=\d+$/, 'no name, no by'); saved = old;
+  drive(a); a.dom['#dare'].onclick(); await settle(); assert.match(clipboard, /\/kitchen\?car=comet&beat=\d+$/, 'no name, no by'); saved = old;
 }
 // A month on, the past tracks have a page of twelve days at a time, newest first, and goes back to the first day and no further.
 now += 30 * 86400000; a = await launch(); a.dom['#past'].onclick();
@@ -717,4 +780,4 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   saved.set('apex.garage', JSON.stringify({ride: 'cuneo.own.own.own.crown.own', looks: {nope: 'x', beetle: 7}, won: {medals: 'many', golds: 'all'}})); a = await launch(); assert.equal(a.get('garage.ride'), garage.START); assert.equal(a.get('lookFor("beetle")'), own('beetle'));
   a.dom['#cars'].onclick(); assert.equal(a.get('game.course===undefined||game.course===course'), true); a.dom['#dismiss'].onclick();
 }
-console.log('Passed the first visit, all six maps and their pages, launch windows, the five minutes of the daily, practice, pause, finish, ghosts, replays, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, music, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, past tracks, landscape on phones, the steering pad, steering by dragging, the sensitivity and height of the touch controls, the restart button, the cars and their parts, and multiplayer rooms.');
+console.log('Passed the first visit, all six maps and their pages, launch windows, the five minutes of the daily, practice, pause, finish, ghosts, replays, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, music, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, past tracks, landscape on phones, the steering pad, steering by dragging, the keys and the controller, the sensitivity and height of the touch controls, the keys, the restart button, the cars and their parts, and multiplayer rooms.');

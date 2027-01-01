@@ -88,9 +88,9 @@
 <div id="charge" hidden><i></i><i></i><i></i></div>
 <div id="tags" aria-hidden="true"></div>
 <div id="floats" aria-hidden="true"></div>
-<div id="keys"><span><b>← →</b> Steer</span><span><b>↑</b> Gas</span><span><b>↓</b> Brake</span><span><b>Space</b> Hold to drift</span><span id="retryKey"><b>R</b> Restart</span></div>
+<div id="keys"><span><b id="cap-steer">← →</b> Steer</span><span><b id="cap-gas">↑</b> Gas</span><span><b id="cap-brake">↓</b> Brake</span><span><b id="cap-slide">Space</b> Hold to drift</span><span id="retryKey"><b id="cap-restart">R</b> Restart</span></div>
 <div id="reel"><button id="replay-hold"><b>Space</b><span>Pause</span></button><button id="replay-rewind"><b>R</b><span>From the start</span></button><button id="replay-leave"><b>Esc</b><span>Close</span></button><button class="eye" id="eye-prev"><b>←</b><span>Previous car</span></button><button class="eye" id="eye-next"><b>→</b><span>Next car</span></button><button class="eye" id="eye-leave"><b>Esc</b><span>Scores</span></button></div>
-<div id="touch"><div id="steer"><button data-key="ArrowLeft" aria-label="Steer left">◀</button><button data-key="ArrowRight" aria-label="Steer right">▶</button></div><div><button data-key="ArrowDown">Brake</button><button data-key="Space">Drift</button></div><div id="thumb" aria-hidden="true"><i></i><span>Drag to steer</span></div></div>
+<div id="touch"><div id="steer"><button data-key="left" aria-label="Steer left">◀</button><button data-key="right" aria-label="Steer right">▶</button></div><div><button data-key="brake">Brake</button><button data-key="slide">Drift</button></div><div id="thumb" aria-hidden="true"><i></i><span>Drag to steer</span></div></div>
 </div>
 <dialog id="dialog"><button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button><div id="content"></div></dialog>
 <div role="status" id="toast" popover="manual" hidden></div>
