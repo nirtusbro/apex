@@ -25,13 +25,13 @@ const laps = new Map();
 function* search(c) { if (!laps.has(c.day)) laps.set(c.day, yield* bot.search(c, {tries: 24})); return laps.get(c.day); }
 const settle = () => new Promise(r => setImmediate(r));
 async function launch(more = {}) {
-  const dom = {}, events = {}, timers = [];
+  const dom = {}, events = {}, heard = {}, timers = [];
   function element() { return {style: {setProperty(k, v) { this[k] = v; }},
     // The map is 160 wide at its usual size, and the stylesheet stops it at 368.
     getBoundingClientRect: () => ({left: 0, width: Math.min(368, 160 * (dom['#route']?.style['--map'] ?? 1))}), classList: {add() {}, remove() {}}, dataset: {}, children: [], offsetWidth: 0,
     setAttribute(k, v) { this[k] = v; }, append(item) { this.children.push(item); }, remove() {}, focus() {}, querySelector: () => null,
     showModal() { this.open = true; }, close() { this.open = false; }, scrollWidth: 510}; }
-  const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {}};
+  const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener: (k, f) => heard[k] = f};
   const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); this.fov = o.fov; this.racing = o.racing; this.shaky = o.shaky; }, event() {}, reset() {}, show(c) { this.course = c; }, detail(sharp) { this.sharp = sharp; }, project: () => [0, 0]};
   let frame, t = 0;
   const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...replay, ...online, ...challenge, ...lobby, ...race, Party, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
@@ -44,7 +44,7 @@ async function launch(more = {}) {
   const pump = (wait = 8) => { for (let i = 0; i < 9000 && timers.length; i++) { t += wait; timers.shift()(); } };
   pump();   // medal search
   const get = expr => vm.runInContext(expr, context);
-  return {dom, get, pump, key: (code, extra) => events.keydown({code, preventDefault() {}, ...extra}), up: code => events.keyup({code}),
+  return {dom, heard, get, pump, key: (code, extra) => events.keydown({code, preventDefault() {}, ...extra}), up: code => events.keyup({code}),
     advance(seconds, dt = 1 / 60, each) { for (let i = 0; i < Math.round(seconds / dt); i++) { each?.(); frame(t += dt * 1000); } }};
 }
 // Wait for the leaderboard server to answer.
@@ -462,6 +462,15 @@ a.dom['#stop'].onclick(); a.dom['#others'].onclick(); assert.equal(await calls()
 practise(); assert.equal(await calls(), 'full,landscape'); a.key('KeyW'); a.advance(2.5); a.dom['#stop'].onclick(); a.dom['#quit'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(await calls(), 'exit');
 // The start button always leads to a race now, ranked or free play, so it turns the phone as well.
 a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(await calls(), 'full,landscape'); a.key('Escape'); assert.equal(a.get('state'), 'home'); assert.equal(await calls(), 'exit');
+// An iPhone zooms in on a quick tap and a hold. In a race no touch on the controls or the track gets that far, and the other buttons still get their click.
+{
+  let driving = true;
+  const page = a.get('document.body.classList'); page.contains = c => c === 'driving' && driving;
+  const stopped = (...inside) => { let hit = false; a.heard.touchstart({target: {closest: s => s.split(',').some(x => inside.includes(x)) || null}, preventDefault() { hit = true; }}); return hit; };
+  assert.ok(stopped('#touch', 'button'), 'Drift, Brake and the arrows'); assert.ok(stopped('#touch'), 'between the controls'); assert.ok(stopped(), 'the track');
+  assert.ok(!stopped('button'), 'Pause still works'); assert.ok(!stopped('dialog'), 'so do menus');
+  driving = false; assert.ok(!stopped(), 'the title screen is left alone'); delete page.contains;
+}
 // The arrows on screen are one pad: slide between them, press beside them, and the newest finger wins.
 {
   const pad = a.dom['#steer'], arrow = key => ({dataset: {key}, classList: {toggle(c, on) { this[c] = on; }}}), at = (pointerId, clientX) => ({pointerId, clientX, preventDefault() {}});
