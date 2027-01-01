@@ -1442,7 +1442,7 @@ function settings(tab='display'){
       tip('<span class="marks"><i></i><i></i><i></i></span>','Clip the '+apex.many,'Each one marks an apex and speeds you up a little. Stay out of the '+daily.setting.slow+', which slows you down.')+
       '<p class="quiet">There is a new daily track every day, with five minutes of ranked time. The clock only runs while you drive, and your best lap counts. Maps are always open.</p>'),()=>{
     preview=false;if(home)document.body.classList.remove('preview','driving');fit();
-  },'side set');
+  },'side settings');
   bindControls();
   for(const id of Object.keys(TABS))$('#to-'+id).onclick=()=>{for(const k of Object.keys(TABS)){$('#set-'+k).hidden=k!==id;$('#to-'+k).setAttribute('aria-pressed',k===id)}};
   // Drawn again, with whatever is to happen when it closes as it was.

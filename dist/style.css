@@ -209,7 +209,8 @@ body:has(dialog[open])>:is(header,#home,#route,#race,#shade){visibility:hidden}
 /* The mini-map shows while its size changes. It cannot be dragged from behind a dialog, so the corner goes. */
 body:has(dialog[open] #fov)>#route{visibility:visible}body:has(dialog[open] #fov) #resize{display:none}
 dialog{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:#fff;overflow:hidden}
-dialog[open]{display:flex}
+/* Closed, it stays away whatever its class says. */
+dialog[open]{display:flex}dialog:not([open]){display:none!important}
 dialog::backdrop{background:none}
 #content{flex:1;min-width:0;overflow:hidden auto;overscroll-behavior:contain}
 #content,#board,.list,.mine,.rows,.scroll{scrollbar-width:thin;scrollbar-color:#ffffff59 transparent}
@@ -346,7 +347,6 @@ td.who{overflow:hidden;text-overflow:ellipsis}.who :is(.disc,.swatch){margin-rig
 .side #content{flex:none;width:calc(var(--pad) + 27.5rem);padding:3.6rem 0 2.25rem var(--pad);display:flex;flex-direction:column}
 .side>#dismiss{left:calc(var(--pad) + 25.25rem);top:3.75rem}
 .side h2{margin-bottom:1.5rem}.side .tabs{flex:none;border-bottom:1px solid var(--edging);margin-bottom:.35rem}.side section>.link{margin-top:.75rem}.side section .quiet{padding:.9rem 0}
-.side.set{min-height:0;border:0;font-weight:500;gap:0;justify-content:flex-start;align-items:stretch}
 .touch-only{display:none}
 .stop{--x:41.25rem}.stop #content{width:calc(var(--pad) + 23.125rem);padding-top:min(8.25rem,16dvh)}.stop h2{font-size:5.5rem}
 .stop .primary{margin:1.75rem 0 1.25rem}.stop .sub{min-height:2.4rem}
@@ -483,7 +483,7 @@ body:not(.driving) #route{left:var(--pad);right:var(--pad);bottom:calc(var(--foo
 
 .side #content{position:absolute;inset:calc(var(--y) + .4rem) 0 0;width:auto!important;padding:1.1rem var(--pad) max(1.5rem,env(safe-area-inset-bottom))!important}
 .side>#dismiss{left:auto;right:.6rem;top:calc(var(--y) + 1.35rem)}.side h2{font-size:3rem!important;margin-bottom:1rem}.side .tabs{gap:1.1rem}.side .tabs button{font-size:1rem}
-.side.set{--y:16.5rem}.word #content{justify-content:flex-start}.word h2{font-size:2.6rem!important;margin:0}.stop .primary{margin:1.1rem 0 .6rem}.numbers{gap:1rem 2rem}
+.side.settings{--y:16.5rem}.word #content{justify-content:flex-start}.word h2{font-size:2.6rem!important;margin:0}.stop .primary{margin:1.1rem 0 .6rem}.numbers{gap:1rem 2rem}
 body:has(dialog[open] #fov)>#route{left:auto;right:.9rem;bottom:auto;top:max(.9rem,env(safe-area-inset-top))}
 
 .result{width:100vw;height:100dvh;max-width:none;border-radius:0;--foot:6rem}.result::before{background:var(--glass)}.result::after{content:none}
