@@ -141,6 +141,8 @@ Driving a tape takes about 20 ms of CPU for a 40 second lap. The Workers free pl
 
 The server carries its own copy of the tracks and the physics. After changing either, deploy the server and publish the game together. A board belongs to a map's `seed` and to `RULES` in `dist/js/replay.js`, so a changed track or driving model starts a fresh board. The daily boards are `daily` and `free`, with the UTC day as the seed. A game that disagrees with the server about either is told to reload. Raise `RULES` whenever the driving model changes. `node test.mjs` fails until that is done.
 
+The server keeps the tape of every lap on a map's board. A daily board keeps them all for a week after its day, and after that only those of its top 20: a nightly job drops the rest, which are nearly all of what the database holds. Times, names and ranks stay. How many drivers a board has and where one of them stands comes from the `tallies` table, which the database keeps up to date by itself, so opening a board reads about a hundred rows and not every lap on it. The free plan allows 5 million a day.
+
 Browsers may differ in the last digit of their arithmetic. The server allows for a lap that ends a few ticks apart, but this has only been tried in Chrome so far.
 
 ## Rooms

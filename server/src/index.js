@@ -22,6 +22,7 @@ export {Room} from './room.js';
 import {readChallenge, challengeLink} from '../../dist/js/challenge.js';
 
 const TOP = 20, MOST = 400000, GLANCE = 12, DOORS = 40;   // rows on a board, the most characters in a post, the most boards in one glance, the most rooms in the list
+const KEEP = 7, NIGHTS = 7;   // for how many days after its own a daily board keeps every tape, and how many nights get to drop them
 const RANKED = 'daily', FREE = 'free', LATE = 10 * 60000;
 const ofDay = map => map === RANKED || map === FREE;
 // A day's track takes laps on that day, and for a few minutes more: a lap begun before midnight UTC ends after it.
@@ -69,12 +70,15 @@ const enrol = (db, id, name) => db.prepare('INSERT INTO players (id, name, joine
   .bind(id, name ?? refuse(400, 'Names are 2 to 16 letters, digits or spaces'), Date.now()).run();
 
 // Laps set earlier come first among equal times.
+// How many laps there are, and how many are faster, comes from `tallies`, which counts them by the half second. Only the laps in the same half second
+// as the player's own are looked at one by one. So a board costs about the same to read however many drivers are on it.
 const asked = (db, board, me, rows) => [
   db.prepare('SELECT l.player, p.name, l.ms FROM laps l JOIN players p ON p.id = l.player WHERE l.board = ? ORDER BY l.ms, l.at LIMIT ?').bind(board, rows),
-  db.prepare('SELECT COUNT(*) AS n FROM laps WHERE board = ?').bind(board),
-  db.prepare('SELECT l.ms, 1 + (SELECT COUNT(*) FROM laps o WHERE o.board = l.board AND (o.ms < l.ms OR o.ms = l.ms AND o.at < l.at)) AS rank FROM laps l WHERE l.board = ? AND l.player = ?').bind(board, me),
+  db.prepare('SELECT n FROM tallies WHERE board = ? AND slot = -1').bind(board),
+  db.prepare('SELECT l.ms, 1 + COALESCE((SELECT SUM(n) FROM tallies WHERE board = l.board AND slot >= 0 AND slot < l.ms / 500), 0) ' +
+    '+ (SELECT COUNT(*) FROM laps o WHERE o.board = l.board AND o.ms >= l.ms / 500 * 500 AND (o.ms, o.at) < (l.ms, l.at)) AS rank FROM laps l WHERE l.board = ? AND l.player = ?').bind(board, me),
 ];
-const answered = ([top, total, mine], me) => ({total: total.results[0].n, top: top.results.map((r, i) => ({rank: i + 1, name: r.name, ms: r.ms, you: r.player === me})), me: mine.results[0] ?? null});
+const answered = ([top, total, mine], me) => ({total: total.results[0]?.n ?? 0, top: top.results.map((r, i) => ({rank: i + 1, name: r.name, ms: r.ms, you: r.player === me})), me: mine.results[0] ?? null});
 const standing = async (db, board, me) => answered(await db.batch(asked(db, board, me, TOP)), me);
 // Several boards at once, with only the record of each.
 async function glance(db, boards, me) {
@@ -114,6 +118,17 @@ async function postLap(request, env) {
     improved = time < olds[0];
   }
   return json({id, improved, ...await standing(db, board, id)});
+}
+
+// The tape of a lap is nearly all the room it takes, and only matters while someone may want to look into the lap. So a week after a day is over,
+// its boards keep the tapes of the laps at the top and drop the rest. The times, names and ranks stay, and the boards of the maps keep every tape.
+// Each night goes over the last few days that are due, in case a night was missed.
+async function tidy(db) {
+  const due = dayKey(Date.now()) - 1 - KEEP, days = Array.from({length: NIGHTS}, (_, i) => due - i);
+  // '0' comes right after '/', so this is every board of the day, whatever its rules.
+  const found = await db.batch(days.flatMap(day => [RANKED, FREE].map(map => db.prepare('SELECT board FROM tallies WHERE board >= ? AND board < ? AND slot = -1').bind(map + '/' + day + '/', map + '/' + day + '0'))));
+  const boards = found.flatMap(f => f.results.map(r => r.board));
+  if (boards.length) await db.batch(boards.map(b => db.prepare("UPDATE laps SET log = '' WHERE board = ? AND log <> '' AND player NOT IN (SELECT player FROM laps WHERE board = ? ORDER BY ms, at LIMIT ?)").bind(b, b, TOP)));
 }
 
 // Challenge links began here, and are now a site of their own in links/. The old ones are sent on.
@@ -184,4 +199,6 @@ export default {
       return json({error: 'The leaderboard tripped over. Try again.'}, 500);
     }
   },
+  // Every night: see `triggers` in wrangler.jsonc.
+  async scheduled(event, env) { await tidy(env.DB); },
 };

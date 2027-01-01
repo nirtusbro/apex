@@ -21,6 +21,8 @@
     // "off": the browser's time is taken as it is. For trying things out on the free plan only.
     "VERIFY": "off",
   },
+  // Drops old tapes every night, an hour after the day's boards close: see `tidy` in src/index.js. In UTC.
+  "triggers": { "crons": ["10 1 * * *"] },
   // Each address may post 20 times a minute.
   "ratelimits": [
     {

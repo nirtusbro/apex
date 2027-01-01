@@ -1,5 +1,6 @@
 // Runs the Worker in Node against a real SQLite database. No Cloudflare account, no network.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {database} from './d1.mjs';
 import worker from './src/index.js';
 import {mapPack} from '../dist/js/maps.js';
@@ -152,7 +153,43 @@ clock = today * 86400000 + 43200000;
 const daily = seed => call('/v1/laps', {map: 'daily', seed, rules: RULES, key: keys.cy, name: 'cy', ...brisk}, trusting);
 assert.equal((await daily(today - 1)).status, 410); assert.equal((await daily(today)).improved, true);
 assert.deepEqual(trusting.DB.raw.prepare('SELECT board FROM laps WHERE board LIKE ? ORDER BY board').all('%/' + today + '/%').map(l => l.board), ['daily', 'free'].map(b => b + '/' + today + '/' + RULES));
+// The tapes of a day go a week after it, at night, but for the top 20 of each board. The boards stay as they ended.
+{
+  const db = env.DB.raw, board = 'daily/' + today + '/' + RULES, tapes = (b = board) => db.prepare("SELECT COUNT(*) AS n FROM laps WHERE board = ? AND log <> ''").get(b).n;
+  for (let i = 0; i < 30; i++) {
+    db.prepare('INSERT INTO players (id, name, joined) VALUES (?, ?, 0)').run('filler' + i, 'filler');
+    for (const b of [board, 'daily/' + (today + 1) + '/' + RULES, 'bathroom/' + bathroom.day + '/' + RULES]) db.prepare("INSERT INTO laps VALUES (?, ?, ?, '', 0, '{}', ?)").run(b, 'filler' + i, 90000 + i % 7, i);
+  }
+  const night = async day => { clock = day * 86400000 + 4200000; await worker.scheduled({}, env); }, maps = tapes('bathroom/' + bathroom.day + '/' + RULES), stood = JSON.stringify(await boardOf(ranked, ada));
+  await night(today + 7); assert.equal(tapes(), 33, 'a week has not gone by yet');
+  await night(today + 8); assert.equal(tapes(), 20); assert.equal(tapes('daily/' + (today + 1) + '/' + RULES), 30); assert.equal(tapes('bathroom/' + bathroom.day + '/' + RULES), maps, 'the maps keep theirs');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM (SELECT log FROM laps WHERE board = ? ORDER BY ms, at LIMIT 20) WHERE log <> ''").get(board).n, 20, 'the top 20 keep theirs');
+  assert.equal(JSON.stringify(await boardOf(ranked, ada)), stood); assert.equal((await boardOf(ranked, 'filler0')).total, 33);
+  await night(today + 11); assert.equal(tapes('daily/' + (today + 1) + '/' + RULES), 20, 'a missed night is made up for');
+  await night(today + 400); assert.equal(tapes(), 20);
+}
 Date.now = real;
+
+// The counts in `tallies` give the same totals and ranks as looking at every lap, whatever happens to the laps, ties included.
+{
+  const fresh = {DB: database(), VERIFY: 'off'}, db = fresh.DB.raw, hex = i => i.toString(16).padStart(32, '0'), dice = n => Math.floor(Math.random() * n);
+  for (let i = 0; i < 400; i++) db.prepare("INSERT INTO players VALUES (?, 'someone', 0)").run(hex(i));
+  const put = db.prepare("INSERT INTO laps VALUES ('attic/1/1', ?, ?, '', 0, '', ?) ON CONFLICT (board, player) DO UPDATE SET ms = excluded.ms, at = excluded.at WHERE excluded.ms < laps.ms");
+  for (let at = 1; at <= 1500; at++) {
+    put.run(hex(dice(400)), 20000 + dice(300) * 10, at);
+    if (at % 50 === 0) db.prepare('DELETE FROM laps WHERE player = ?').run(hex(dice(400)));
+  }
+  const order = db.prepare('SELECT player, ms FROM laps ORDER BY ms, at').all(); assert.ok(order.length > 300);
+  for (const [i, {player, ms}] of order.entries()) {
+    const r = await call('/v1/boards/attic?seed=1&rules=1&me=' + player, null, fresh);
+    assert.equal(r.total, order.length); assert.deepEqual(r.me, {ms, rank: i + 1});
+  }
+  // Counting the laps that were there before the table, as the migration does, comes to the same.
+  const kept = () => db.prepare('SELECT * FROM tallies WHERE n > 0 ORDER BY board, slot').all(), before = kept();
+  const sql = readFileSync(new URL('./migrations/0003_tallies.sql', import.meta.url), 'utf8');
+  db.exec('DROP TRIGGER laps_added; DROP TRIGGER laps_improved; DROP TRIGGER laps_removed; DROP TABLE tallies'); db.exec(sql);
+  assert.deepEqual(kept(), before);
+}
 
 // Challenge links used to lead here. They are sent on to where they are now.
 const sent = async path => { const reply = await worker.fetch(new Request('https://api.test' + path), {}); assert.equal(reply.status, 302, path); return reply.headers.get('location'); };
@@ -160,4 +197,4 @@ assert.equal(await sent('/c/kitchen?by=Tess+T&beat=26913'), LINKS + '/kitchen?by
 
 r = await call('/');
 assert.deepEqual([r.rules, r.checks], [RULES, true]);
-console.log('Passed boards, ranks, ties, records at a glance, server timing, refused tapes, outdated games, names, rate limit, unchecked mode, the daily boards and old challenge links. Laps: ' + laps.map((l, i) => pack[i].name + ' ' + (l.ms / 1000).toFixed(1) + ' s, ' + l.log.steps.length / 4 + ' steps').join('; ') + '.');
+console.log('Passed boards, ranks, ties, records at a glance, server timing, refused tapes, outdated games, names, rate limit, unchecked mode, the daily boards, old tapes, counted ranks and old challenge links. Laps: ' + laps.map((l, i) => pack[i].name + ' ' + (l.ms / 1000).toFixed(1) + ' s, ' + l.log.steps.length / 4 + ' steps').join('; ') + '.');
