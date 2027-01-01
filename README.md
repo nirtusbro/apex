@@ -1,20 +1,22 @@
 # Apex Drifters
 
-Wind-up toy car racing around the house: a daily time trial, and a map pack that is always open. Each day's track is laid out somewhere different around the house: bathroom floor, kitchen floor, dining table, study desk, playroom carpet, garage workbench or garden patio. All seven come up every seven days, in a shuffled order. Track and place are both generated from the date.
+Wind-up toy car racing around the house: a daily time trial, six maps that are always open, and live races against others. Each day's track is laid out somewhere different around the house: bathroom floor, kitchen floor, dining table, study desk, playroom carpet, garage workbench or garden patio. All seven come up every seven days, in a shuffled order. Track and place are both generated from the date.
 
 It is built on [mrdoob/Starter-Kit-Racing](https://github.com/mrdoob/Starter-Kit-Racing), version 40942fb. It uses the kit's vehicle rig, skid marks and collision audio, and an overhead three-quarter camera like the kit's. Driving is a fixed-step version of the kit's sliding truck, so ghosts and medal times are repeatable.
 
 ## Play
 
+The menus have three sections: **Daily**, **Maps** and **Multiplayer**. Every track has one page, with your best, the medals, the leaderboard and the way into a race.
+
 The included standalone HTML runs offline in a current desktop browser with WebGL 2 enabled. To play the same challenge with friends, send everyone the same HTML or host the static files together. Everyone gets the same track for that UTC date.
 
-You get five minutes on the day's track, and your fastest lap in that time is your result. The clock runs only while you are driving a lap: waiting on the grid, the start lights and the pause menu cost nothing. Drive as many laps as fit, and press R to start one again. A lap begun before the clock runs out can be finished and still counts. It is then the last, with no restart. Closing the tab or refreshing loses the lap being driven and the time it had used, nothing more. The results can end the session early, which gives up the time that is left.
+You get five minutes on the day's track, and your fastest lap in that time is your result. The clock runs only while you are driving a lap: waiting on the grid, the start lights and the pause menu cost nothing. Drive as many laps as fit, and press R to start one again. A lap begun before the clock runs out can be finished and still counts. It is then the last, with no restart. Closing the tab or refreshing loses the lap being driven and the time it had used, nothing more. The page of the track can end the session early, which gives up the time that is left.
 
-Once the five minutes are used, the day's track opens for **free play**: as many laps as you like until the next track arrives at midnight UTC, with R to restart. You race your best lap of the day and the same medal times. Laps in free play never change your result or what Share result copies.
+Once the five minutes are used, the day's track opens for **practice**: as many laps as you like until the next track arrives at midnight UTC, with R to restart. You race your best lap of the day and the same medal times. Practice laps never change your result or what Share copies.
 
-**The archive** has every daily track since the first, newest first. The days are numbered from the launch: Daily #1 was 28 December 2026. A past day shows your five minutes on it and both leaderboards as they ended, and its track is there to drive again as often as you like, with its own medals. Your fastest lap on it is kept and races you as a ghost, starting from the best lap you drove on the day itself. Nothing driven in the archive changes the result of that day or goes on its leaderboards. The browser keeps the ghosts of the last eight past days you set a time on, and only the time for the rest.
+**Past tracks** has every daily track since the first, newest first. The days are numbered from the launch: Daily #1 was 28 December 2026. A past day shows your best on it and both leaderboards as they ended, and its track is there to drive again as often as you like, with its own medals. Your fastest lap on it is kept and races you as a ghost, starting from the best lap you drove on the day itself. Nothing driven there changes the result of that day or goes on its leaderboards. The browser keeps the ghosts of the last eight past days you set a time on, and only the time for the rest.
 
-**The map pack** has six maps that never change, one for each room. Drive them as often as you like. Your best lap on each is kept and races you as a ghost, and each has its own medals.
+**Maps** has six tracks that never change, one for each room. The list shows who is first on each and where you stand. Drive them as often as you like. Your best lap on each is kept and races you as a ghost, and each has its own medals.
 
 | Map | What it is about |
 | --- | --- |
@@ -25,9 +27,9 @@ Once the five minutes are used, the day's track opens for **free play**: as many
 | Bedroom | Lights out. A fast slalom by headlight and fairy lights. |
 | Attic | The long one, nearly twice a typical daily track. It used to be the practice track, and laps set then still count. |
 
-**Watch your best lap** plays your fastest lap on a track again. It is in the results of a lap, above each board under Leaderboards, and as Watch it on a past day in the archive. Space holds it, R starts it again and Esc closes it, or use the buttons at the bottom. A lap saved since replays were added is driven again from its tape, so its boosts, slides and knocks are all there. An older best lap is shown from its ghost, which only recorded where the car was, so boosts and wall hits are missing. Nothing in a replay is saved or sent.
+**Watch your best lap** plays your fastest lap on a track again. It is in the results of a lap and on the page of each track. Space holds it, R starts it again and Esc closes it, or use the buttons at the bottom. A lap saved since replays were added is driven again from its tape, so its boosts, slides and knocks are all there. An older best lap is shown from its ghost, which only recorded where the car was, so boosts and wall hits are missing. Nothing in a replay is saved or sent.
 
-**Rooms** are for racing others live, two to six at a time. Whoever makes a room picks the mode, the maps and the rules. The Rooms page lists every room with someone in it, and anyone can join from there. The link or the five letters of a room work too. The maps are driven one after another, with points for each place, and whoever came last starts the next one at the front. The next map starts by itself ten seconds after everyone is done. The host can start it sooner, or end the series there.
+**Multiplayer** is for racing others live, two to six at a time. Whoever creates a room picks the mode, the maps and the rules. The page lists every room with someone in it, and anyone can join from there. The link or the five letters of a room work too. The maps are driven one after another, with points for each place, and whoever came last starts the next one at the front. The next map starts by itself ten seconds after everyone is done. The host can start it sooner, or end the series there.
 
 | Mode | Who wins |
 | --- | --- |
@@ -36,11 +38,11 @@ Once the five minutes are used, the day's track opens for **free play**: as many
 | Knockout | The last one left. Whoever finishes a lap last is out, every lap, and can watch the rest. |
 | Drift contest | The most points for sliding in one to five minutes. Fast and long slides score more, and hitting a wall loses the one in progress. |
 
-A room can have a password. The host sets it when making the room, or later in the lobby, and can take it off again. The room is still in the list, marked as having one. The invite link does not contain it. Whoever already has a seat stays in.
+A room can have a password. The host sets it in the lobby, and can take it off again. The room is still in the list, marked as having one. The invite link does not contain it. Whoever already has a seat stays in.
 
 | Setting | What it does |
 | --- | --- |
-| Maps | Any of the map pack, in the order picked, or shuffled |
+| Maps | Any of the six, in the order picked, or shuffled |
 | Laps | One to five, in a race |
 | Minutes | One to five, in a time attack or a drift contest |
 | Most drivers | Two to six |
@@ -51,7 +53,7 @@ A room can have a password. The host sets it when making the room, or later in t
 
 Whoever is knocked out watches the others through the racing camera, starting with the leader. ← and → switch cars, and Esc goes to the scores, or use the buttons at the bottom. When the car being watched is knocked out, the camera moves on to the leader.
 
-A race in a room does not pause, and laps there count on no leaderboard. In a race, once someone has finished, the others get 40% of the winner's time to finish too, and at least 20 seconds. Nobody can hold up a race in any mode: a car that gets less than 1.8 m further round the track in 15 seconds is out, whether it is parked, crawling or going the wrong way. The screen counts down the last eight seconds. Whoever is taken out like that sits out the maps that follow as well, until they press a key or tap. Laps and points from before still count in a time attack or a drift contest. A reload or a dropped connection leads back to the same seat. Today's track is not in the list, because it would be practice for the five minutes.
+A race in a room does not pause, and laps there count on no leaderboard. In a race, once someone has finished, the others get 40% of the winner's time to finish too, and at least 20 seconds. Nobody can hold up a race in any mode: a car that gets less than 1.8 m further round the track in 15 seconds is out, whether it is parked, crawling or going the wrong way. The screen counts down the last eight seconds. Whoever is taken out like that sits out the maps that follow as well, until they press a key or tap. Laps and points from before still count in a time attack or a drift contest. A reload or a dropped connection leads back to the same seat. Today's track is not in the list, because racing on it would be a rehearsal for the five minutes.
 
 | Action | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
@@ -75,19 +77,21 @@ Where the time is:
 
 The place never affects the handling.
 
-**Settings** has these controls, which are in the pause menu too. The browser remembers them, and none of them changes the driving or the medal times.
+**Settings** has three tabs, and opens from the pause menu too: sound and display, the controls, and how to play. The browser remembers what you set, and none of it changes the driving or the medal times. Reset to defaults does one tab at a time.
 
 - **Volume.** All the way down is the same as the mute button. Letting go of the slider plays a sound at the new volume.
 - **Music.** How loud the music is next to the rest, with 60% as the default. All the way down turns it off. It is jungle, with three tunes, and the place decides which one plays. The menus have it without the breaks.
-- **Map size.** 100% is the default. How large it can get depends on the screen. You can also drag the top left corner of the course map at any time, or double-click the corner to reset it.
+- **Mini-map size.** 100% is the default. How large it can get depends on the screen. You can also drag the top left corner of the course map at any time, or double-click the corner to reset it.
 - **Field of view.** 30° to 60°, with 38° as the default.
-- **Ghost.** Shows or hides your best lap as a car to race. The gap shown at each split is to your best lap, or to the next medal until you have one.
+- **Ghost of your best lap.** Shows or hides your best lap as a car to race. The gap shown at each split is to your best lap, or to the next medal until you have one.
 - **Camera shake.** The jolt on hits and landings. It starts off if your device asks for reduced motion.
-- **Graphics.** Smoother draws fewer pixels and coarser shadows, for a phone or laptop that cannot keep up.
-- **Touch steering.** Arrows, which are the default, or Drag. Only shown on touchscreens.
-- **Steering sensitivity.** Arrows and Drag each have their own, both 100% by default. With Drag, 50% to 200%: at 200% the thumb goes half as far for a full turn, and at 50% twice as far. With Arrows, 30% to 100%: lower eases into the turn while the arrow is held, and 100% turns fully at once. Only shown on touchscreens.
-- **Height of the controls.** Moves the touch controls up, by as much as a third of the screen. The menu makes way while you move the slider, so you can see where they go. Only shown on touchscreens.
-- **Steer on the right.** Swaps the sides of the touch buttons. Only shown on screens that have them.
+- **Graphics.** Sharp, or Fast, which draws fewer pixels and coarser shadows, for a phone or laptop that cannot keep up.
+- **Steer with.** Arrows, which are the default, or Drag. Only shown on touchscreens.
+- **Sensitivity.** Arrows and Drag each have their own, both 100% by default. With Drag, 50% to 200%: at 200% the thumb goes half as far for a full turn, and at 50% twice as far. With Arrows, 30% to 100%: lower eases into the turn while the arrow is held, and 100% turns fully at once. Only shown on touchscreens.
+- **Button height.** Moves the touch controls up, by as much as a third of the screen. The menu makes way while you move the slider, so you can see where they go. Only shown on touchscreens.
+- **Steer on the left or right.** Swaps the sides of the touch buttons. Only shown on screens that have them.
+
+**Driver**, at the top right, has your name and your last 30 days.
 
 The hidden Apex medal is about the lap of a strong player. Gold allows 6% more time, silver 20% and bronze 40%. For a daily track that lap is worked out from a bot, which drives the circuit through the same physics while the title screen is open: strong players need about 81% of its time. For the maps it is written down, from the best laps on the leaderboard. The only ghost you race is your own best lap, in cyan.
 
@@ -97,9 +101,9 @@ The game was called Apex Daily until 29 December 2026. The Cloudflare projects, 
 
 Publish the contents of `dist/` at the root of any static HTTPS site. No build step or API key is required. For local development, run `python -m http.server 8080 --directory dist` and open http://localhost:8080. For Vercel, choose the Other preset, no build command and output directory `dist`.
 
-Share result copies your best ranked time of the day and a link to the game. The link carries the UTC day and time in the fragment, so opening it sets a time to beat without altering the visitor’s attempts. On file and loopback URLs the link points to `GAME_URL` in `dist/js/online.js`. If the clipboard is blocked, a selectable text field appears instead.
+Share copies your best ranked time of the day and a link to the game. The link carries the UTC day and time in the fragment, so opening it sets a time to beat without altering the visitor’s attempts. On file and loopback URLs the link points to `GAME_URL` in `dist/js/online.js`. If the clipboard is blocked, a selectable text field appears instead.
 
-**Challenge a friend**, in the results of any lap, copies a link to your best time on that track, such as `https://play.apexdrifters.io/kitchen?by=Tess+T&beat=26913`. Its preview has the time, the track and your name, if you have one, in the text and in the picture. Opening it leads to the game on that track, with your time to beat. It works for the map pack, today's track and the archive. See Challenge links below.
+**Challenge a friend** in the results of any lap, and Share on the page of a map or a past track, copy a link to your best time on that track, such as `https://play.apexdrifters.io/kitchen?by=Tess+T&beat=26913`. Its preview has the time, the track and your name, if you have one, in the text and in the picture. Opening it leads to the game on that track, with your time to beat. It works for the maps, today's track and past tracks. See Challenge links below.
 
 Links to the game show `dist/previews/share.jpg` on social sites. The `og:` tags at the top of `dist/index.html` name it by its full address, so change that along with `GAME_URL` if the game moves.
 
@@ -113,20 +117,20 @@ That page has to be at `https://nirtusbro.github.io/apex-move/`: a public reposi
 
 ## Leaderboards
 
-Each map in the map pack has a leaderboard: every player's fastest lap. The map menu shows the record on each map and where you stand. It needs the server in `server/`, a Cloudflare Worker with a D1 database. Without a server the game plays as it always has.
+Each map has a leaderboard: every player's fastest lap. The list of maps shows who is first on each and where you stand. It needs the server in `server/`, a Cloudflare Worker with a D1 database. Without a server the game plays as it always has.
 
 The daily track has two leaderboards, which start again with each day's track:
 
 | Board | What is on it |
 | --- | --- |
-| Five minutes | Each player's best lap from their five minutes. It is posted as soon as it is driven, and a faster lap takes its place. |
-| All laps | Each player's fastest lap of the day, ranked or in free play. |
+| Ranked laps | Each player's best lap from their five minutes. It is posted as soon as it is driven, and a faster lap takes its place. |
+| All laps | Each player's fastest lap of the day, ranked or in practice. |
 
-A ranked lap goes on both. Both show under the day's results, and Leaderboards at the top of the title screen opens them at any time, with the board of every map beside them. The server takes laps for a day's track on that UTC day, and for ten minutes after for a lap that began before midnight. After that both boards stay as they ended, and the archive shows them. It cannot time the five minutes: that limit is the browser's.
+A ranked lap goes on both. Both are on the page of the daily track, which opens from your place on the title screen. The server takes laps for a day's track on that UTC day, and for ten minutes after for a lap that began before midnight. After that both boards stay as they ended, and Past tracks shows them. It cannot time the five minutes: that limit is the browser's.
 
 The game tapes what the driver does on every physics tick. The server drives that tape through the same `physics.js` and times the lap itself, so a time cannot simply be made up. It can still come from a bot. The time on the board is the server's.
 
-A player is a random key kept in the browser, and a name. The first visit asks for the name, once. Whoever skips that is asked in the results of a lap instead, and until there is one the title screen has a reminder of a daily lap that is not on the boards. Settings changes the name, with Save, Enter or just by leaving the box. Clearing site data makes a new player. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one. A lap on the daily track that did not reach the server is sent the next time the game is opened that day.
+A player is a random key kept in the browser, and a name. The first visit asks for the name, once. Whoever skips that is asked in the results of a lap instead, and until there is one the title screen has a reminder of a daily lap that is not on the boards. Driver, at the top right, changes the name, with Enter or just by leaving the box. Clearing site data makes a new player. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one. A lap on the daily track that did not reach the server is sent the next time the game is opened that day.
 
 To try it, run `npm install` and then `npm run dev` in `server/`. That starts the Worker on http://localhost:8787 with a database on disk. A copy of the game served from localhost finds it there.
 
@@ -151,7 +155,7 @@ Each room is a Durable Object in the same Worker as the leaderboards, in `server
 
 Every browser drives its own car and sends its position 15 times a second. The server passes that on, and starts everyone on the same green light. The grid says who is still loading, and the room waits for them for 20 seconds at most. Only then do the lights come on, and they run through without a pause. In between, the other cars are drawn, and bumped into, where they should be by now. Each browser works out a bump for its own car only, so with a slow connection the two sides can see it a little differently. Results are the browsers' word, checked only against the server's clock.
 
-Every room is public. While someone is in it, a room keeps a row in the `rooms` table of the leaderboard database: its code, the host's name, the mode, the maps and how many are there. `GET /v1/rooms` reads that table, and the Rooms page asks for it every eight seconds, which counts as a request each time. A host cannot remove a driver, so a password is the only way to choose who gets in.
+Every room is public. While someone is in it, a room keeps a row in the `rooms` table of the leaderboard database: its code, the host's name, the mode, the maps and how many are there. `GET /v1/rooms` reads that table, and the Multiplayer page asks for it every eight seconds, which counts as a request each time. A host cannot remove a driver, so a password is the only way to choose who gets in.
 
 In a knockout the server decides who is out, from the lap times the browsers send. It waits a moment before it does, for a photo finish. A driver who gives up, is gone for more than ten seconds or gets nowhere for fifteen is out too. That last rule is `HEADWAY` in `dist/js/lobby.js`, and goes for every mode. The server reads it from the positions it passes on. Of a password the server keeps only a hash, and each guess takes a new connection, of which the server allows a few a minute.
 
@@ -186,18 +190,18 @@ Links to `https://apex-daily.pages.dev`, the address before the domain, go on wo
 
 ## Development
 
-Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the map pack, driving and medal checks, and `node test-flow.mjs` for launch timing, the race lifecycle, free play, the archive and the leaderboards using a simulated DOM. The latter does not render WebGL, and runs the leaderboard server inside the test. `node server/test-rooms.mjs` checks the rooms and the bumps. `node server/test.mjs` checks the server by itself, and `node links/test.mjs` the challenge links. None of them needs `npm install` or a Cloudflare account.
+Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the maps, driving and medal checks, and `node test-flow.mjs` for launch timing, the race lifecycle, the menus, practice, past tracks and the leaderboards using a simulated DOM. The latter does not render WebGL, and runs the leaderboard server inside the test. `node server/test-rooms.mjs` checks the rooms and the bumps. `node server/test.mjs` checks the server by itself, and `node links/test.mjs` the challenge links. None of them needs `npm install` or a Cloudflare account.
 
 To regenerate the optional portable HTML run `npm install --no-save rolldown`, then `node bundle.mjs`. The single file embeds Three.js and the audio.
 
-- `dist/js/settings.js` lists the seven daily places, the places only the map pack uses, their wording and the daily rotation. Add `?room=kitchen` to the URL to see today's track in another place (`bathroom`, `kitchen`, `dining`, `desk`, `playroom`, `workbench`, `patio`).
-- `dist/js/course.js` generates the seeded circuit, apex markers and jump, plus formatting and sharing helpers. One world unit is 4.5 cm. `LAUNCH` is the day of Daily #1, which is as far back as the archive goes.
-- `dist/js/maps.js` is the map pack. Each map is a short list of corners, crests and landmarks, so a new one is a few lines there plus, if it needs one, a new room. After changing a map, give it a new `seed`, copy the `pace` that `node test.mjs` reports, and set `quick`, the lap of a strong player that the medal times are based on. Without `quick` it is worked out from `pace`, as on the daily tracks.
+- `dist/js/settings.js` lists the seven daily places, the places only the maps use, their wording and the daily rotation. Add `?room=kitchen` to the URL to see today's track in another place (`bathroom`, `kitchen`, `dining`, `desk`, `playroom`, `workbench`, `patio`).
+- `dist/js/course.js` generates the seeded circuit, apex markers and jump, plus formatting and sharing helpers. One world unit is 4.5 cm. `LAUNCH` is the day of Daily #1, which is as far back as the past tracks go.
+- `dist/js/maps.js` has the six maps. Each map is a short list of corners, crests and landmarks, so a new one is a few lines there plus, if it needs one, a new room. After changing a map, give it a new `seed`, copy the `pace` that `node test.mjs` reports, and set `quick`, the lap of a strong player that the medal times are based on. Without `quick` it is worked out from `pace`, as on the daily tracks.
 - `dist/js/physics.js` is the driving model, stepped at 120 Hz. All handling constants are at the top.
 - `dist/js/bot.js` searches for a fast lap and derives the medal times.
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, the ghost and effects, with `particles.js`.
 - `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the cars, apex markers and audience. All are built in code from the shapes in `shapes.js`.
-- `dist/js/main.js` handles input, the race flow, the archive, scoring, persistence and sharing. `sfx.js` has the short sound cues.
+- `dist/js/main.js` handles input, the race flow, the menus, past tracks, scoring, persistence and sharing. `sfx.js` has the short sound cues.
 - `dist/js/music.js` has the music: the three jungle tunes as notes, the breaks, the instruments, which place has which tune, and the player. It is all made in code when a tune is needed, in a worker, which takes about a second. Everything is in C major or A minor, to go with the chimes of the apex markers.
 - `dist/js/replay.js` tapes a lap, drives a tape again and plays back a saved lap. `dist/js/online.js` talks to the leaderboard server and holds its address. `dist/js/challenge.js` writes and reads challenge links.
 - `dist/js/lobby.js` has the limits and settings of a room, `dist/js/race.js` the cars in one and how they bump, and `dist/js/party.js` the connection to it.

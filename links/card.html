@@ -3,6 +3,7 @@
      The panel has to stay plain, left of 600 pixels, in the rows of blocks that LINES in src/card.js gives to the words. -->
 <html lang="en">
 <meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&amp;display=block">
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 <style>
@@ -10,10 +11,10 @@ html,body{margin:0;width:1200px;height:632px;overflow:hidden;background:#11141a}
 canvas{position:fixed;left:0;top:0;width:1200px!important;height:632px!important}
 #panel{position:fixed;inset:0;background:#11141a;clip-path:polygon(0 0,724px 0,604px 100%,0 100%)}
 #edge{position:fixed;inset:0;background:#ff4532;clip-path:polygon(724px 0,738px 0,618px 100%,604px 100%)}
-#logo{position:fixed;left:60px;top:56px;width:450px;height:60px;fill:#fff;stroke:none}
+#logo{position:fixed;left:60px;top:52px;width:412px;height:84px;fill:#fff;stroke:none}
 #place{position:fixed;left:60px;top:512px;font:600 30px/40px "Segoe UI",sans-serif;color:#aeb6c2}
 </style>
-<canvas id="scene"></canvas><div id="panel"></div><div id="edge"></div><svg id="logo" viewBox="0 0 300 40"></svg><div id="place"></div>
+<canvas id="scene"></canvas><div id="panel"></div><div id="edge"></div><svg id="logo"></svg><div id="place"></div>
 <script type="module">
 import {world} from './js/world.js';
 import {generate, LAUNCH} from './js/course.js';
@@ -21,7 +22,9 @@ import {mapPack} from './js/maps.js';
 import {SETTINGS} from './js/settings.js';
 import {Run} from './js/physics.js';
 const $ = s => document.querySelector(s), maps = mapPack();
-$('#logo').innerHTML = (await (await fetch('./index.html')).text()).match(/<symbol id="logotype"[^>]*>([\s\S]*?)<\/symbol>/)[1];
+const [, box, logo] = (await (await fetch('./index.html')).text()).match(/<symbol id="logotype" viewBox="([^"]+)">([\s\S]*?)<\/symbol>/);
+$('#logo').setAttribute('viewBox', box); $('#logo').innerHTML = logo;
+await document.fonts.load('800 48px "Saira Condensed"');
 const places = [...maps.map(course => ['map-' + course.id, course, 'Map pack']), ...SETTINGS.map(s => ['daily-' + s.id, generate(LAUNCH, s), 'Daily track, ' + s.name.toLowerCase()])];
 const game = await world($('#scene'), places[0][1]), frame = () => new Promise(requestAnimationFrame);
 window.places = places.map(([id]) => id);
@@ -35,7 +38,7 @@ const range = (from, to) => Array.from({length: to - from + 1}, (_, i) => String
 const FACES = {
   text: {font: '600 38px "Segoe UI"', letters: [...range(0x20, 0x7e), '’', ...[...range(0xa0, 0x24f), ...range(0x370, 0x3ff), ...range(0x400, 0x45f), ...range(0x490, 0x491)].filter(c => /[\p{L}\p{N}]/u.test(c))]},
   digits: {font: '700 136px Bahnschrift', letters: [...'0123456789:.'], gap: 13},
-  title: {font: '400 48px Impact', letters: upper, space: .5},
+  title: {font: '800 48px "Saira Condensed"', letters: upper, space: .5},
 };
 // Gives a typeface in the layout that src/card.js reads, as text.
 window.face = (name, tall) => {

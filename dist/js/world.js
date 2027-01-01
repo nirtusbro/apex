@@ -392,7 +392,8 @@ export async function world(canvas, first) {
     else if (e.type === 'finish') fx.burst(run.x, .6, run.z, 90, 8, {color: '#fff', life: 1.7, from: .26, to: .16, gravity: 7, vy: 8, drag: 1.2}, ['#ffd23c', '#ff5a43', '#4cc3ff', '#ffffff', '#d26bff']);
   }
 
-  function draw({run, racing, moving, t, dt, fov, shaky = true, ghost = null, cars: racers = [], paint = 0}) {
+  // `aside` moves the picture over to make room for a menu, as shares of the width and the height.
+  function draw({run, racing, moving, t, dt, fov, aside, shaky = true, ghost = null, cars: racers = [], paint = 0}) {
     const portrait = innerWidth < 900 && innerHeight > innerWidth;
     if (cam.view?.enabled) cam.clearViewOffset();
     if (chosen !== paint) { chosen = paint; car = cars[paint]; park(paint); }
@@ -447,11 +448,13 @@ export async function world(canvas, first) {
       const low = portrait ? 1.6 : .4;   // keep thumbs and HUD off the action
       cam.position.set(focus.x + BACK.x * (flat + low) + j(), dist * Math.sin(VIEW.tilt), focus.z + BACK.z * (flat + low) + j());
       cam.lookAt(focus.x + BACK.x * low + j() * .5, 0, focus.z + BACK.z * low + j() * .5);
+      if (aside?.some(Boolean)) cam.setViewOffset(innerWidth, innerHeight, aside[0] * innerWidth, aside[1] * innerHeight, innerWidth, innerHeight);
     } else {
       const a = .93 + .042 * Math.sin(t * .27), dist = portrait ? Math.max(3.5, 2.25 / cam.aspect) : Math.max(2.95, 5.8 / cam.aspect);
       cam.position.set(run.x + dist * Math.sin(a), portrait ? 1.28 : 1.05, run.z + dist * Math.cos(a));
       cam.fov = portrait ? 49 : 36; cam.lookAt(run.x, .34, run.z);
-      cam.setViewOffset(innerWidth, innerHeight, portrait ? 0 : -.212 * innerWidth, -.016 * innerHeight, innerWidth, innerHeight);
+      const [x, y] = aside ?? [portrait ? 0 : -.212, -.016];
+      cam.setViewOffset(innerWidth, innerHeight, x * innerWidth, y * innerHeight, innerWidth, innerHeight);
     }
     wasRacing = racing;
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();

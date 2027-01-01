@@ -1,6 +1,6 @@
 // Fills public/ with the parts that pictures of challenges are put together from: every place, and the letters.
 // It takes headless Chrome about half a minute, and is skipped while nothing the parts depend on has changed.
-// Needs Node 22 or newer, and Chrome on Windows: the typefaces of the game's titles come with Windows. Set CHROME=/path/to/chrome if it is not found.
+// Needs Node 22 or newer, and Chrome on Windows: two of the typefaces come with Windows. The one of the titles is loaded from Google Fonts. Set CHROME=/path/to/chrome if it is not found.
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
@@ -65,7 +65,7 @@ try {
   await send('Page.navigate', {url: 'http://127.0.0.1:' + site.address().port + '/card.html'});
   for (let i = 0; !await run('window.ready').catch(() => false); i++) { if (i > 300) throw Error('card.html did not load'); await sleep(100); }
   // Widths differ from any stand-in, so this tells whether the real typefaces are there.
-  if (!await run(`['Impact','Bahnschrift','"Segoe UI"'].every(f=>{const c=document.createElement('canvas').getContext('2d'),w=f=>(c.font='60px '+f,c.measureText('Hamburg 0123').width);return w(f+',monospace')===w(f+',serif')})`)) throw Error('Impact, Bahnschrift and Segoe UI have to be installed');
+  if (!await run(`['"Saira Condensed"','Bahnschrift','"Segoe UI"'].every(f=>{const c=document.createElement('canvas').getContext('2d'),w=f=>(c.font='60px '+f,c.measureText('Hamburg 0123').width);return w(f+',monospace')===w(f+',serif')})`)) throw Error('Bahnschrift and Segoe UI have to be installed, and Saira Condensed has to load from Google Fonts');
 
   const parts = new Map();
   for (const [face, , rows] of Object.values(LINES)) parts.set(face, Buffer.from(await run('face(' + JSON.stringify(face) + ',' + rows * 8 + ')'), 'base64'));
