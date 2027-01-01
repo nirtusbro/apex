@@ -12,7 +12,7 @@ import {cut, pack, LINES, WIDTH, HEIGHT} from './src/card.js';
 
 const here = import.meta.dirname, dist = path.join(here, '../dist'), out = path.join(here, 'public/cards'), stampFile = path.join(out, 'stamp.txt');
 const inputs = [...['card.html', 'build.mjs', 'src/card.js', 'src/jpeg.js'].map(f => path.join(here, f)), path.join(dist, 'index.html'),
-  ...['course', 'maps', 'physics', 'props', 'rooms', 'settings', 'shapes', 'toys', 'world'].map(f => path.join(dist, 'js', f + '.js'))];
+  ...['cars', 'course', 'garage', 'maps', 'physics', 'props', 'rooms', 'settings', 'shapes', 'toys', 'Vehicle', 'world'].map(f => path.join(dist, 'js', f + '.js'))];
 const hash = createHash('sha256'); for (const f of inputs) hash.update(readFileSync(f, 'utf8').replaceAll('\r\n', '\n'));
 const stamp = hash.digest('hex');
 if (existsSync(stampFile) && readFileSync(stampFile, 'utf8') === stamp) { console.log('The pictures are up to date.'); process.exit(0); }

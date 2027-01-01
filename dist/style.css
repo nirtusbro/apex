@@ -98,11 +98,10 @@ input:is([type=text],[type=password])::placeholder{color:var(--mute);opacity:.85
 .time,#attempts{display:flex;align-items:center;gap:1rem}
 .two{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem;line-height:1.3}
 .two b{font:700 1.75rem/1 var(--digits);letter-spacing:-.035em;font-variant-numeric:tabular-nums}.two>span{font-size:.9375rem;color:var(--mute)}
-.cars{display:flex;align-items:center;gap:.5rem}
-.cars button{width:2.875rem;height:2.875rem;padding:.25rem;border:2px solid transparent;border-radius:.5rem}
-.cars button::before{content:"";width:100%;height:100%;border-radius:.25rem;background:var(--paint)}
-.cars [aria-pressed=true]{border-color:#fff}.cars button:hover:not([aria-pressed=true]){border-color:#ffffff66}
-.cars span{margin-left:.7rem;font-weight:600}
+/* The player's car: arrows to change it, and its name as the way to the rest. */
+.ride{display:flex;align-items:center;gap:.5rem}.ride .link{min-height:3rem;margin-left:.6rem;gap:.55rem}.ride .link small{font-size:.9375rem;font-weight:500;color:var(--mute)}
+/* Something new behind a button */
+.news{position:relative}.news::before{content:"";position:absolute;right:-.55rem;top:.6rem;width:.5rem;height:.5rem;border-radius:50%;background:var(--mark)}
 /* Medals, earned and not yet */
 .disc{flex:none;display:inline-grid;place-items:center;width:1.5rem;aspect-ratio:1;border-radius:50%;vertical-align:middle;background:var(--medal)}
 .disc::before{content:"";background:color-mix(in srgb,var(--medal) 30%,#1b0d06);width:52%;height:42%;clip-path:polygon(0 100%,44% 0,80% 0,100% 100%,70% 100%,60% 47%,35% 100%)}
@@ -118,7 +117,7 @@ h1{--lines:2;width:100%;margin:.9rem 0 1.9rem;padding-left:.2em;font-size:var(--
 main .cta{margin-top:2.5rem}.cta{display:flex;align-items:center;gap:1.6rem}.cta .primary{min-width:14.75rem}
 #target,#claim{margin-top:1.1rem;line-height:1.35;text-align:left;max-width:100%}#target{color:var(--mute)}
 #claim{padding:.55rem .9rem;border-radius:var(--r);background:var(--field)}#claim u{font-weight:600;text-underline-offset:4px}#claim:hover{background:#ffffff2b}
-#paint{order:9;margin:auto 0 0 -.25rem}
+#ride{order:9;margin:auto 0 0}
 /* --w is the usual width for the screen, --map the player's own scale and --most keeps it off the rest of the screen. */
 #route{position:absolute;right:var(--pad);bottom:2.25rem;pointer-events:none}
 body:not(.driving) #route{display:flex;align-items:center;gap:1.5rem;min-width:20.375rem;height:7rem;padding:0 1.5rem;border-radius:10px;background:#0d1118d1}
@@ -312,7 +311,7 @@ td.who{overflow:hidden;text-overflow:ellipsis}.who :is(.disc,.swatch){margin-rig
 .crew li{display:flex;align-items:center;gap:.75rem;min-height:2.9rem;border-bottom:1px solid var(--rule);font-weight:600;font-size:1.0625rem}
 .crew li>span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.crew li small{margin-left:auto;font-size:.9375rem;font-weight:500;color:var(--mute);white-space:nowrap}.crew li b{min-width:2rem;text-align:right;font:700 1.35rem/1 var(--digits)}.crew .off{opacity:.5}
 .swatch{flex:none;display:inline-block;width:1.25rem;height:1.25rem;border-radius:4px;background:var(--paint);vertical-align:-.25em}
-.party .cars{margin:0 0 .6rem -.25rem}.wait{padding:1rem 1.1rem;border-radius:var(--r);background:var(--field);font-weight:600;line-height:1.4}
+.party .ride{margin:0 0 .6rem}.wait{padding:1rem 1.1rem;border-radius:var(--r);background:var(--field);font-weight:600;line-height:1.4}
 .party button:disabled,.party input:disabled{cursor:default}
 .block{display:flex;flex-direction:column;gap:.65rem;min-width:0}
 .picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
@@ -328,6 +327,29 @@ td.who{overflow:hidden;text-overflow:ellipsis}.who :is(.disc,.swatch){margin-rig
 .heading p{margin-top:.5rem;font-weight:600}.party .heading h2{font-size:3.5rem}.party .heading{margin-bottom:-.4rem}.party .rows{flex:none}
 .legs{margin-top:auto;display:flex;flex-direction:column;gap:.75rem}.legs p{display:flex;flex-direction:column;gap:.2rem;color:var(--mute)}.legs p b{font:700 2.5rem/1 var(--digits);letter-spacing:-.035em;color:#fff}
 .legs ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(6rem,1fr));gap:.5rem}
+
+/* The cars. The car itself stands beside the page, so this is narrower than the others. */
+.bay{--x:54rem;--blur:6px;background:linear-gradient(#0c1017b8,transparent 8.2rem)}.bay #content{touch-action:none;cursor:grab}.bay #content:active{cursor:grabbing}.bay :is(header,.garage>*){cursor:auto;touch-action:auto}
+.garage{display:flex;flex-direction:column;width:36.5rem;max-width:100%}
+.garage .title{flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin:2.1rem 0 1.1rem}.garage h2{margin-bottom:.6rem}
+.tally{display:flex;align-items:baseline;gap:.45rem;color:var(--mute);font-weight:600}.tally b{font:700 2.6rem/.9 var(--digits);letter-spacing:-.035em;color:#fff}
+.garage .tabs{flex:none;gap:1.5rem;border-bottom:1px solid var(--edging)}.garage .tabs .news::before{top:.35rem;right:-.6rem}
+.garage .scroll{display:block;flex:1;min-height:0;overflow:hidden auto;padding:1.1rem .6rem 1rem 0;margin-right:-.6rem;scrollbar-width:thin;scrollbar-color:#ffffff59 transparent}
+.pack+.pack{margin-top:1.5rem}.pack h3{margin-bottom:.6rem}.pack h3 small{display:inline-flex;align-items:center;gap:.4rem;font-variant-numeric:tabular-nums}.pack h3 svg{width:.9rem;height:.9rem}.garage .won{color:var(--won);font-weight:600}
+.meter{display:block;height:4px;margin:-.1rem 0 .7rem;border-radius:2px;background:linear-gradient(90deg,var(--red) var(--f),#ffffff2e 0)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}
+.tile{position:relative;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;border-radius:var(--r);overflow:hidden;background:#1b212b;text-align:left;font-weight:600;line-height:1.2}
+.tile:hover{background:#2a3340}.tile[aria-pressed=true]::after{content:"";position:absolute;inset:0;z-index:1;border:3px solid var(--red);border-radius:inherit}.tile:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.tile img{display:block;width:100%;aspect-ratio:1.6;object-fit:cover;opacity:0;transition:opacity .2s}.tile .in{opacity:1}
+.tile>span{padding:.35rem .65rem .6rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile[aria-pressed=true]>span{color:#fff}
+.tile small{display:flex;align-items:center;gap:.35rem;margin-top:-.45rem;padding:0 .65rem .6rem;font-size:.875rem;font-weight:500;color:var(--mute);white-space:nowrap}.tile small svg{width:.8rem;height:.8rem}.tile .disc{width:.95rem}
+:is(.shut .tile,.locked):not([aria-pressed=true]) :is(img,.dab){filter:saturate(.35) brightness(.62)}
+.dabs{grid-template-columns:repeat(4,minmax(0,1fr))}.dab{display:block;height:4.6rem;background:linear-gradient(160deg,#ffffff38,transparent 45%),var(--paint)}
+.dabs .tile>span{padding-top:.5rem}
+.garage .go{flex-direction:row;align-items:center;justify-content:space-between;gap:1.25rem;min-height:5rem;border-top:1px solid var(--rule)}
+.go>div>strong{display:block;font:800 1.9rem/1 var(--display);text-transform:uppercase;transform:var(--lean);transform-origin:bottom left;white-space:nowrap}.go>div>strong+span{display:block;margin-top:.4rem;color:var(--mute)}
+.needs{display:flex;align-items:center;gap:.65rem;max-width:17rem;font-weight:600;line-height:1.3;text-wrap:balance}.needs svg{width:1.1rem;height:1.1rem}
+.unlock{align-self:flex-start;gap:.6rem;max-width:100%;margin-top:.8rem;padding:.5rem .8rem;border-radius:var(--r);background:var(--field);border-left:4px solid var(--won);font-weight:600;text-align:left}.unlock:hover{background:#ffffff2b}.unlock svg{width:1rem;height:1rem}
 
 /* A choice, a switch and a slider */
 .seg{display:flex;padding:3px;border-radius:var(--r);background:#ffffff21}
@@ -396,7 +418,7 @@ td.who{overflow:hidden;text-overflow:ellipsis}.who :is(.disc,.swatch){margin-rig
 @media(min-width:900px) and (min-height:571px){#resize{top:-.95rem;left:-1rem}}
 @media(max-width:1180px){.logo{width:12rem}header{gap:2rem}.places{gap:1.4rem}}
 /* A squarish window: the room beside a page gets what is left of it. */
-@media(min-width:900px) and (max-aspect-ratio:3/2){main{width:min(40rem,50vw)}#shade{--x:60vw}.split{--x:calc(100vw - 2rem)}}
+@media(min-width:900px) and (max-aspect-ratio:3/2){main{width:min(40rem,50vw)}#shade{--x:60vw}.split{--x:calc(100vw - 2rem)}.bay{--x:60vw}.garage{width:calc(60vw - 22.2dvh - 1rem)}.garage .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 @media(pointer:coarse),(max-width:800px){
 #keys{display:none}.driving #stop,.driving.moving:not(.replay) #retry:not([hidden]){display:inline-flex}
@@ -450,8 +472,7 @@ body>header{top:var(--top)}.logo{width:9.4rem}.tools{margin-right:-.6rem}
    Below the button is one line, with the ranked time on the left and the next track on the right. */
 main{left:var(--pad);right:var(--pad);top:calc(var(--top) + 4rem);bottom:var(--foot);width:auto;pointer-events:none}main>*{pointer-events:auto}
 #event{font-size:1rem}h1{width:100%;margin:.45rem 0 0;padding-left:0}
-#paint{order:1;width:100%;margin:auto 0 .75rem;gap:0}#paint button{margin-right:-.3rem}#paint button+button{margin-left:.5rem}#car{order:-1;margin:0 auto 0 0;text-shadow:0 1px 3px #000c,0 0 10px #000a}
-.cars button{width:2.75rem;height:2.75rem}#paint button{padding:.45rem}
+#ride{order:1;width:100%;margin:auto 0 .75rem}#ride .link{order:-1;margin:0 auto 0 0;text-shadow:0 1px 3px #000c,0 0 10px #000a}#ride .square{width:2.75rem;min-height:2.75rem;background:#0d111899}.ride .square span{display:none}
 main .figures{order:2;width:100%}main .figures>*{flex:1 1 auto;gap:.3rem}main .figures>*+*{margin-left:.9rem;padding-left:.9rem}main .figures b{font-size:1.4rem;min-height:1.6rem;gap:.4rem}main .figures .disc{width:1.25rem}.figures span{font-size:.9rem}main #spot i{font-size:.9375rem}
 #target,#claim{order:3;margin-top:.9rem;font-size:.9375rem}#claim{display:block;width:100%}
 main .cta{order:4;margin-top:1.1rem;width:100%;flex-direction:column;align-items:stretch;gap:0}main .bars{display:none}
@@ -490,8 +511,14 @@ body:has(#how) #reset :is(span,b){display:none}
 .host h3,.host p{display:none}.door:not(.host){display:grid;grid-template-columns:1fr auto;align-items:end}.door:not(.host) .secondary{min-height:3.25rem}.door+.door{margin-top:1.1rem;padding-top:0;border:0}.rooms .list{margin-top:1.9rem}#list li{gap:1rem;min-height:6.1rem}.slices{width:4.6rem;height:4.2rem;margin:0 .4rem}#list .secondary,.full{min-width:4.4rem;padding:0 .8rem}
 .split:has(.party){--y:9.6rem}.party .title{margin:1.9rem var(--pad) 0;height:7.75rem}.party h2{font-size:3rem}.rooms.party .title p{display:block;color:#fff}.party .scroll{padding-top:.5rem}
 .party :is(.mine,.list){display:flex}.party .list{margin-top:1.6rem}.picks{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}.pick{height:4.4rem}.party .block:first-child .seg{display:grid;grid-template-columns:1fr 1fr}
-.party .go{max-height:60dvh}.party .cars{margin-bottom:.3rem}.halves{grid-template-columns:1fr}.switches{gap:0 1.5rem}.party .rows .who{width:auto}:is(th,td).n{width:2.9rem}
+.party .go{max-height:60dvh}.party .ride{margin-bottom:.3rem}.halves{grid-template-columns:1fr}.switches{gap:0 1.5rem}.party .rows .who{width:auto}:is(th,td).n{width:2.9rem}
 
+.bay{--y:calc(var(--top) + 17rem);background:linear-gradient(#0c1017b0,#0c101733 7rem,transparent 10rem)}
+.garage{width:auto;flex:1;min-height:0;padding-top:calc(17rem - 2.75rem)}.garage .title{position:absolute;left:var(--pad);right:var(--pad);top:calc(var(--top) + 3.3rem);margin:0;align-items:flex-start;pointer-events:none}.garage .title p{display:none}.garage h2{font-size:2.85rem;margin-bottom:.3rem}.tally b{font-size:2rem}
+.garage .tabs{margin:0 var(--pad);gap:1.15rem;overflow:auto hidden;scrollbar-width:none}.garage .tabs button{font-size:1rem}.garage .tabs .news::before{right:-.45rem}
+.garage .scroll{margin:0;padding:.9rem var(--pad) 1rem}.tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}.pack .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.dabs{grid-template-columns:repeat(4,minmax(0,1fr))}.dab{height:3.4rem}.tile{font-size:.9375rem}.tile>span{padding-inline:.5rem}.tile small{padding-inline:.5rem;font-size:.8125rem}
+.garage .go{min-height:4.3rem;padding:.6rem var(--pad);margin-bottom:var(--foot);gap:.9rem}.go>div>strong{font-size:1.5rem;transform:none;font-style:italic;font-synthesis:style}.go>div>strong+span{font-size:.9375rem;margin-top:.25rem}.needs{font-size:.9375rem;max-width:12rem}
+.places .news::before{right:calc(50% - 1.7rem);top:.75rem}
 .side #content{position:absolute;inset:calc(var(--y) + .4rem) 0 0;width:auto!important;padding:1.1rem var(--pad) max(1.5rem,env(safe-area-inset-bottom))!important}
 .side>#dismiss{left:auto;right:.6rem;top:calc(var(--y) + 1.35rem)}.side h2{font-size:3rem!important;margin-bottom:1rem}.side .tabs{gap:1.1rem}.side .tabs button{font-size:1rem}
 .side.settings{--y:16.5rem}.word #content{justify-content:flex-start}.word h2{font-size:2.6rem!important;margin:0}.stop .primary{margin:1.1rem 0 .6rem}.numbers{gap:1rem 2rem}
@@ -525,13 +552,14 @@ body>header,.page header{gap:1.6rem}body>header{top:.6rem}.logo{width:9.4rem}.pl
 main{top:4rem;bottom:.9rem;width:50vw}#event{font-size:.9375rem}h1{margin:.2rem 0 .7rem;--lines:1;padding-left:.1em}
 main .figures b{font-size:1.5rem;min-height:1.5rem}.figures>*{gap:.25rem}.figures>*+*{margin-left:1.1rem;padding-left:1.1rem}.figures span{font-size:.875rem}
 main .cta{margin-top:.9rem;gap:1.1rem}main .cta .primary{min-height:3.5rem;min-width:10.5rem;padding:0 1rem;font-size:1.9rem}.bars i{height:1.9rem}
-.cars button{width:2.5rem;height:2.5rem}#target,#claim{margin-top:.5rem;font-size:.875rem}#claim{padding:.25rem .6rem}
+.ride .square{width:2.5rem;min-height:2.5rem}.ride .link{min-height:2.5rem}#target,#claim{margin-top:.5rem;font-size:.875rem}#claim{padding:.25rem .6rem}
 body:not(.driving) #route{bottom:.9rem;height:5.4rem;min-width:0;padding:0 1rem;gap:1rem}body:not(.driving) #map{--box:5.4rem}#reset b{font-size:1.4rem}
 .page{--x:calc(100vw - .5rem)}.page #content{display:block;padding-top:.6rem;padding-bottom:1rem}
 .g{display:none}.split .body{width:auto;margin-right:calc(22.2dvh + 1rem);grid-template-columns:19rem minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:2rem}
 .way{margin-top:0;height:2.6rem}.way .square{width:2.5rem;min-height:2.3rem}.split .title,.party .title,.rooms .title{margin:0 0 .8rem}.split h2,.tracks h2,.party .heading h2{font-size:2.6rem;margin-bottom:.35rem}.title .course{width:6rem}
 .go{grid-row:3;padding:0 0 1rem}.go .primary{min-height:3.6rem;font-size:2.1rem}.mine{grid-row:4;overflow:visible}.party .mine,.rooms:not(.party) .mine{grid-row:4}.list{overflow:visible!important}.party .list{margin-top:0}.rows,#list{overflow:visible}td{height:2.7rem}
 #list li{gap:.9rem;min-height:6rem}.slices{width:4rem;height:4rem;margin:0 .4rem}#list .secondary,.full{min-width:4rem;padding:0 .7rem}.pick{height:4.4rem;padding:.6rem}.pick strong{font-size:1.15rem}.party .block:first-child .seg{display:grid;grid-template-columns:1fr 1fr}
+.bay{--x:62vw}.bay #content{display:flex;padding-bottom:.5rem}.garage{width:calc(62vw - 22.2dvh - var(--pad) - .5rem)}.garage .title{margin:.3rem 0 .3rem}.garage h2{font-size:2.2rem;margin:0}.garage .title p{display:none}.tally b{font-size:1.8rem}.garage .tabs{gap:1.1rem}.garage .scroll{padding-top:.7rem}.tiles{grid-template-columns:repeat(auto-fill,minmax(6.6rem,1fr));gap:.5rem}.dab{height:3rem}.garage .go{min-height:3.2rem;padding:.4rem 0 0}.go>div>strong{font-size:1.35rem}.go>div>strong+span{margin-top:.15rem;font-size:.9rem}.needs{font-size:.9rem}
 .grid{grid-template-columns:repeat(auto-fill,minmax(21rem,1fr));gap:.75rem}.tracks{padding-top:.3rem}.tracks .title{margin-bottom:.7rem}.card{height:15rem;padding:1rem}.shot{clip-path:polygon(3.83rem 0,100% 0,100% 100%,.5rem 100%)}.card strong{font-size:2.2rem}.card[class*=daily-] strong{font-size:1.85rem}.card::after{right:6.9rem}
 .side #content{width:50vw;padding-right:.75rem;padding-top:1rem;padding-bottom:1rem}.side>#dismiss{left:calc(50vw - 2.9rem);top:.8rem}.side h2{font-size:2.6rem!important;margin-bottom:.6rem}.stop #content{padding-top:1.2rem}.stop .primary{min-height:3.7rem;margin:.8rem 0 .4rem;font-size:2.1rem}.list>button:not(.fold){min-height:2.9rem}
 .stop{--x:52vw}.stop #content{width:42vw}.word .primary{min-height:3.6rem;font-size:2.1rem;margin-top:.2rem}.word #content{gap:.6rem;justify-content:safe center}.set .seg{min-width:10rem}.slide>span{width:7rem}

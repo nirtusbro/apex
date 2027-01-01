@@ -10,6 +10,7 @@
 import {rulesOf, passwordOf, timed, worth, headway, DRIVERS, HEADWAY, POINTS, RATE, TONGUE} from '../../dist/js/lobby.js';
 import {nameOf} from '../../dist/js/online.js';
 import {BYTES, unpack} from '../../dist/js/race.js';
+import {tidyLook} from '../../dist/js/garage.js';
 
 const COUNTDOWN = 3000;                      // from everyone being ready to the green light. Longer than LIGHTS in main.js, so the news is there before the first one
 const BREAK = 10000;                         // to look at the scores before the next map starts by itself
@@ -23,7 +24,7 @@ const FRESH = 10 * 60000;                    // how often a room that has not ch
 export const LISTED = IDLE + 2 * FRESH;      // and how long the public list believes it
 const GRACE = 10000;                         // how long a dropped connection may take to come back before its race is over
 const TALK = 2000;                           // the most characters in a message
-const PAINTS = 4;
+const PAINTS = 4;                            // the cars that games from before the packs know, by number
 const number = (v, most) => Number.isSafeInteger(v) && v > 0 && v <= most ? v : null;
 // Passwords are never stored or sent as they are.
 async function seal(code, password) {
@@ -74,7 +75,7 @@ export class Room {
     if (!p) return;
     const host = p.id === this.host, me = s.racers[p.id];
     if (m.t === 'leave') { this.drop(p); ws.serializeAttachment({}); ws.close(1000, 'left'); }
-    else if (m.t === 'paint' && Number.isInteger(m.paint) && m.paint >= 0 && m.paint < PAINTS && s.phase !== 'loading' && s.phase !== 'racing') p.paint = m.paint;
+    else if (m.t === 'paint' && !this.running && this.dress(p, m));
     else if (m.t === 'rules' && host && s.phase === 'lobby') { s.rules = rulesOf(m.rules); s.rules.size = Math.max(s.rules.size, this.here.length); }
     else if (m.t === 'password' && host && !this.running) { const password = passwordOf(m.password); s.lock = password && await seal(s.code, password); }
     else if (m.t === 'start' && host && (s.phase === 'lobby' && this.able.length >= DRIVERS.min || s.phase === 'scores' && s.race < s.order.length - 1 && this.able.length)) this.start();
@@ -98,7 +99,7 @@ export class Room {
   }
   webSocketError(ws) { return this.webSocketClose(ws, 1011); }
 
-  async hello(ws, {v, pass, name, paint, password}) {
+  async hello(ws, {v, pass, name, paint, look, password}) {
     const {s} = this, no = why => { ws.send(JSON.stringify({t: 'no', why})); ws.close(4000, why); };
     if (v !== TONGUE) return no('old');
     if (!s) return no('gone');
@@ -127,9 +128,16 @@ export class Room {
     p.here = true; p.name = nameOf(name);
     // Nothing could be heard of their car meanwhile.
     if (s.phase === 'racing' && s.racers[p.id]) s.racers[p.id].way = {d: null, at: Math.max(Date.now(), s.green)};
-    if (Number.isInteger(paint) && paint >= 0 && paint < PAINTS && !this.running) p.paint = paint;
+    if (!this.running) this.dress(p, {paint, look});
     ws.serializeAttachment({id: p.id, seat: p.seat});
     await this.settle();
+  }
+  // The car someone drives. The text says all of it, and the number is for games that only know the first four. False if neither will do.
+  dress(p, {paint, look}) {
+    if (!Number.isInteger(paint) || paint < 0 || paint >= PAINTS) return false;
+    p.paint = paint;
+    if (typeof look === 'string') p.look = tidyLook(look); else delete p.look;
+    return true;
   }
   drop(p) {
     const {s} = this;

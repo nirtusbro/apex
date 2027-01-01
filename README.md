@@ -6,7 +6,7 @@ It is built on [mrdoob/Starter-Kit-Racing](https://github.com/mrdoob/Starter-Kit
 
 ## Play
 
-The menus have three sections: **Daily**, **Maps** and **Multiplayer**. Every track has one page, with your best, the medals, the leaderboard and the way into a race.
+The menus have four sections: **Daily**, **Maps**, **Cars** and **Multiplayer**. Every track has one page, with your best, the medals, the leaderboard and the way into a race.
 
 The included standalone HTML runs offline in a current desktop browser with WebGL 2 enabled. To play the same challenge with friends, send everyone the same HTML or host the static files together. Everyone gets the same track for that UTC date.
 
@@ -28,6 +28,17 @@ Once the five minutes are used, the day's track opens for **practice**: as many 
 | Attic | The long one, nearly twice a typical daily track. It used to be the practice track, and laps set then still count. |
 
 **Watch your best lap** plays your fastest lap on a track again. It is in the results of a lap and on the page of each track. Space holds it, R starts it again and Esc closes it, or use the buttons at the bottom. A lap saved since replays were added is driven again from its tape, so its boosts, slides and knocks are all there. An older best lap is shown from its ghost, which only recorded where the car was, so boosts and wall hits are missing. Nothing in a replay is saved or sent.
+
+**Cars** has sixteen cars in four packs, and the parts to change on them. They look different and all drive the same. Medals open the packs:
+
+| Pack | Cars | Medals |
+| --- | --- | --- |
+| Toy Box | Comet, Beetle, Vintage racer, Hot rod | 0 |
+| Gravel Kings | Petit 16, Vier, Strata, Pleiad | 6 |
+| Mountain Pass | Panda, Midnight, Rotor, Ten Second | 12 |
+| Bedroom Wall | Quaranta, Cuneo, Elfer, Sarthe | 18 |
+
+Each car keeps its own paint, wheels, wing, hat and wind-up key. Some parts are there from the start and some take medals. Gold on a map opens the hat that belongs to it, and beating the secret Apex time anywhere opens the crown. What is still locked can be looked at on the car, but not driven. Every map, every daily track and practice on today's track count, with one medal for bronze, two for silver, three for gold and four for Apex. Medals from before there were packs count too, and nothing that was opened is taken away again.
 
 **Multiplayer** is for racing others live, two to six at a time. Whoever creates a room picks the mode, the maps and the rules. The page lists every room with someone in it, and anyone can join from there. The link or the five letters of a room work too. The maps are driven one after another, with points for each place, and whoever came last starts the next one at the front. The next map starts by itself ten seconds after everyone is done. The host can start it sooner, or end the series there.
 
@@ -197,10 +208,11 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 - `dist/js/settings.js` lists the seven daily places, the places only the maps use, their wording and the daily rotation. Add `?room=kitchen` to the URL to see today's track in another place (`bathroom`, `kitchen`, `dining`, `desk`, `playroom`, `workbench`, `patio`).
 - `dist/js/course.js` generates the seeded circuit, apex markers and jump, plus formatting and sharing helpers. One world unit is 4.5 cm. `LAUNCH` is the day of Daily #1, which is as far back as the past tracks go.
 - `dist/js/maps.js` has the six maps. Each map is a short list of corners, crests and landmarks, so a new one is a few lines there plus, if it needs one, a new room. After changing a map, give it a new `seed`, copy the `pace` that `node test.mjs` reports, and set `quick`, the lap of a strong player that the medal times are based on. Without `quick` it is worked out from `pace`, as on the daily tracks.
+- `dist/js/garage.js` lists the packs, the cars and the parts, and what opens them. A new car is an entry there and a function of the same name in `cars.js`. Names are made up and there are no real badges, so keep it that way. A car with its parts is written as a short text, such as `petit.pink.own.tall.duck.own`, which is what the browser saves under `apex.garage` and sends to a room. The server checks that text against the same list, so deploy it along with a game that has new cars or parts. Until then the others in a room see one of the first four cars instead.
 - `dist/js/physics.js` is the driving model, stepped at 120 Hz. All handling constants are at the top.
 - `dist/js/bot.js` searches for a fast lap and derives the medal times.
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, the ghost and effects, with `particles.js`.
-- `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the cars, apex markers and audience. All are built in code from the shapes in `shapes.js`.
+- `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the apex markers and audience, and `cars.js` the cars, wheels, wings, hats and keys. All are built in code from the shapes in `shapes.js`.
 - `dist/js/main.js` handles input, the race flow, the menus, past tracks, scoring, persistence and sharing. `sfx.js` has the short sound cues.
 - `dist/js/music.js` has the music: the three jungle tunes as notes, the breaks, the instruments, which place has which tune, and the player. It is all made in code when a tune is needed, in a worker, which takes about a second. Everything is in C major or A minor, to go with the chimes of the apex markers.
 - `dist/js/replay.js` tapes a lap, drives a tape again and plays back a saved lap. `dist/js/online.js` talks to the leaderboard server and holds its address. `dist/js/challenge.js` writes and reads challenge links.

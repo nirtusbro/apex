@@ -7,11 +7,25 @@ import {mapPack, mapById} from './dist/js/maps.js';
 import {SETTINGS, settingOf} from './dist/js/settings.js';
 import {Run, tick} from './dist/js/physics.js';
 import {bestLap, medalsFrom, human, decide} from './dist/js/bot.js';
+import {PACKS, CARS, PARTS, PRIZES, NOTHING, START, readLook, writeLook, tidyLook, colorOf, oldNumber, fromNumber, isOpen, newlyOpen, allowed, mostOf} from './dist/js/garage.js';
 import {Tape, snap, replay, playback, Reel, Film, RULES} from './dist/js/replay.js';
 
 const day = dayKey(Date.UTC(2026, 11, 28)), DAYS = 366;
 const coneCount = run => run.cones.reduce((a, b) => a + b);
 
+// The packs and parts: known by ids that fit in a look, and all of them within reach of someone who only drives the six maps.
+function checkGarage() {
+  const maps = mapPack().map(m => m.id), all = {medals: maps.length * 4, golds: maps, apex: maps.length};
+  assert.equal(new Set(CARS.map(c => c.id)).size, CARS.length); assert.ok(PACKS.every(p => p.cars.length === 4)); assert.equal(new Set(PRIZES.map(p => p.id)).size, PRIZES.length);
+  for (const {id} of [...CARS, ...Object.values(PARTS).flatMap(k => k.list)]) assert.match(id, /^[a-z0-9]+$/);
+  for (const k of Object.values(PARTS)) assert.ok(k.list[0].id === 'own' && !k.list[0].needs && new Set(k.list.map(p => p.id)).size === k.list.length);
+  for (const p of PRIZES) { assert.ok(isOpen(p.needs, all) && !isOpen(p.needs, NOTHING), p.id); if (p.needs.gold) assert.ok(maps.includes(p.needs.gold)); }
+  assert.ok(PRIZES.filter(p => p.pack).every(p => p.needs.medals <= maps.length * 3), 'no pack asks for the secret medals');
+  for (const c of CARS) { const look = tidyLook(c.id); assert.equal(writeLook(readLook(look)), look); assert.match(colorOf(look), /^#[0-9a-f]{6}$/); assert.ok(oldNumber(look) < 4); }
+  for (const junk of [undefined, null, 7, '', 'x', 'comet.nope.nope', '__proto__.constructor', 'a'.repeat(999)]) assert.equal(tidyLook(junk), START);
+  assert.equal(fromNumber(2), tidyLook('vintage')); assert.equal(allowed('petit.red.own.own.duck.own', NOTHING), START); assert.equal(allowed('beetle.red.fan.own.duck.own', NOTHING), 'beetle.red.own.own.own.own');
+  assert.deepEqual(newlyOpen({...NOTHING, medals: 5}, {...NOTHING, medals: 6}).map(p => p.id), ['gravel']); assert.deepEqual(mostOf({medals: 9, golds: ['attic'], apex: 0}, {medals: 2, golds: ['kitchen'], apex: 1}), {medals: 9, golds: ['attic', 'kitchen'], apex: 1});
+}
 function checkCourse(course, size) {
   const {day: d, path, corners, length, step, crests, bridges, wall} = course;
   assert.ok(length >= size.length[0] && length <= size.length[1], 'length ' + d);
@@ -67,6 +81,7 @@ function checkMap(map) {
   return pace;
 }
 
+if (isMainThread) checkGarage();
 if (!isMainThread) {
   const {from, to, pace, maps} = workerData, out = {days: [], pace: [], maps: []}, pack = mapPack();
   for (const i of maps) out.maps.push({i, ...checkMap(pack[i])});

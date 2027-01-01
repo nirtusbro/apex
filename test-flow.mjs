@@ -6,6 +6,7 @@ import * as course from './dist/js/course.js';
 import * as physics from './dist/js/physics.js';
 import * as bot from './dist/js/bot.js';
 import * as settings from './dist/js/settings.js';
+import * as garage from './dist/js/garage.js';
 import {mapPack} from './dist/js/maps.js';
 import * as replay from './dist/js/replay.js';
 import {database} from './server/d1.mjs';
@@ -34,7 +35,7 @@ async function launch(more = {}) {
   const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener: (k, f) => heard[k] = f};
   const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); this.fov = o.fov; this.racing = o.racing; this.shaky = o.shaky; }, event() {}, reset() {}, show(c) { this.course = c; }, detail(sharp) { this.sharp = sharp; }, project: () => [0, 0]};
   let frame, t = 0;
-  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...replay, ...online, ...challenge, ...lobby, ...race, Party, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
+  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...garage, ...replay, ...online, ...challenge, ...lobby, ...race, Party, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
     localStorage: {get length() { return saved.size; }, key: i => [...saved.keys()][i], removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
     URLSearchParams, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), clearTimeout() {}, requestAnimationFrame: fn => frame = fn,
@@ -188,14 +189,14 @@ for (const fps of [60, 75, 120, 144, 165, 240]) {
 a.key('KeyR'); a.up('KeyW');
 
 // The motor runs only while the car does. It is silent on the results, the grid and the start lights, however the lap before ended.
-a.get('game.cars=[{container:{}}];sound={target:game.cars[0].container,motor:0,listener:{context:{resume(){}},setMasterVolume(){}},update(dt,speed){this.motor=.03+speed},quiet(){this.motor=0},playImpact(){}}');
+a.get('game.car={container:{}};sound={motor:0,listener:{context:{resume(){}},setMasterVolume(){}},update(dt,speed){this.motor=.03+speed},quiet(){this.motor=0},playImpact(){}}');
 const silent = when => assert.equal(a.get('sound.motor'), 0, 'the motor must be silent ' + when);
 a.key('KeyW'); a.up('KeyW'); a.key('KeyW'); a.advance(3); assert.equal(a.get('state'), 'driving'); assert.ok(a.get('sound.motor') > .1);
 a.key('KeyR'); a.up('KeyR'); a.up('KeyW'); silent('on the grid after a restart');
 a.key('KeyW'); a.advance(1); assert.equal(a.get('state'), 'lights'); silent('during the lights'); a.up('KeyW');
 // Slowly, so that it is no new best. On this map that takes more than a minute.
 a.key('KeyR'); a.up('KeyR'); drive(a, 3.1); drive(a, 3.1); assert.ok(a.get('modal.open')); assert.equal(a.get('readGhost().ms'), practised); silent('on the results');
-a.dom['#again'].onclick(); silent('on the grid of the next lap'); a.get('delete game.cars;sound=null');
+a.dom['#again'].onclick(); silent('on the grid of the next lap'); a.get('delete game.car;sound=null');
 
 // The daily: five minutes on a clock that runs only while a ranked lap is driven.
 const html = () => a.dom['#content'].innerHTML, onBoard = id => db.prepare('SELECT ms FROM laps WHERE board = ?').get(id + '/20815/' + replay.RULES)?.ms ?? null;
@@ -296,7 +297,7 @@ a = await launch(); a.dom['#options'].onclick(); assert.equal(a.dom['#mapSize'].
 a.dom['#mapSize'].value = '150'; a.dom['#mapSize'].oninput(); a.dom['#mapSize'].onchange(); assert.equal(a.dom['#mapSizeValue'].textContent, '150%'); a.dom['#dismiss'].onclick();
 a = await launch(); assert.equal(a.get('mapScale'), 1.5); saved.delete('apex.map');
 // Volume: heard in the menu for a moment, kept after a reload, and all the way down is mute, which remembers how loud it was.
-a = await launch(); a.get('sound={quiet(){},update(){},playImpact(){},target:{children:[]},listener:{context:{resume(){}},setMasterVolume(v){this.level=v}}};game.cars=[{container:sound.target}]');
+a = await launch(); a.get('sound={quiet(){},update(){},playImpact(){},listener:{context:{resume(){}},setMasterVolume(v){this.level=v}}};game.car={}');
 const level = () => a.get('sound.listener.level'), turn = v => { a.dom['#volume'].value = v; a.dom['#volume'].oninput(); a.dom['#volume'].onchange(); };
 a.dom['#options'].onclick(); turn('50'); assert.equal(level(), .65 / 4); a.pump(); assert.equal(level(), 0, 'the menus are silent'); a.dom['#dismiss'].onclick();
 a.dom['#options'].onclick(); turn('5'); turn('0'); assert.equal(a.dom['#volumeValue'].textContent, 'Muted'); assert.equal(level(), 0); a.dom['#dismiss'].onclick();
@@ -596,7 +597,10 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   // The host changes the settings, and both see it.
   h.dom['#pick-attic'].onclick(); await quietly(h, f); assert.deepEqual([...f.get('party.room.rules.maps')], ['kitchen', 'garage', 'attic']); h.dom['#pick-attic'].onclick(); await quietly(h, f);
   h.dom['#rule-apexes'].checked = false; h.dom['#rule-apexes'].onchange(); await quietly(h, f); assert.equal(f.get('party.room.rules.apexes'), false);
-  f.get('choose(2)'); await quietly(h, f); assert.equal(h.get('party.room.players[1].paint'), 2);
+  f.get('wear(lookFor("vintage"))'); await quietly(h, f); assert.equal(h.get('party.room.players[1].paint'), 2); assert.equal(h.get('lookOf(party.room.players[1])'), 'vintage.own.own.own.own.own');
+  // A car from a pack goes along with all its parts, and the arrows in the lobby pick the next one. Whoever plays an older copy gets one of the first four.
+  f.get('wear("petit.pink.own.tall.duck.own")'); await quietly(h, f); assert.equal(h.get('lookOf(party.room.players[1])'), 'petit.pink.own.tall.duck.own'); assert.equal(h.get('party.room.players[1].paint'), 0); assert.match(page(h), /--paint:#f56fa8/);
+  assert.equal(h.get('lookOf({paint:3})'), 'hotrod.own.own.own.own.own'); f.dom['#mine-next'].onclick(); await quietly(h, f); assert.equal(h.get('lookOf(party.room.players[1])'), 'comet.own.own.own.own.own', 'the arrows only stop at cars that are open');
   // Looking at another menu does not leave the room, and the race fetches everyone.
   f.dom['#pack'].onclick(); assert.ok(f.get('party'));
   // Not even a replay does.
@@ -656,16 +660,16 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   // With three, the first one out watches the other two to the end.
   {
     h.dom['#again'].onclick(); await quietly(h, k); const l = await visit('#room=' + safe), all = [h, k, l]; type(l, '#nick', 'Lou'); type(l, '#code', safe); l.dom['#enter'].onclick(); await quietly(...all); type(l, '#code', safe); type(l, '#word', 'nova'); l.dom['#enter'].onclick(); await quietly(...all);
-    l.get('choose(3)'); h.get('choose(1)'); await quietly(...all); h.dom['#go'].onclick(); await quietly(...all); for (const [g, pace] of [[h, 4.2], [k, 4], [l, 3.3]]) hands.set(g, {pace, memo: {}});
+    l.get('wear(lookFor("hotrod"))'); h.get('wear("beetle.sky.own.own.party.own")'); await quietly(...all); h.dom['#go'].onclick(); await quietly(...all); for (const [g, pace] of [[h, 4.2], [k, 4], [l, 3.3]]) hands.set(g, {pace, memo: {}});
     await together(90, all, () => l.get('state') === 'spectating'); assert.equal(l.get('state'), 'spectating'); assert.equal(h.get('party.room.phase'), 'racing'); assert.equal(l.get('modal.open'), false); assert.equal(l.dom['#prompt'].textContent, '');
     // It starts with the leader, whose car is where they say it is, and in their colour.
-    assert.equal(l.get('heat.eye.name'), 'Hana'); assert.match(l.dom['#trial'].textContent, /^Watching Hana, 1st of 2, lap 2$/); assert.equal(l.get('carShown()'), 1); assert.equal(l.get('paint'), 3); assert.ok(!l.get('others()').some(p => p.name === 'Hana'));
+    assert.equal(l.get('heat.eye.name'), 'Hana'); assert.match(l.dom['#trial'].textContent, /^Watching Hana, 1st of 2, lap 2$/); assert.equal(l.get('carShown()'), 'beetle.sky.own.own.party.own'); assert.equal(l.get('garage.ride'), 'hotrod.own.own.own.own.own'); assert.ok(!l.get('others()').some(p => p.name === 'Hana'));
     const near = () => { const me = l.get('run'), it = (l.get('heat.eye.name') === 'Hana' ? h : k).get('run'); assert.ok(Math.hypot(me.x - it.x, me.z - it.z) < .6, 'the camera is on the car'); };
     await together(2, all); near(); assert.ok(l.get('run.speed') > 2); assert.ok(Math.abs(l.get('run.time') - h.get('run.time')) < .05); const sent = l.get('heat.sent'); await together(1, all); assert.equal(l.get('heat.sent'), sent, 'whoever is out sends nothing');
     // Switching, round and round. The gas and Restart do nothing.
     l.key('ArrowRight'); assert.equal(l.get('heat.eye.name'), 'Kai'); assert.match(l.dom['#trial'].textContent, /^Watching Kai, 2nd of 2/); near(); l.key('KeyW'); l.key('KeyR'); l.key('ArrowRight', {repeat: true}); assert.equal(l.get('heat.eye.name'), 'Kai'); l.dom['#eye-next'].onclick(); assert.equal(l.get('heat.eye.name'), 'Hana'); l.key('ArrowLeft'); assert.equal(l.get('heat.eye.name'), 'Kai');
     // Kai is out on the second lap, so the camera goes to the winner before the scores come up.
-    let last = ''; await together(90, all, () => { if (l.get('state') === 'finished') last = l.get('heat.eye.name') + ': ' + l.dom['#prompt'].textContent; return all.every(over); }); assert.equal(last, 'Hana: Hana wins!'); assert.match(page(l), /Hana.*Winner.*Kai.*Out, lap 2.*Lou.*Out, lap 1/s); assert.equal(l.get('carShown()'), 3);
+    let last = ''; await together(90, all, () => { if (l.get('state') === 'finished') last = l.get('heat.eye.name') + ': ' + l.dom['#prompt'].textContent; return all.every(over); }); assert.equal(last, 'Hana: Hana wins!'); assert.match(page(l), /Hana.*Winner.*Kai.*Out, lap 2.*Lou.*Out, lap 1/s); assert.equal(l.get('carShown()'), 'hotrod.own.own.own.own.own');
     // Not everyone wants to watch. The scores are there, and the race goes on without them.
     h.dom['#again'].onclick(); await quietly(...all); h.dom['#rule-bumps'].checked = false; h.dom['#rule-bumps'].onchange(); await quietly(...all); h.dom['#go'].onclick(); await quietly(...all); for (const [g, pace] of [[h, 4.2], [k, 4], [l, 3.3]]) hands.set(g, {pace, memo: {}});
     await together(90, all, () => l.get('state') === 'spectating'); l.key('Escape'); assert.ok(over(l)); assert.match(page(l), /still on the track/); assert.equal(h.get('party.room.phase'), 'racing');
@@ -684,4 +688,33 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   // A room that is gone says so.
   await quietly(h); now += 20 * 60000; await ROOMS.tick(); const g = await visit('#room=' + code); type(g, '#nick', 'Gil'); type(g, '#code', code); g.dom['#enter'].onclick(); await quietly(g); assert.match(page(g), /does not exist/); assert.equal(g.get('party'), null);
 }
-console.log('Passed the first visit, all six maps and their pages, launch windows, the five minutes of the daily, practice, pause, finish, ghosts, replays, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, music, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, past tracks, landscape on phones, the steering pad, steering by dragging, the sensitivity and height of the touch controls, the restart button and multiplayer rooms.');
+// The cars. Everyone starts with the first pack, and the car and its parts are still there on the next visit.
+{
+  const own = id => garage.tidyLook(id), html = () => a.dom['#content'].innerHTML, shelf = () => a.dom['#shelf'].innerHTML, kept = () => JSON.parse(saved.get('apex.garage'));
+  saved.clear(); saved.set('apex.muted', 'false'); a = await launch(); assert.equal(a.get('garage.ride'), own('comet')); assert.ok(!saved.has('apex.garage'), 'looking around stores nothing');
+  a.dom['#cars'].onclick(); assert.match(html(), /<h2>Cars<\/h2>/); assert.match(shelf(), /Gravel Kings.*0 of 6 medals/s); assert.equal(a.get('bayOpen()'), true);
+  a.dom['#car-beetle'].onclick(); assert.equal(kept().ride, own('beetle')); assert.equal(a.get('carShown()'), own('beetle'));
+  // A locked car can be looked at but not kept, and says what it takes. Nor can a part that goes on one.
+  a.dom['#car-petit'].onclick(); assert.equal(a.get('carShown()'), own('petit')); assert.equal(kept().ride, own('beetle')); assert.match(a.dom['#fitted'].innerHTML, /6 medals to unlock Gravel Kings\. You have 0\./);
+  a.dom['#bay-paint'].onclick(); a.dom['#part-pink'].onclick(); assert.equal(a.get('carShown()'), 'petit.pink.own.own.own.own'); assert.equal(kept().ride, own('beetle'));
+  a.dom['#bay-cars'].onclick(); a.dom['#car-beetle'].onclick(); a.dom['#bay-hat'].onclick(); a.dom['#part-party'].onclick(); assert.equal(kept().ride, 'beetle.own.own.own.party.own');
+  // Trying on a locked hat leaves the one that is kept alone, and paint picked meanwhile stays.
+  a.dom['#part-crown'].onclick(); assert.match(a.dom['#fitted'].innerHTML, /secret Apex time/); a.dom['#bay-paint'].onclick(); a.dom['#part-sky'].onclick();
+  assert.equal(a.get('carShown()'), 'beetle.sky.own.own.crown.own'); assert.equal(kept().ride, 'beetle.sky.own.own.party.own');
+  a.dom['#dismiss'].onclick(); assert.equal(a.get('carShown()'), 'beetle.sky.own.own.party.own', 'what was only tried on comes off'); assert.equal(a.get('trying!==null&&bayOpen()'), false);
+  a = await launch(); assert.equal(a.get('garage.ride'), 'beetle.sky.own.own.party.own'); a.dom['#ride-next'].onclick(); assert.equal(a.get('garage.ride'), own('vintage')); a.dom['#ride-prev'].onclick(); assert.equal(a.get('garage.ride'), 'beetle.sky.own.own.party.own', 'every car keeps its own parts');
+  a.dom['#cars'].onclick(); a.dom['#strip'].onclick(); assert.equal(a.get('garage.ride'), own('beetle')); a.dom['#dismiss'].onclick();
+  // Laps driven before there were packs count. Gold on a map gives its hat, and every medal counts once.
+  const lap = (id, place) => { const t = a.get('tracks')[id]; saved.set(t.ghostKey, JSON.stringify({day: t.course.day, ms: t.pace[place].ms - 1, cones: '', frames: [], splits: []})); };
+  lap('kitchen', 1); lap('attic', 3); a = await launch(); assert.deepEqual({...a.get('garage.won')}.medals, 4); assert.deepEqual([...a.get('garage.won.golds')], ['kitchen']); assert.ok(a.get('unseen().length') > 2);
+  a.dom['#cars'].onclick(); assert.equal(a.get('unseen().length'), 0, 'the page has been seen'); a.dom['#bay-hat'].onclick(); assert.match(shelf(), /Chef’s hat<\/span><small class="won">New/); a.dom['#part-chef'].onclick(); assert.equal(kept().ride, 'beetle.own.own.own.chef.own'); a.dom['#dismiss'].onclick();
+  // The next medals open a pack, which the results of that lap say, and the way there leads to the cars.
+  lap('garage', 3); saved.delete('apex.v3.map.bathroom'); a.dom['#pack'].onclick(); a.dom['#map-bathroom'].onclick(); a.dom['#drive'].onclick(); a.pump(); a.get('track.pace.forEach((m,i)=>m.ms=(i<2?1:200)*1000)'); drive(a);
+  assert.equal(a.get('state'), 'finished'); assert.match(html(), /id="spoils".*the Gravel Kings car pack/s); a.dom['#spoils'].onclick(); assert.match(html(), /<h2>Cars<\/h2>/); a.dom['#car-petit'].onclick(); assert.equal(kept().ride, own('petit'));
+  // Once open, always open, even if the laps are gone. What a browser has stored can be anything.
+  for (const key of [...saved.keys()]) if (key.startsWith('apex.v3.')) saved.delete(key);
+  a = await launch(); assert.equal(a.get('garage.ride'), own('petit')); assert.ok(a.get('garage.won.medals') >= 6);
+  saved.set('apex.garage', JSON.stringify({ride: 'cuneo.own.own.own.crown.own', looks: {nope: 'x', beetle: 7}, won: {medals: 'many', golds: 'all'}})); a = await launch(); assert.equal(a.get('garage.ride'), garage.START); assert.equal(a.get('lookFor("beetle")'), own('beetle'));
+  a.dom['#cars'].onclick(); assert.equal(a.get('game.course===undefined||game.course===course'), true); a.dom['#dismiss'].onclick();
+}
+console.log('Passed the first visit, all six maps and their pages, launch windows, the five minutes of the daily, practice, pause, finish, ghosts, replays, a tab closed during a lap, the end of the clock, share, challenges, field of view, map size, volume, music, choice of ghosts, graphics, swapped touch buttons, camera shake, daily reset, leaderboards, past tracks, landscape on phones, the steering pad, steering by dragging, the sensitivity and height of the touch controls, the restart button, the cars and their parts, and multiplayer rooms.');

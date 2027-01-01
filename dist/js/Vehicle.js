@@ -34,7 +34,12 @@ export class Vehicle {
 
 	init( model ) {
 
-		const vehicleModel = model.clone();
+		// Another car may take the place of the one that was here. What else the container holds stays.
+		if ( this.model ) this.container.remove( this.model );
+		this.wheels = [];
+		this.key = null;
+
+		const vehicleModel = this.model = model.clone();
 
 		this.container.add( vehicleModel );
 

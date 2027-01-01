@@ -10,6 +10,7 @@ import {Racer,Rival,pack,unpack} from './race.js';
 import {Party} from './party.js';
 import {challengeLink,readChallenge} from './challenge.js';
 import {settingById} from './settings.js';
+import {PACKS,CARS,PARTS,START,NOTHING,PRIZES,carById,partOf,readLook,writeLook,tidyLook,colorOf,oldNumber,fromNumber,isOpen,mostOf,readWon,newlyOpen,allowed} from './garage.js';
 import {world} from './world.js';
 import {GameAudio} from './Audio.js';
 import {Sfx} from './sfx.js';
@@ -30,12 +31,10 @@ tracks.free={id:'free',course:daily,ghostKey:'apex.v3.free',ranked:tracks.race,p
 // `menu` opens the page of a track that is not today's, which is where its races start from and lead back to.
 for(const course of maps)tracks[course.id]={id:course.id,course,board:course.id,ghostKey:course.id==='attic'?'apex.v3.practice':'apex.v3.map.'+course.id,pace:medalsFrom({time:course.pace,splits:[]},course),menu:()=>trackPage(course.id)};
 let track,course,point;
-// Same order as the cars in toys.js.
-const garage=[['Comet','#f0301f'],['Beetle','#ffc21a'],['Vintage racer','#1f9d57'],['Hot rod','#8a4df0']];
 // mode: 'race' for a ranked lap on the daily track, 'free' for practice there, 'room' for a multiplayer race, otherwise the id of a map or of a past day's track
 // state: home, grid, starting, lights, driving, finished, paused, replay, spectating
 // tape: what the driver does on each tick of this run, so that a lap can be checked by the leaderboard server
-let run,tape,state='home',mode='race',paint=0,game,prev=0,clock=0;
+let run,tape,state='home',mode='race',game,prev=0,clock=0;
 let party=null,heat=null;   // multiplayer: see the rooms further down
 // ghost: your best lap on this track, driven beside you. toBeat: what the gap at each split is to, your best lap or else the next medal.
 let ghost=null,toBeat=null,pressedAt=null,touch=false,finishHold=0;
@@ -98,7 +97,7 @@ function fit(){
   }
   // On a phone held upright the car stands halfway between the stripe and the row of colours.
   const rem=parseFloat(getComputedStyle(document.documentElement).fontSize),stripe=title.getBoundingClientRect().bottom+2.4*rem;
-  ASIDE.home[1][1]=.5-(stripe+$('#paint').getBoundingClientRect().top)/2/innerHeight;
+  ASIDE.home[1][1]=.5-(stripe+$('#ride').getBoundingClientRect().top)/2/innerHeight;
 }
 addEventListener('resize',fit);
 // Again once the typeface is there, which is wider or narrower than what stood in for it.
@@ -109,19 +108,6 @@ function countdown(){
   if(!t&&state==='home'&&!$('#dialog').open)location.reload();
 }
 setInterval(countdown,1000);countdown();
-function choose(index){
-  paint=index;
-  garage.forEach((_,i)=>$('#paint').children[i].setAttribute('aria-pressed',i===index));
-  carName.textContent=garage[index][0];
-  party?.send({t:'paint',paint});
-}
-const carName=document.createElement('span');carName.id='car';
-garage.forEach(([name,c],i)=>{
-  const b=document.createElement('button');b.style.setProperty('--paint',c);
-  b.title=name;b.setAttribute('aria-label',name);
-  b.onclick=()=>choose(i);$('#paint').append(b);
-});
-choose(0);$('#paint').append(carName);
 const modal=$('#dialog'),content=$('#content'),keys=new Set();
 const storageKey='apex.v3.'+day,mutedKey='apex.muted',volumeKey='apex.volume',musicKey='apex.music',fovKey='apex.fov',mapKey='apex.map',chaseKey='apex.ghosts',shakeKey='apex.shake',looksKey='apex.graphics',swapKey='apex.swap',steeringKey='apex.steering',senseKey='apex.sense',liftKey='apex.lift';
 const memory={};
@@ -140,6 +126,57 @@ function save(key,value){
   try{localStorage.setItem(key,JSON.stringify(value));return true}
   catch{persistent=false;return false}
 }
+// The garage: the car being driven, how each one was put together, the medals won so far, and which prizes have been looked at.
+// The words and the rules are in garage.js. Cars only look different, so nothing of this reaches the physics.
+const garageKey='apex.garage',garage=(data=>({won:readWon(data?.won),ride:START,
+  looks:Object.fromEntries(Object.entries(data?.looks??{}).map(([id,text])=>[id,tidyLook(text)]).filter(([id,text])=>readLook(text).car===id)),
+  seen:Array.isArray(data?.seen)?data.seen:[],was:data?.ride}))(load(garageKey,null));
+garage.ride=allowed(garage.was,garage.won);delete garage.was;
+const lookFor=id=>garage.looks[id]??tidyLook(id),fitted=(text,kind,id)=>writeLook({...readLook(text),[kind]:id});
+const packOf=text=>carById(readLook(text).car).pack,nameOfCar=text=>carById(readLook(text).car).name;
+const openPrizes=()=>PRIZES.filter(p=>isOpen(p.needs,garage.won)),unseen=()=>openPrizes().filter(p=>!garage.seen.includes(p.id));
+// The other cars of the same pack wait by the grid.
+let parked=[];
+const park=()=>{parked=packOf(garage.ride).cars.filter(c=>c.id!==readLook(garage.ride).car).map(c=>lookFor(c.id))};
+park();
+function wear(text){
+  garage.ride=text;garage.looks[readLook(text).car]=text;save(garageKey,garage);park();rideUI();
+  if(party){Object.assign(party,{look:text,paint:oldNumber(text)});party.send({t:'paint',paint:party.paint,look:text})}
+}
+// On to the next car that is open, for the arrows on the title screen and in a room.
+function flick(by){
+  const open=CARS.filter(c=>isOpen(c.pack.needs,garage.won)),at=open.findIndex(c=>c.id===readLook(garage.ride).car);
+  wear(lookFor(open[(at+by+open.length)%open.length].id));
+}
+const rideRow=at=>'<button class="secondary square" id="'+at+'-prev" aria-label="Previous car" title="Previous car">'+icon('back')+'</button><button class="secondary square" id="'+at+'-next" aria-label="Next car" title="Next car">'+icon('next')+'</button>'+
+  '<button class="link" id="'+at+'-name" title="Cars and parts"><span>'+nameOfCar(garage.ride)+'</span><small>Customise</small>'+icon('next')+'</button>';
+function bindRide(at,again=()=>{}){
+  for(const [go,by] of [['prev',-1],['next',1]])$('#'+at+'-'+go).onclick=()=>{flick(by);again();$('#'+at+'-'+go).focus()};
+  $('#'+at+'-name').onclick=()=>toCars('cars');
+}
+function rideUI(){$('#ride').innerHTML=rideRow('ride');bindRide('ride');for(const go of ['prev','next','name'])$('#ride-'+go).disabled=!game}
+// Every medal the player has: up to three on each map and each day, and a fourth for beating the secret time.
+function tally(){
+  const sum={medals:0,golds:[],apex:0},all=load(paceKey,null),times=all?.rules===RULES?all.of:null;
+  const add=(ms,pace,map)=>{
+    const at=pace?medalFor(ms,pace.map(m=>m.ms)):-1;
+    if(at<0)return;
+    sum.medals+=4-at;if(!at)sum.apex++;if(map&&at<2)sum.golds.push(map);
+  };
+  for(const {id} of maps)add(bestOn(tracks[id]),tracks[id].pace,id);
+  add(bestOn(tracks.free),tracks.race.pace);
+  for(let d=LAUNCH;d<day;d++)if(Number.isFinite(times?.[d]))add(bestOf([load(pastKey(d),null),rankedOn(d)].filter(Boolean)),medalsFrom({time:times[d],splits:[]}));
+  return sum;
+}
+// Counts the medals again, and gives back what the new ones open.
+function earn(){
+  const before=garage.won,after=mostOf(before,tally());
+  if(JSON.stringify(after)===JSON.stringify(before))return [];
+  garage.won=after;save(garageKey,garage);newsUI();
+  return newlyOpen(before,after);
+}
+// A dot on the way to the cars while there is something new.
+function newsUI(){const on=unseen().length?'add':'remove';for(const b of [$('#cars'),...document.querySelectorAll('[data-do=cars]')])b.classList[on]('news')}
 let runs=load(storageKey,[]),activeId,muted=load(mutedKey,false),sound,sfx,band,accum=0;
 // Vertical field of view of the racing camera, in degrees. The title screen keeps its own.
 const FOV={min:30,max:60,usual:38};
@@ -304,16 +341,16 @@ const link=(id,label,look='next')=>'<button class="link" id="'+id+'">'+label+(lo
 // The same bar across the top as on the title screen. Its buttons say where they go in `data-do`.
 function page(on,body,again,look='split'){
   const place=(to,label)=>'<button data-do="'+to+'"'+(to===on?' aria-current="page"':'')+'>'+label+'</button>',tool=(to,label,look)=>'<button data-do="'+to+'" aria-label="'+label+'" title="'+label+'"'+(to==='audio'?' class="audio"':'')+'>'+icon(look)+'</button>';
-  show('<header><button class="home" data-do="home" aria-label="Apex Drifters, home"><svg class="logo" viewBox="0 0 490.3 100" aria-hidden="true"><use href="#logotype"/></svg></button><nav class="places" aria-label="Main">'+place('home','Daily')+place('pack','Maps')+(online?place('rooms',roomsLabel()):'')+'</nav>'+
+  show('<header><button class="home" data-do="home" aria-label="Apex Drifters, home"><svg class="logo" viewBox="0 0 490.3 100" aria-hidden="true"><use href="#logotype"/></svg></button><nav class="places" aria-label="Main">'+place('home','Daily')+place('pack','Maps')+place('cars','Cars')+(online?place('rooms',roomsLabel()):'')+'</nav>'+
     '<div class="tools">'+tool('audio',muted?'Enable sound':'Mute sound',muted?'mute':'sound')+tool('options','Settings','sliders')+'<button data-do="driver" class="who" title="Driver">'+icon('helmet')+'<span>'+whoLabel()+'</span></button></div></header>'+body,()=>{},'page '+look);
-  reopen=again;
+  reopen=again;newsUI();
 }
 content.onclick=e=>{
   const to=e.target.closest?.('[data-do]')?.dataset.do;
   if(!to)return;
   if(to==='home')hide();
   else if(to==='audio')$('#audio').onclick();
-  else if(['pack','rooms'].includes(to)){onClose=()=>{};$('#'+to).onclick()}
+  else if(['pack','cars','rooms'].includes(to)){onClose=()=>{};$('#'+to).onclick()}
   else over($('#'+to).onclick,reopen);
 };
 // Opens a menu on top of another, which comes back when it closes.
@@ -327,11 +364,11 @@ function behind(c=daily){
   if(c===daily)go();else setTimeout(go,60);
 }
 // How far to the side the camera looks while a menu is open, on a wide screen and on a phone held upright. It glides there.
-const ASIDE={home:[[-.212,-.016],[0,-.016]],split:[[-.385,-.016],[0,-.016]],side:[[-.27,-.016],[0,.3]],set:[[-.13,0],[0,.27]],stop:[[-.1,0],[0,.24]]};
+const ASIDE={home:[[-.212,-.016],[0,-.016]],split:[[-.385,-.016],[0,-.016]],bay:[[-.28,-.03],[0,.26]],side:[[-.27,-.016],[0,.3]],set:[[-.13,0],[0,.27]],stop:[[-.1,0],[0,.24]]};
 let aside=null,wasAbove;
 function glide(dt,above){
   const way=innerWidth<900&&innerHeight>innerWidth?1:0,look=modal.open?modal.className??'':'';
-  const to=ASIDE[preview?'set':state!=='home'?look.includes('side')?'stop':'':look.includes('split')?'split':look.includes('side')?'side':'home']?.[way]??[0,0];
+  const to=ASIDE[preview?'set':state!=='home'?look.includes('side')?'stop':'':look.includes('split')?'split':look.includes('bay')?'bay':look.includes('side')?'side':'home']?.[way]??[0,0];
   const at=look.includes('above')?[0,0]:to;
   if(!aside||above!==wasAbove||!motion)aside=[...at];
   else aside=aside.map((v,i)=>{const next=v+(at[i]-v)*(1-Math.exp(-dt*9));return Math.abs(next-at[i])<.0005?at[i]:next});
@@ -362,9 +399,9 @@ function homeUI(){
   if($('#how'))$('#how').onclick=()=>settings('how');
   $('#start span').textContent=left?'Race':'Practice';
   $('#today').hidden=$('#rooms').hidden=!online;
-  $('#start').disabled=$('#pack').disabled=$('#rooms').disabled=$('#past').disabled=$('#today').disabled=!game;
+  $('#start').disabled=$('#pack').disabled=$('#cars').disabled=$('#rooms').disabled=$('#past').disabled=$('#today').disabled=!game;
   $('#past').hidden=day<=LAUNCH;
-  medalUI();claimUI();spotUI();
+  medalUI();claimUI();spotUI();rideUI();newsUI();
   if(!persistent){$('#target').hidden=false;$('#target').textContent='Storage unavailable. Runs last only in this tab.'}
   fit();
 }
@@ -442,22 +479,15 @@ function volume(){
   band?.mix(level,!modal.open&&!reel?.held&&['driving','finished','replay','spectating'].includes(state));
   for(const b of document.querySelectorAll('.audio')){b.innerHTML=icon(muted?'mute':'sound');b.title=muted?'Enable sound':'Mute sound';b.setAttribute('aria-label',b.title)}
 }
-// Whose car the camera is on: the player's own, or the one being watched after a knockout.
-const carShown=()=>heat?.eye?.paint??paint;
+// Whose car the camera is on: the player's own, the one being tried on, or the one being watched after a knockout.
+const carShown=()=>heat?.eye?.look??(bayOpen()&&trying||garage.ride);
 function initSound(){
   if(!sound&&(window.AudioContext||window.webkitAudioContext)){
     try{
-      sound=new GameAudio();sound.init(game.cam,game.cars[carShown()].container);sfx=new Sfx(sound.listener);band=new Music(sound.listener.context);
+      sound=new GameAudio();sound.init(game.cam,game.car.container);sfx=new Sfx(sound.listener);band=new Music(sound.listener.context);
     }catch{sound=sfx=band=null}
   }
-  if(sound){
-    const player=game.cars[carShown()].container;
-    if(sound.target!==player){
-      for(const child of [...sound.target.children])if(child.isAudio||child.type==='Audio'||child.type==='PositionalAudio')player.add(child);
-      sound.target=player;
-    }
-    sound.listener.context.resume();
-  }
+  sound?.listener.context.resume();
   volume();
 }
 // Browsers allow no sound before the first click or key, so the music of the title screen starts with that.
@@ -588,7 +618,7 @@ function finish(){
   game.event({type:'finish'},run);sfx?.medal(better||medal>=0&&medal<3);
   $('#prompt').textContent=fmt(ms);$('#prompt').classList.add('hint');$('#hint').textContent='';
   if(better&&run.frames.length<4000){const lap={day:course.day,ms,cones,frames:run.frames,splits:run.splits,rules:RULES,log:tape.log};if(track.past)shelve(lap);else save(track.ghostKey,lap)}
-  const done=()=>{sound?.quiet();volume();results(ms,own?.ms??null,cones)};
+  const done=()=>{sound?.quiet();volume();spoils=earn();results(ms,own?.ms??null,cones)};
   // Keep the tape of a lap that would move the player up a board. The boards of a past day are closed.
   if(online&&track.board&&![track,track.ranked].some(t=>t&&taped(t)?.ms<=ms))save(tapeKey(track),{day:course.day,rules:RULES,ms,log:tape.log});
   keep({ms,cones});pending=done;
@@ -617,7 +647,7 @@ function results(ms,previous,cones){
   const note=!foe?'':own<foe.ms?'You beat '+who+' by '+((foe.ms-own)/1000).toFixed(3)+' s.':own===foe.ms?'You tied '+who+'.':(foe.by?who:'Your friend')+' is '+((own-foe.ms)/1000).toFixed(3)+' s ahead.';
   const figure=(label,value)=>'<div><span>'+label+'</span><b>'+value+'</b></div>',gap=previous==null?0:ms-previous;
   show('<div class="lap"><section class="own"><p class="where">'+course.name+(ranked?', Daily #'+roundNumber(day):mode==='free'?', Practice':track.past?', '+course.idea:'')+'</p><h2>'+(better&&previous!=null?'New best!':'Lap complete')+'</h2><div id="score">'+fmt(ms)+discFor(ms,pace)+'</div>'+
-    (note?'<p class="note">'+note+'</p>':'')+
+    (note?'<p class="note">'+note+'</p>':'')+spoilsLine()+
     '<div class="figures">'+(previous==null?'':figure(better?'Against old best':'Against your best',(gap<0?'−':gap?'+':'')+(Math.abs(gap)/1000).toFixed(3)))+
       (!pace?'':!next?figure('Medals','All won'):next===pace[0]?figure('Medal',pace[won].label):figure('To '+next.label,((ms-next.ms)/1000).toFixed(3)))+
       figure('Apexes',[...cones].filter(c=>c==='1').length+' of '+cones.length)+'</div>'+
@@ -628,6 +658,7 @@ function results(ms,previous,cones){
   if($('#again'))$('#again').onclick=go(mode);
   if($('#free'))$('#free').onclick=go('free');
   if($('#share'))$('#share').onclick=share;
+  if($('#spoils'))$('#spoils').onclick=()=>{onClose=()=>{};toCars(spoils[0].kind??'cars')};
   if($('#watch'))$('#watch').onclick=()=>toReplay(track,()=>results(ms,previous,cones));
   $('#dare').onclick=()=>dareWith(track,own);
   if(!online)return;
@@ -781,7 +812,7 @@ function turn(dt){
   if(reel.held)return;
   if(run.finished){if(coast(dt))unspool();return}
   accum+=dt;advance(()=>reel.play.step());
-  sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,reel.play.input.z,run.air?0:game.cars?.[paint]?.driftIntensity??0);
+  sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,reel.play.input.z,run.air?0:game.car?.driftIntensity??0);
   setHud();
   if(!run.finished)return;
   last=null;finishHold=1.6;game.event({type:'finish'},run);
@@ -791,6 +822,110 @@ for(const [id,act] of [['hold',()=>hold()],['rewind',spool],['leave',unspool]]){
   const b=$('#replay-'+id);
   b.onmousedown=e=>e.preventDefault();   // no focus, or Space would press it as well
   b.onclick=act;
+}
+
+// The cars: every pack, and the parts that go on the car in front. Whatever is open goes on the car at once. Something locked can be
+// tried on to see what it looks like, and comes off again when the page closes: that is `trying`.
+let bay='cars',trying=null,news=new Set(),turning=0,turned=0;
+// How far round the car stands, to have what is being picked in view.
+const TURNS={cars:0,paint:0,wheels:-.4,wing:-1.6,hat:.1,key:-1.5};
+const bayOpen=()=>modal.open&&reopen===toCars;
+const places=id=>maps.find(m=>m.id===id)?.name??id,many=n=>n+(n===1?' medal':' medals');
+// The price in short: the medal it takes and where, or how many of any kind.
+const priceOf=needs=>needs.gold?disc(MEDALS[1])+places(needs.gold):needs.apex?disc(MEDALS[0])+'Any track':icon('padlock')+many(needs.medals);
+function lockWords(text){
+  const {won}=garage,look=readLook(text),pack=packOf(text),kind=Object.keys(PARTS).find(k=>!isOpen(partOf(k,look[k]).needs,won));
+  const count=(n,what)=>many(n)+' to unlock '+what+'. You have '+won.medals+'.';
+  if(!isOpen(pack.needs,won))return count(pack.needs.medals,pack.name);
+  if(!kind)return '';
+  const {needs,name}=partOf(kind,look[kind]);
+  return needs.gold?'Win gold on '+places(needs.gold)+' to unlock this.':needs.apex?'Beat the secret Apex time on any track to unlock this.':count(needs.medals,name);
+}
+function toCars(tab=bay){
+  if(state!=='home'){toHome(true);setHud()}
+  behind();earn();bay=tab;trying=null;turned=0;
+  // What is new says so for as long as this page is open.
+  news=new Set(unseen().map(p=>p.id));garage.seen=openPrizes().map(p=>p.id);if(news.size)save(garageKey,garage);
+  page('cars','<div class="body garage"><div class="title"><div><h2>Cars</h2><p>They look different and drive the same</p></div><div class="tally" title="Bronze, silver and gold each count, on every map and every daily track"><b>'+garage.won.medals+'</b><span>'+(garage.won.medals===1?'medal':'medals')+'</span></div></div>'+
+    '<div class="tabs" role="group" aria-label="What to change">'+[['cars','Cars'],...Object.entries(PARTS).map(([kind,{name}])=>[kind,name])].map(([id,name])=>'<button id="bay-'+id+'">'+name+'</button>').join('')+'</div>'+
+    '<div class="scroll" id="shelf"></div><div class="go" id="fitted"></div></div>',toCars,'bay');
+  for(const id of ['cars',...Object.keys(PARTS)])$('#bay-'+id).onclick=()=>{bay=id;stock();$('#shelf').scrollTop=0};
+  stock();
+}
+$('#cars').onclick=()=>toCars('cars');
+const tile=(id,name,look,{color,lock,fresh})=>'<button class="tile'+(lock?' locked':'')+'" id="'+id+'">'+(color?'<i class="dab" style="--paint:'+color+'"></i>':'<img id="'+id+'-shot" data-look="'+look+'" alt="">')+
+  '<span>'+name+'</span>'+(lock?'<small>'+lock+'</small>':fresh?'<small class="won">New</small>':'')+'</button>';
+// What the open tab has to choose from.
+function stock(){
+  const {won}=garage,base=trying??garage.ride;
+  turning=TURNS[bay];
+  if(bay==='cars'){
+    $('#shelf').innerHTML=PACKS.map(p=>{
+      const open=isOpen(p.needs,won),need=p.needs?.medals;
+      return '<section class="pack'+(open?'':' shut')+'"><h3><span>'+p.name+'</span><small>'+(open?news.has(p.id)?'<b class="won">New</b>':p.about:icon('padlock')+won.medals+' of '+many(need))+'</small></h3>'+(open?'':'<i class="meter" style="--f:'+Math.round(won.medals/need*100)+'%"></i>')+
+        '<div class="tiles">'+p.cars.map(c=>tile('car-'+c.id,c.name,lookFor(c.id),{})).join('')+'</div></section>';
+    }).join('');
+    for(const c of CARS){$('#car-'+c.id).onclick=()=>pickCar(c.id);shoot('car-'+c.id,lookFor(c.id))}
+  }else{
+    const {list}=PARTS[bay],plain=bay==='paint'||bay==='key';
+    $('#shelf').innerHTML='<div class="tiles'+(plain?' dabs':'')+'">'+list.map(p=>tile('part-'+p.id,p.name,fitted(base,bay,p.id),{color:plain&&(p.color??carById(readLook(base).car).paint),lock:!isOpen(p.needs,won)&&priceOf(p.needs),fresh:news.has(bay+'-'+p.id)})).join('')+'</div>';
+    for(const p of list){$('#part-'+p.id).onclick=()=>pickPart(bay,p.id);if(!plain)shoot('part-'+p.id,fitted(base,bay,p.id))}
+  }
+  bayUI();
+}
+function pickCar(id){
+  trying=null;
+  if(isOpen(carById(id).pack.needs,garage.won))wear(lookFor(id));else trying=lookFor(id);
+  bayUI();
+}
+// A part that is open stays on a car that is open, whatever else is only being tried on.
+function pickPart(kind,id){
+  const next=fitted(trying??garage.ride,kind,id);
+  if(isOpen(partOf(kind,id).needs,garage.won)&&isOpen(packOf(next).needs,garage.won))wear(fitted(garage.ride,kind,id));
+  trying=next===garage.ride?null:next;
+  bayUI();
+}
+// Marks what is on the car, and says what it is or what it takes.
+function bayUI(){
+  const text=trying??garage.ride,look=readLook(text),{name,about}=carById(look.car),lock=lockWords(text),changed=text!==tidyLook(look.car);
+  for(const id of ['cars',...Object.keys(PARTS)]){const b=$('#bay-'+id);b.setAttribute('aria-pressed',id===bay);b.classList[[...news].some(n=>n.startsWith(id+'-'))?'add':'remove']('news')}
+  if(bay==='cars')for(const c of CARS)$('#car-'+c.id).setAttribute('aria-pressed',c.id===look.car);
+  else for(const p of PARTS[bay].list)$('#part-'+p.id).setAttribute('aria-pressed',p.id===look[bay]);
+  $('#fitted').innerHTML='<div><strong>'+name+'</strong><span>'+(bay==='cars'?about:PARTS[bay].name+': '+partOf(bay,look[bay]).name)+'</span></div>'+
+    (lock?'<p class="needs" role="status">'+icon('padlock')+'<span>'+lock+'</span></p>':changed?link('strip','Back to original',''):'');
+  if($('#strip'))$('#strip').onclick=()=>{wear(tidyLook(look.car));trying=null;stock()};
+}
+// Pictures for the tiles, taken of the cars themselves. They are kept, so a page that was open before has them at once.
+const prints=new Map();
+// Wings and keys are seen from behind.
+function shoot(id,look){
+  if(!game?.portrait)return;
+  const back=bay==='wing'||bay==='key',key=look+back;
+  if(prints.size>200)prints.clear();
+  if(!prints.has(key))prints.set(key,game.portrait(look,back?-1.75:0));
+  prints.get(key).then(url=>{const el=$('#'+id+'-shot');if(el?.dataset.look===look){el.src=url;el.className='in'}});
+}
+// The car turns by hand, by dragging the empty side of the page.
+content.onpointerdown=e=>{
+  if(!bayOpen()||e.target!==content&&!e.target.classList?.contains('garage'))return;
+  let x=e.clientX;content.setPointerCapture(e.pointerId);
+  content.onpointermove=m=>{turned+=(m.clientX-x)*.012;x=m.clientX};
+  content.onlostpointercapture=content.onpointerup=content.onpointercancel=()=>{content.onpointermove=null};
+};
+let facing=0,away=1;
+function spin(dt){
+  const open=bayOpen(),to=open?turning+turned:0;
+  away+=((open?1.2:1)-away)*(motion?1-Math.exp(-dt*7):1);
+  // The short way round.
+  facing=motion?facing+angle(to-facing)*(1-Math.exp(-dt*7)):to;
+  return facing;
+}
+// What the last lap opened, for its results.
+let spoils=[];
+function spoilsLine(){
+  if(!spoils.length)return '';
+  const [first,...more]=spoils,what=p=>p.pack?'the '+p.name+' car pack':p.name.toLowerCase();
+  return '<button class="unlock" id="spoils">'+icon('unlocked')+'<span>Unlocked '+what(first)+(more.length===1?' and '+what(more[0]):more.length?' and '+more.length+' more':'')+'</span>'+icon('next')+'</button>';
 }
 
 // Multiplayer rooms. A `party` is the connection to a room, and `heat` the race being driven there. The server says what happens next
@@ -803,7 +938,9 @@ const seat={
   set(value){try{if(value)sessionStorage.setItem(seatKey,JSON.stringify(value));else sessionStorage.removeItem(seatKey)}catch{}},
 };
 const ordinal=n=>n+(['th','st','nd','rd'][n]??'th');
-const swatch=paint=>'<i class="swatch" style="--paint:'+garage[paint][1]+'"></i>';
+// A driver's car. Games from before the packs only say which of the first four it is.
+const lookOf=p=>p.look?tidyLook(p.look):fromNumber(p.paint);
+const swatch=p=>'<i class="swatch" style="--paint:'+colorOf(lookOf(p))+'"></i>';
 let toasted;
 function toast(text,time=5000){
   clearTimeout(toasted);$('#toast').textContent=text;$('#toast').hidden=!text;
@@ -884,7 +1021,7 @@ function join(code,password=null){
   leaveRoom();
   const kept=seat.get(),pass=kept?.code===code?kept.pass:newKey();
   seat.set({code,pass});
-  party=new Party({code,pass,name:player.name,paint,password},{room:onRoom,move:onMove,
+  party=new Party({code,pass,name:player.name,paint:oldNumber(garage.ride),look:garage.ride,password},{room:onRoom,move:onMove,
     lost:()=>{if(racing())toast('Connection lost. Trying again…');else if(roomsOpen())drawRoom()},
     over:(words,why)=>{
       // The first time that is news. After that it was the wrong one.
@@ -957,11 +1094,11 @@ function raceUp(r,key){
     for(const p of r.players){
       const there=r.racers[p.id];
       if(!there||p.id===r.you)continue;
-      const tag=document.createElement('b');tag.textContent=p.name;tag.style.setProperty('--paint',garage[p.paint][1]);$('#tags').append(tag);
-      mine.rivals.set(p.seat,Object.assign(new Rival(next,there.slot),{id:p.id,name:p.name,paint:p.paint,seat:p.seat,faint:!rules.bumps,tag}));
+      const tag=document.createElement('b');tag.textContent=p.name;tag.style.setProperty('--paint',colorOf(lookOf(p)));$('#tags').append(tag);
+      mine.rivals.set(p.seat,Object.assign(new Rival(next,there.slot),{id:p.id,name:p.name,look:lookOf(p),seat:p.seat,faint:!rules.bumps,tag}));
     }
     run.others=[...mine.rivals.values()];
-    drawMap(run.others.map(p=>'<circle class="pin" id="pin'+p.seat+'" style="--paint:'+garage[p.paint][1]+'" r="5.5" visibility="hidden"/>').join(''));
+    drawMap(run.others.map(p=>'<circle class="pin" id="pin'+p.seat+'" style="--paint:'+colorOf(p.look)+'" r="5.5" visibility="hidden"/>').join(''));
     pips.hidden=!rules.apexes;for(let i=0;i<next.corners.length;i++)setPip(i,'');
     game.reset(rules.apexes);$('#hint').textContent=next.tip;
     clockUI(true);setHud();initSound();
@@ -1082,7 +1219,7 @@ function follow(){
 function watching(dt){
   follow();setHud();
   if(prev>heat.hush){heat.hush=Infinity;$('#hint').textContent=''}
-  sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,run.speed>1?1:0,run.air?0:game.cars?.[carShown()]?.driftIntensity??0);
+  sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,run.speed>1?1:0,run.air?0:game.car?.driftIntensity??0);
 }
 // The server said something while the player was watching: who else is `out`, or who has won.
 function spectated(r,out){
@@ -1137,15 +1274,15 @@ function drawRoom(){
   behind(maps.find(m=>m.id===(set?rules.maps[0]:r.order[Math.min(r.race+(over&&more?1:0),r.order.length-1)]))??daily);
   $('#party').innerHTML='<div class="title"><div><h2>Room '+r.code+'</h2><p role="status">'+status+'</p></div></div><div class="scroll"><section class="mine crew">'+
       (set?'<div class="two-up">'+secondary('invite','Copy invite','send')+(boss?'<button class="secondary" id="secret" aria-expanded="'+lockOpen+'">'+icon('padlock')+'<span>'+(r.locked?'Password on':'Password')+'</span></button>':'')+'</div>'+lockForm(r,boss):'')+'<div id="copy"></div>'+
-      '<h3>'+(set?'Drivers<small>'+here.length+' of '+rules.size+'</small>':'Standings<small>Points</small>')+'</h3><ul>'+[...r.players].sort((a,b)=>set?0:b.points-a.points).map(p=>'<li class="'+(p.here?'':'off')+'">'+swatch(p.paint)+whose(p.id===r.you,p.name)+'<small>'+[p.id===r.host&&'Host',p.here?p.idle&&'Idle':'Away'].filter(Boolean).join(', ')+'</small>'+(set?'':'<b>'+p.points+'</b>')+'</li>').join('')+'</ul></section>'+
+      '<h3>'+(set?'Drivers<small>'+here.length+' of '+rules.size+'</small>':'Standings<small>Points</small>')+'</h3><ul>'+[...r.players].sort((a,b)=>set?0:b.points-a.points).map(p=>'<li class="'+(p.here?'':'off')+'">'+swatch(p)+whose(p.id===r.you,p.name)+'<small>'+[p.id===r.host&&'Host',p.here?p.idle&&'Idle':'Away'].filter(Boolean).join(', ')+'</small>'+(set?'':'<b>'+p.points+'</b>')+'</li>').join('')+'</ul></section>'+
     '<section class="list">'+(set?rulesForm(rules,boss,here.length):scoreTable(r)+legs(r))+'</section></div>'+
-    '<div class="go">'+(r.phase==='loading'||r.phase==='racing'?'':'<div class="cars" role="group" aria-label="Your car">'+garage.map(([name,c],i)=>'<button id="car-'+i+'" style="--paint:'+c+'" aria-label="'+name+'" title="'+name+'" aria-pressed="'+(i===paint)+'"></button>').join('')+'<span>'+garage[paint][0]+'</span></div>')+act+
+    '<div class="go">'+(r.phase==='loading'||r.phase==='racing'?'':'<div class="ride" role="group" aria-label="Your car">'+rideRow('mine')+'</div>')+act+
       '<div class="foot">'+(over&&more&&boss?'<button class="link" id="again">End the series</button>':set?'':link('invite','Copy invite',''))+'<button class="link" id="leave">Leave room</button></div></div>';
   if($('#invite'))$('#invite').onclick=()=>copy(invite(r.code),$('#invite'),'Link copied');
   $('#leave').onclick=()=>{leaveRoom();door()};
   if($('#go'))$('#go').onclick=()=>party.send({t:'start'});
   if($('#again'))$('#again').onclick=()=>party.send({t:'lobby'});
-  if(set||over)garage.forEach((_,i)=>{$('#car-'+i).onclick=()=>{choose(i);drawRoom()}});
+  if(set||over)bindRide('mine',drawRoom);
   if(set){
     $('#more-rules').onclick=()=>{moreRules=!moreRules;drawRoom();$('#more-rules').focus({preventScroll:true})};
     if(boss)bindRules(rules);
@@ -1218,7 +1355,7 @@ function scoreTable(r){
   return '<div class="heading"><h2>'+(title||place)+'</h2><p>'+(title?place+', '+what[0].toLowerCase()+what.slice(1):what)+'</p></div><div class="rows five"><table><thead><tr><th class="n">Pos</th><th class="who">Driver</th><th class="g">'+middle+'</th><th class="t">'+right+'</th><th class="m">Points</th></tr></thead><tbody>'+
     list.map((x,i)=>{
       const none=value(x)===null;
-      return '<tr class="'+(x.id===r.you?'you':'')+'"><td class="n">'+(none||!over&&mode==='knockout'&&!x.out?'–':i+1)+'</td><td class="who">'+swatch(x.paint)+whose(x.id===r.you,x.name)+'</td><td class="g">'+mid(x)+'</td><td class="t">'+(none?x.out||over?{race:'DNF',attack:'No lap',drift:'0'}[mode]:'Racing…':end(x,list[0],over))+'</td><td class="m">'+(over?'+'+(r.racers[x.id].points??0):'')+'</td></tr>';
+      return '<tr class="'+(x.id===r.you?'you':'')+'"><td class="n">'+(none||!over&&mode==='knockout'&&!x.out?'–':i+1)+'</td><td class="who">'+swatch(x)+whose(x.id===r.you,x.name)+'</td><td class="g">'+mid(x)+'</td><td class="t">'+(none?x.out||over?{race:'DNF',attack:'No lap',drift:'0'}[mode]:'Racing…':end(x,list[0],over))+'</td><td class="m">'+(over?'+'+(r.racers[x.id].points??0):'')+'</td></tr>';
     }).join('')+'</tbody></table></div>';
 }
 addEventListener('hashchange',()=>{const code=codeOf(new URLSearchParams(location.hash.slice(1)).get('room'));if(code&&game&&state==='home'&&online&&party?.code!==code)door('',code)});
@@ -1659,7 +1796,7 @@ function step(dt){
   accum=room?(prev-heat.green)/1000-run.ticks*tick:accum+dt;
   if(room&&accum>.5)Object.assign(input,{x:0,z:0,slide:false});
   advance(()=>{if(!room)tape.add(input);run.step(input)});
-  sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,input.z,run.air?0:game.cars?.[paint]?.driftIntensity??0);
+  sound?.update(Math.min(dt,.09),run.speed/TOP_SPEED,input.z,run.air?0:game.car?.driftIntensity??0);
   if(activeId){
     if(Math.floor(run.time)>kept){kept=Math.floor(run.time);keep(null,false)}
     // The clock has run out. This lap may still be finished.
@@ -1675,7 +1812,7 @@ function render(t){
   step(dt);shown=between();const cars=others();
   // Behind a menu is the room of its track, and a car on the grid there.
   const above=state!=='home'||preview||modal.open&&!!modal.className?.includes('above'),side=glide(dt,above);
-  game.draw({run:state==='home'&&scenery?scenery.run:shown,racing:above,aside:side,fov,moving:state==='driving'||state==='spectating'||!!reel&&!reel.held&&!run.finished,t:motion?t*.001:0,dt:state==='paused'||reel?.held?0:dt,ghost:ghostShown(),cars,shaky:shake,paint:carShown()});
+  game.draw({run:state==='home'&&scenery?scenery.run:shown,racing:above,aside:side,fov,moving:state==='driving'||state==='spectating'||!!reel&&!reel.held&&!run.finished,t:motion?t*.001:0,dt:state==='paused'||reel?.held?0:dt,ghost:ghostShown(),cars,shaky:shake,look:carShown(),parked,turn:spin(dt),away});
   chargeUI();othersUI(cars);
   requestAnimationFrame(render);
 }
@@ -1695,7 +1832,7 @@ function setPace(target){
       if(target.course===course&&state==='grid'&&mode!=='room')lineUp();
       // Maps have their times written down, and have no days.
       if(target.course.day>=LAUNCH)keepPace(target.course.day,step.value.time);
-      target.medals?.();redraw?.();
+      target.medals?.();redraw?.();if(state==='home')earn();
     }
     // The past day being looked at goes first, then the track being played, then the rest of the pack.
     const next=[wanted,track,...Object.values(tracks)].find(t=>t&&!t.paced);
