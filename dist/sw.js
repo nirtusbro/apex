@@ -30,7 +30,8 @@ async function answer(e, key) {
   if (key.startsWith('https://fonts.gstatic.com')) { const kept = await cache.match(key); if (kept) return kept; }
   try {
     // By its address, a stylesheet from elsewhere comes back readable. Otherwise nobody can tell whether it arrived.
-    const reply = await fetch(font ? key : e.request);
+    // GitHub Pages lets browsers use a file for ten minutes without asking. After an update that gives the old game, or half of each, so ask.
+    const reply = await fetch(key, {cache: font ? 'default' : 'no-cache'});
     if (reply.status === 200 && !reply.redirected) e.waitUntil(cache.put(key, reply.clone()).catch(() => {}));
     else if (!reply.ok) return await cache.match(key) ?? reply;
     return reply;

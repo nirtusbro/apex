@@ -222,9 +222,9 @@ if (!isMainThread) {
     const {readFileSync, existsSync} = await import('node:fs'), {default: path} = await import('node:path'), {default: vm} = await import('node:vm');
     const heard = {}, kept = new Map(), HOME = 'https://apexdrifters.io/';
     const cache = {addAll: async list => list.forEach(r => kept.set(r.url, new Response('old'))), match: async key => kept.get(key)?.clone(), put: async (key, reply) => void kept.set(key, reply)};
-    let site = () => { throw TypeError('offline'); };
+    let asked, site = () => { throw TypeError('offline'); };
     const scope = {addEventListener: (k, f) => heard[k] = f, skipWaiting() {}};
-    vm.runInNewContext(readFileSync('dist/sw.js', 'utf8'), {self: scope, location: {href: HOME + 'sw.js'}, URL, Request, caches: {open: async () => cache}, fetch: async r => site(r)});
+    vm.runInNewContext(readFileSync('dist/sw.js', 'utf8'), {self: scope, location: {href: HOME + 'sw.js'}, URL, Request, caches: {open: async () => cache}, fetch: async (r, how) => { asked = how?.cache; return site(r); }});
     let work = []; heard.install({waitUntil: p => work.push(p)}); await Promise.all(work);
     const listed = [...kept.keys()].map(u => u.slice(HOME.length) || 'index.html'), needed = new Set();
     for (const f of listed) assert.ok(existsSync('dist/' + f), f + ' is in sw.js but not in dist');
@@ -241,7 +241,7 @@ if (!isMainThread) {
     for (const url of ['', 'index.html', '?room=kitchen#beat=1', 'js/main.js']) assert.equal(await ask(HOME + url), 'old', url + ' without a connection');
     for (const url of [HOME + 'dev/', HOME + 'dev/js/main.js', 'https://apex-api.example.workers.dev/v1/rooms']) assert.equal(await ask(url), null, url);
     assert.equal(await ask(HOME, {method: 'POST'}), null);
-    site = () => new Response('new'); assert.equal(await ask(HOME + 'js/main.js'), 'new', 'the site goes before the copy');
+    site = () => new Response('new'); assert.equal(await ask(HOME + 'js/main.js'), 'new', 'the site goes before the copy'); assert.equal(asked, 'no-cache', 'and the browser does not answer for it');
     site = () => new Response('broken', {status: 503}); assert.equal(await ask(HOME + 'js/main.js'), 'new', 'and refreshes it');
     // Who is told how to install the game by hand. Chrome and Edge make an offer of their own.
     const {stepsFor} = await import('./dist/js/install.js'), iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ', mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ';

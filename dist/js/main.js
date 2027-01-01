@@ -204,6 +204,9 @@ if(typeof shake!=='boolean')shake=motion;
 // time. Where the browser keeps Esc to itself, leaving is all a press of it did, so it pauses here.
 let full=load(fullKey,true)!==false;
 const filling=filler(()=>full,meant=>{if(meant)full=false;else if(['driving','lights'].includes(state)&&!modal.open)pause()});
+// Full screen hides the button that closes the window.
+$('#exit').hidden=!filling;
+$('#exit').onclick=()=>filling.quit();
 // Smoother graphics are a little blurry, for phones and laptops that cannot keep up.
 const LOOKS={sharp:'Sharp',smooth:'Fast'};
 let looks=load(looksKey,'sharp');

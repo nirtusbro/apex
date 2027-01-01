@@ -31,6 +31,7 @@ Non-obvious things: what the owner prefers, what was turned down, and traps. Dec
 - **Room car compatibility.** The garage added `look` alongside numeric `paint` without a `TONGUE` bump. Older games use the number. Keep both fields in `hello` and `paint` while supporting those games.
 - **The live game's service worker covers `/dev/` too,** and both share the browser's caches. `sw.js` leaves alone what it does not list and names its cache after its own address. Keep both.
 - **Chrome can make a real install offer in a test,** even headless, which hides the steps meant for an iPhone. Stop `beforeinstallprompt` first. Emulating `display-mode` does nothing there.
+- **GitHub Pages lets browsers reuse files for ten minutes.** The owner reopened the app after a push and got the old game. `sw.js` fetches with `no-cache` for that reason. Test this over http on localhost: Chrome caches nothing from a self-signed https site.
 - **Full screen needs a click or a key first.** Only a page that asks can have it on a computer: `display` in the manifest is not enough there. Without the keyboard lock in `install.js`, Esc would leave full screen instead of pausing.
 - **iPhones zoom in on two quick touches** and the player cannot zoom out. `touch-action` and cancelling pointer events are not enough: the `touchstart` itself must be cancelled (`noZoom` in `main.js`), which also takes away the click.
 - **Music must stay in C major or A minor,** to fit the chimes of the apex markers.

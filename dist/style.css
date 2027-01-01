@@ -61,6 +61,7 @@ body>header>*{pointer-events:auto}
 .tools button{width:3.2rem;height:3rem;border-radius:var(--r)}
 .tools button:hover{background:#ffffff1f}
 .tools .who{width:auto;max-width:15rem;padding:0 .75rem;margin-right:-.75rem;font-weight:600;font-size:1.0625rem}
+#exit{margin:0 -.95rem 0 .75rem}
 .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Shared type and controls */
@@ -142,7 +143,7 @@ body:has(dialog[open]) #pin{visibility:hidden}
 .driving #shade::before,.driving #shade::after{content:none}
 body.driving #shade{background:radial-gradient(26rem 12rem at 0 0,#0a0e1496,transparent),radial-gradient(20rem 10rem at 0 100%,#0a0e147a,transparent)}
 :is(#timing,#speed,#keys,#prompt,#hint,#floats b){text-shadow:0 1px 2px #000b,0 0 10px #0009}:is(#keys,#hint,#best,#clock,#speed span){text-shadow:0 0 2px #000c,0 1px 3px #000c,0 0 8px #000a,0 0 16px #0008;font-weight:600}
-.driving :is(#home,#logo,#reset,#install,#options,#driver,body>header>.places){display:none}.driving>header .places{display:none}
+.driving :is(#home,#logo,#reset,#install,#options,#driver,#exit,body>header>.places){display:none}.driving>header .places{display:none}
 /* In a race, without the empty space around the track. */
 .driving #frame{display:flow-root}.driving #map{margin:calc(var(--box)*var(--ends,0)*-1) calc(var(--box)*var(--side,0)*-1)}
 .driving>header{justify-content:flex-end;top:1.625rem;right:var(--edge);left:auto}
@@ -467,7 +468,7 @@ dialog::before{clip-path:polygon(0 var(--y),100% calc(var(--y) - 8.2vw),100% 100
 #shade::after,dialog::after{left:0;top:var(--y);width:100%;height:1.25rem;background:linear-gradient(var(--red) 70%,#fff 0);transform:skewY(-4.69deg)}
 dialog::after{top:calc(var(--y) - 1.25rem);background:linear-gradient(#fff 30%,var(--red) 0)}
 body>header{top:var(--top)}.logo{width:9.4rem}.tools{margin-right:-.6rem}
-.tools .who{width:2.65rem;padding:0;margin:0}.tools .who span{display:none}
+.tools .who{width:2.65rem;padding:0;margin:0}.tools .who span{display:none}#exit{margin:0}
 /* The places are at the bottom, in reach of a thumb. */
 .places{position:fixed;left:0;right:0;bottom:0;z-index:3;gap:0;height:var(--foot);padding-bottom:env(safe-area-inset-bottom);background:var(--bar);border-top:1px solid var(--rule)}
 .places button{flex:1;height:100%;font-size:1rem;color:var(--mute)}.places [aria-current]{color:#fff}.places [aria-current]::after{top:-1px;bottom:auto;left:50%;right:auto;width:3.4rem;translate:-50%}

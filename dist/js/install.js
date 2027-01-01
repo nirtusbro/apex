@@ -57,7 +57,10 @@ export function filler(wants, left) {
     if (!(e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || /^(Escape|F\d+)$/.test(e.key) || e.target.matches?.('input'))) fill();
   }, true);
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { const meant = ours; ours = false; left(meant); } });
-  return {fill, leave: () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }};
+  const leave = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  // A browser may refuse to let a page close its window. Out of full screen the window has a button for it.
+  const quit = () => { window.close(); setTimeout(leave, 400); };
+  return {fill, leave, quit};
 }
 
 // Only on the real site: on localhost it would go on answering for whatever else is served from the same port.

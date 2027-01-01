@@ -344,9 +344,10 @@ const calm = {matchMedia: q => ({matches: q.includes('reduced-motion')})};
 a = await launch(calm); assert.equal(a.get('shake'), false); saved.set('apex.shake', 'true'); a = await launch(calm); assert.equal(a.get('shake'), true); saved.delete('apex.shake');
 // The app fills the screen of a computer, with a switch for it that a browser tab does not have.
 a.dom['#options'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('id="full"')); a.dom['#dismiss'].onclick();
-let wants, left, screen = []; const app = {filler: (w, l) => { wants = w; left = l; return {fill: () => screen.push('fill'), leave: () => screen.push('leave')}; }};
+let wants, left, screen = []; const app = {filler: (w, l) => { wants = w; left = l; return {fill: () => screen.push('fill'), leave: () => screen.push('leave'), quit: () => screen.push('quit')}; }};
+assert.equal(a.dom['#exit'].hidden, true, 'a browser tab has no way to exit the game');
 a = await launch(app); assert.equal(wants(), true); a.dom['#options'].onclick(); assert.match(a.dom['#content'].innerHTML, /id="full" checked/); a.dom['#full'].checked = false; a.dom['#full'].onchange(); a.dom['#dismiss'].onclick(); assert.equal(wants(), false);
-a = await launch(app); assert.equal(wants(), false); a.dom['#options'].onclick(); a.dom['#reset-display'].onclick(); a.dom['#dismiss'].onclick(); assert.equal(wants(), true); assert.deepEqual(screen, ['leave', 'fill']);
+a = await launch(app); assert.equal(wants(), false); a.dom['#options'].onclick(); a.dom['#reset-display'].onclick(); a.dom['#dismiss'].onclick(); assert.equal(wants(), true); assert.equal(a.dom['#exit'].hidden, false); a.dom['#exit'].onclick(); assert.deepEqual(screen, ['leave', 'fill', 'quit']);
 // Leaving it on purpose lasts until the next launch. Where Esc cannot be had, leaving pauses the race.
 left(true); assert.equal(wants(), false); a = await launch(app); assert.equal(wants(), true); practise(); a.key('KeyW'); assert.equal(a.get('state'), 'lights'); left(false); assert.equal(a.get('state'), 'paused'); assert.equal(wants(), true);
 saved.delete('apex.full'); a = await launch();
