@@ -450,7 +450,7 @@ export async function world(canvas, first) {
       cam.lookAt(focus.x + BACK.x * low + j() * .5, 0, focus.z + BACK.z * low + j() * .5);
       if (aside?.some(Boolean)) cam.setViewOffset(innerWidth, innerHeight, aside[0] * innerWidth, aside[1] * innerHeight, innerWidth, innerHeight);
     } else {
-      const a = .93 + .042 * Math.sin(t * .27), dist = portrait ? Math.max(3.5, 2.25 / cam.aspect) : Math.max(2.95, 5.8 / cam.aspect);
+      const a = .93 + .042 * Math.sin(t * .27), dist = portrait ? Math.max(4.7, 2.3 / cam.aspect) : Math.max(2.95, 5.8 / cam.aspect);
       cam.position.set(run.x + dist * Math.sin(a), portrait ? 1.28 : 1.05, run.z + dist * Math.cos(a));
       cam.fov = portrait ? 49 : 36; cam.lookAt(run.x, .34, run.z);
       const [x, y] = aside ?? [portrait ? 0 : -.212, -.016];

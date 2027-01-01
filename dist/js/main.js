@@ -96,8 +96,11 @@ function fit(){
     title.style.fontSize=size+'px';
     if(title.scrollWidth<=title.clientWidth+1 && title.clientHeight<=Math.ceil(lines*parseFloat(getComputedStyle(title).lineHeight))+1)break;
   }
+  // On a phone held upright the car stands halfway between the stripe and the row of colours.
+  const rem=parseFloat(getComputedStyle(document.documentElement).fontSize),stripe=title.getBoundingClientRect().bottom+2.4*rem;
+  ASIDE.home[1][1]=.5-(stripe+$('#paint').getBoundingClientRect().top)/2/innerHeight;
 }
-addEventListener('resize',fit);fit();
+addEventListener('resize',fit);
 // Again once the typeface is there, which is wider or narrower than what stood in for it.
 document.fonts?.ready.then(fit);document.fonts?.addEventListener?.('loadingdone',fit);
 function countdown(){
@@ -363,6 +366,7 @@ function homeUI(){
   $('#past').hidden=day<=LAUNCH;
   medalUI();claimUI();spotUI();
   if(!persistent){$('#target').hidden=false;$('#target').textContent='Storage unavailable. Runs last only in this tab.'}
+  fit();
 }
 // Your fastest lap on a track: today's ranked laps, or every lap so far on a map or on a past day's track.
 function readGhost(from=track){
@@ -475,7 +479,7 @@ volume();
 function toHome(menu=false){
   keep();state='home';scenery=null;wantedRoom=daily;reel=null;keys.clear();enter('race');game?.reset();
   document.body.classList.remove('driving','moving','replay','spectating');$('#race').hidden=true;if(!menu)leaveLandscape();
-  fit();homeUI();volume();countdown();
+  homeUI();volume();countdown();
 }
 function setPip(i,name){if(pips.children[i])pips.children[i].className=name}
 // The clock of the five minutes, or what is being driven where there is none. Written only when it changes.
@@ -1315,7 +1319,7 @@ function setName(text){
   const name=nameOf(text);
   if(!name)return false;
   if(name!==player?.name){player={key:newKey(),...player,name,renamed:true};save(playerKey,player)}
-  claimUI();whoUI();
+  claimUI();whoUI();fit();
   return true;
 }
 // The player's name leads to the page about them, from the top of every menu.
