@@ -1,5 +1,6 @@
 // Course, physics and medal checks. Splits the year across worker threads.
 import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {availableParallelism} from 'node:os';
 import {generate, DAILY, LONG, dayKey, LAUNCH, roundNumber, fmt, gapText, reserve, usedOf, leftOf, clockText, bestOf, shareText, medalFor, KERB, WALL} from './dist/js/course.js';
@@ -12,6 +13,23 @@ import {Tape, snap, replay, playback, Reel, Film, RULES} from './dist/js/replay.
 
 const day = dayKey(Date.UTC(2026, 11, 28)), DAYS = 366;
 const coneCount = run => run.cones.reduce((a, b) => a + b);
+
+// Every word a day can be named after has its own things beside the track, and all of them can be built.
+async function checkStars() {
+  // The browser finds Three.js through the import map in index.html. Labels are drawn on a canvas, which is not there either.
+  registerHooks({resolve: (name, context, next) => next(name === 'three' ? new URL('./dist/lib/three.module.js', import.meta.url).href : name, context)});
+  const pen = new Proxy({}, {get: (o, k) => o[k] ?? (() => pen), set: (o, k, v) => (o[k] = v, true)});
+  globalThis.document ??= {createElement: () => ({getContext: () => pen})};
+  const {STARS, prop} = await import('./dist/js/props.js'), words = SETTINGS.flatMap(s => s.words);
+  assert.deepEqual(Object.keys(STARS).sort(), [...words].sort()); assert.equal(new Set(words).size, words.length);
+  for (const [word, {star: [key, r, h, size], more}] of Object.entries(STARS)) {
+    for (const k of [key, ...more.flatMap(([kinds]) => kinds)]) assert.ok(prop(k).build().length, word + ': ' + k);
+    // The size given is what keeps a thing off the track, so it may not be much larger than that.
+    let wide = 0, high = 0;
+    for (const {geometry: {attributes: {position: p}}} of prop(key).build()) for (let i = 0; i < p.count; i++) { wide = Math.max(wide, Math.hypot(p.getX(i), p.getZ(i))); high = Math.max(high, p.getY(i)); }
+    assert.ok(wide < r * 1.15 + .25 && high < h * 1.1 + .25, word + ' is ' + wide.toFixed(1) + ' wide and ' + high.toFixed(1) + ' high'); assert.ok(size > 0);
+  }
+}
 
 // The packs and parts: known by ids that fit in a look, and all of them within reach of someone who only drives the six maps.
 function checkGarage() {
@@ -81,7 +99,7 @@ function checkMap(map) {
   return pace;
 }
 
-if (isMainThread) checkGarage();
+if (isMainThread) { checkGarage(); await checkStars(); }
 if (!isMainThread) {
   const {from, to, pace, maps} = workerData, out = {days: [], pace: [], maps: []}, pack = mapPack();
   for (const i of maps) out.maps.push({i, ...checkMap(pack[i])});

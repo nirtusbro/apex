@@ -1,36 +1,27 @@
 # State
 
-What is true now. Rewrite in place and delete what is done. Last checked 2027-01-02; all five test suites passed.
+## Completed on `dev`
 
-## Status
+- Since `origin/main` as of 2027-01-02: menu and logo update, Saira titles, iPhone zoom fix, car packs, headlights and illustrated daily challenge cards. Check `git log --oneline origin/main..HEAD` for the current gap.
+- Shared instructions and memory are tracked on `dev` starting at `036821f`. They are absent from the current `origin/main` tree. Start both agents on `dev`.
+- All five Node suites passed at `036821f` with cached pictures. See the verification gap below.
 
-- `dev` is ahead of `main` and not yet released to the live game: tidied menus, the new logo and Saira titles, the iPhone zoom fix, and car packs. See `git log origin/main..origin/dev`.
-- No feature is half-built in the code.
+## In progress
 
-## Active work
+- **Themed days**, local on `dev`, not committed. Every daily track has the thing it is named after beside the grid and around the lap (`STARS` in `props.js`, placed in `world.js`, checked in `test.mjs`). Looks only: no change to tracks, `RULES` or the server. Checked in a browser for all 35 names. Next: the owner's verdict, then commit.
 
-None.
+## Open issues
 
-## Before releasing `dev` to `main`
+- **Daily pictures** — The local `links/public/cards/stamp.txt` did not match the build inputs. The isolated rebuild failed at Chrome startup. Before release, run `node links/build.mjs` then `node links/test.mjs` on Windows with Chrome working. Check a daily JPEG with custom parts and a fixed map. See README, Challenge links.
+- **Offline HTML** — `Apex-Drifters.html` dates from 2026-12-29. Regenerate before distributing it (README, Development).
+- **Server** — Replay verification is off in the repo. Cross-browser timing beyond Chrome and the free room message quota remain unconfirmed (README, Leaderboards and Rooms).
 
-- Car packs changed code the server and the links site share. Deploy `server/` first, then `links/`, then merge. Whether either has been deployed since the change is **not known**: ask the owner. Until then, rooms and previews show a fallback car in place of a new one.
+## Awaiting owner feedback
 
-## Waiting for the owner's verdict
+- Keep *Late Apex* on `origin/experimental_music` until the owner approves integration. Feedback on the in-game jungle music is separate.
+- Pack thresholds and gold hats, handling on the five maps added after Attic, and whether surfaces should ever affect handling. Keep current behaviour meanwhile.
 
-- **Late Apex**, the original soundtrack, on branch `origin/experimental_music`. Do not integrate it before they approve.
-- The jungle music now in the game.
-- Car packs: thresholds of 6, 12 and 18 medals, and a hat for gold on each map.
-- How the first five new maps drive, and the handling in general.
-- Whether surfaces should ever drive differently. For now they do not.
+## Planned, when authorised
 
-## Known issues
-
-- `Apex-Drifters.html`, the offline build, dates from 2026-12-29 and lacks everything since. Rebuild it with `bundle.mjs`; the steps are in the README.
-- `VERIFY` is `"off"` in `server/wrangler.jsonc`, so the server takes lap times on trust. Turning it on needs the Workers paid plan.
-- Replaying tapes on the server has only been tried with laps from Chrome. Other browsers may differ in the last digit.
-- It is unconfirmed that Cloudflare counts 20 room messages as one request on the free plan. The README has the sums.
-
-## Later
-
-- After 30 June 2027: remove `move/`, `dist/js/move.js` and its import in `main.js`.
-- Once the server has been redeployed: `dist/previews/challenge-*.jpg` can go.
+- Before merging to `main`, confirm which Cloudflare versions are live. Deploy missing changes in order, `server/` for room cars then `links/` for previews. A Pages push does neither. Older services may show fallback cars.
+- Retire `dist/previews/challenge-*.jpg` only after confirming the live Worker redirects legacy `/c/` links. After 30 June 2027 retire the saved-lap migration (README, The move to apexdrifters.io).

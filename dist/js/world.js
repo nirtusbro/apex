@@ -7,7 +7,7 @@ import {Model, MAT, PI, TAU, tex, rbox, reflections} from './shapes.js';
 import {marker, pegBody, pegHead} from './toys.js';
 import {makeCar} from './cars.js';
 import {START} from './garage.js';
-import {prop, CLUTTER} from './props.js';
+import {prop, CLUTTER, STARS} from './props.js';
 import {ROOMS, surroundings} from './rooms.js';
 
 // Overhead three-quarter view with a fixed direction, as in the starter kit, but steeper so the next corner stays in sight.
@@ -171,6 +171,25 @@ function layOut(scene, course, look) {
   // Everything placed so far, so nothing lands on anything else.
   const taken = [...boards[1], ...boards[-1]].map(p => ({x: p.x, z: p.z, r: .9}));
   for (const t of things) { put(t.key, matrix(t.x, -.05, t.z, t.turn)); taken.push(t); }
+  // What the day is named after stands behind the grid, where the title screen looks, and at a few places round the lap.
+  const named = STARS[setting.words.find(w => course.name.startsWith(w + ' '))];
+  if (named) {
+    const [key, r0, h0, size] = named.star, stand = (d, sides, s, turn, spare = 0) => {
+      const r = r0 * s, h = h0 * s;
+      // As close to the track as it can be without hiding any of it.
+      for (let out = 0; out < 9; out += .5) for (const along of [0, 2, -2, 4, -4, 6, -6]) for (const side of sides) {
+        const p = at(d + along, side * (WALL + .7 + r + out));
+        if (!open(p.x, p.z, h, WALL + .55 + r) || taken.some(t => (t.x - p.x) ** 2 + (t.z - p.z) ** 2 < (t.r + r) ** 2)) continue;
+        put(key, matrix(p.x, -.05, p.z, turn, 0, s)); taken.push({x: p.x, z: p.z, r: r + spare});
+        if (spare) for (const far of [2, 4.5]) taken.push({x: p.x + Math.sin(turn) * (r + far), z: p.z + Math.cos(turn) * (r + far), r: spare + .6});
+        return true;
+      }
+    };
+    // That camera is low: anything higher than this would lose its head, and anything close by would hide it.
+    // Some tracks come back past the grid and only leave room for a small one.
+    for (const s of [1, .7, .45]) if (stand(-10.5, [1], Math.min(size, 2.4 / h0) * s, .93, 1.6)) break;
+    for (let i = 1; i < 5; i++) { const s = rand() < .5 ? 1 : -1; stand(length * (i - .1 + rand() * .2) / 5, [s, -s], size * (.8 + rand() * .2), facing + (rand() - .5) * .9); }
+  }
   // The toys you are not driving wait beside the grid.
   const parking = [];
   for (const s of [1, -1]) for (let d = -1; d > -19 && parking.length < 3; d -= 1.7) {
@@ -201,7 +220,7 @@ function layOut(scene, course, look) {
     }
   };
   const {big, bits: [bitKinds, bitCount, bitSize]} = CLUTTER[setting.id];
-  for (const [kinds, n, r, h] of big) scatter(kinds, Math.round(n * spread), r, h, 30);
+  for (const [kinds, n, r, h] of [...named?.more ?? [], ...big]) scatter(kinds, Math.round(n * spread), r, h, 30);
   scatter(bitKinds, Math.round(bitCount * spread), bitSize, .3, 6);
 
   for (const [key, list] of Object.entries(groups)) for (const {material, geometry} of prop(key.split(' ')[0]).build()) {

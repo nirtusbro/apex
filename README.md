@@ -1,6 +1,6 @@
 # Apex Drifters
 
-Wind-up toy car racing around the house: a daily time trial, six maps that are always open, and live races against others. Each day's track is laid out somewhere different around the house: bathroom floor, kitchen floor, dining table, study desk, playroom carpet, garage workbench or garden patio. All seven come up every seven days, in a shuffled order. Track and place are both generated from the date.
+Wind-up toy car racing around the house: a daily time trial, six maps that are always open, and live races against others. Each day's track is laid out somewhere different around the house: bathroom floor, kitchen floor, dining table, study desk, playroom carpet, garage workbench or garden patio. All seven come up every seven days, in a shuffled order. Track and place are both generated from the date. So is the name, and what the day is named after stands beside the grid and around the lap: a family of teddies on Teddy Bear Bend, a jug of gravy on Gravy Rally. There are 35 such names, and each comes back every five weeks with a new track.
 
 It is built on [mrdoob/Starter-Kit-Racing](https://github.com/mrdoob/Starter-Kit-Racing), version 40942fb. It uses the kit's vehicle rig, skid marks and collision audio, and an overhead three-quarter camera like the kit's. Driving is a fixed-step version of the kit's sliding truck, so ghosts and medal times are repeatable.
 
@@ -116,9 +116,11 @@ The game was called Apex Daily until 29 December 2026. The Cloudflare projects, 
 
 ## Host
 
+The [Pages workflow](.github/workflows/pages.yml) runs on pushes to either `main` or `dev`. It publishes `main` at https://apexdrifters.io/ and includes the `dev` checkout under `/dev/` when available. Both versions share storage and use the live Worker. Cloudflare services are deployed separately with `npm run deploy` in each affected directory, first `server/` then `links/`. Deploy shared changes there before publishing the game.
+
 Publish the contents of `dist/` at the root of any static HTTPS site. No build step or API key is required. For local development, run `python -m http.server 8080 --directory dist` and open http://localhost:8080. For Vercel, choose the Other preset, no build command and output directory `dist`.
 
-Share copies your best ranked time of the day and a challenge link to it, as below. Opening it sets a time to beat without altering the visitor’s attempts. Older links, which carry the day and the time in the fragment, still work. If the clipboard is blocked, a selectable text field appears instead.
+Share copies your best ranked time of the day and a challenge link showing the car selected when you share. Before you have a ranked time it links to the day without a personal picture. Opening a challenge sets a time to beat without altering the visitor's attempts. Older links, which carry the day and the time in the fragment, still work. If the clipboard is blocked, a selectable text field appears instead.
 
 **Challenge a friend** in the results of any lap, and Share on the page of a map or a past track, copy a link to your best time on that track, such as `https://play.apexdrifters.io/kitchen?by=Tess+T&car=petit.pink&beat=26913`. Its preview has the time, the track and your name, if you have one, in the text and in the picture. The picture also shows the car you drive, with its paint and parts. Opening it leads to the game on that track, with your time to beat. It works for the maps, today's track and past tracks. See Challenge links below.
 
@@ -145,7 +147,7 @@ The daily track has two leaderboards, which start again with each day's track:
 
 A ranked lap goes on both. Both are on the page of the daily track, which opens from your place on the title screen. The server takes laps for a day's track on that UTC day, and for ten minutes after for a lap that began before midnight. After that both boards stay as they ended, and Past tracks shows them. It cannot time the five minutes: that limit is the browser's.
 
-The game tapes what the driver does on every physics tick. The server drives that tape through the same `physics.js` and times the lap itself, so a time cannot simply be made up. It can still come from a bot. The time on the board is the server's.
+The game records the driver's input on every physics tick. The checked-in `server/wrangler.jsonc` sets `VERIFY` to `"off"`. The Worker checks the tape format and compares an improving time with the tape length, then stores the browser's time as unchecked. With verification on, it replays potential improvements through `physics.js` and uses its own time. This still allows bots. Check `checks` in the Worker's `GET /` response to see which mode a deployment uses.
 
 A player is a random key kept in the browser, and a name. The first visit asks for the name, once. Whoever skips that is asked in the results of a lap instead, and until there is one the title screen has a reminder of a daily lap that is not on the boards. Driver, at the top right, changes the name, with Enter or just by leaving the box. Clearing site data makes a new player. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one. A lap on the daily track that did not reach the server is sent the next time the game is opened that day.
 
@@ -158,9 +160,11 @@ To deploy, with a Cloudflare account, in `server/`:
 3. `npm run deploy`. It sets up the tables and prints the address of the Worker.
 4. Put that address in `LIVE` at the top of `dist/js/online.js` and publish the game.
 
-Driving a tape takes about 20 ms of CPU for a 40 second lap. The Workers free plan allows 10 ms a request, so checked laps need the paid plan. To try things out on the free plan set `VERIFY` to `"off"` in `wrangler.jsonc`. The browser's time is then taken on trust, and the lap is stored as unchecked.
+Replaying a 40-second lap takes about 20 ms of CPU. That exceeds the [Workers free plan limit](https://developers.cloudflare.com/workers/platform/limits/) of 10 ms per HTTP request. Allow for this before enabling verification.
 
-The server carries its own copy of the tracks and the physics. After changing either, deploy the server and publish the game together. A board belongs to a map's `seed` and to `RULES` in `dist/js/replay.js`, so a changed track or driving model starts a fresh board. The daily boards are `daily` and `free`, with the UTC day as the seed. A game that disagrees with the server about either is told to reload. Raise `RULES` whenever the driving model changes. `node test.mjs` fails until that is done.
+The Worker bundles shared game modules when deployed. Deploy it before publishing changes to the tracks or physics. Boards are keyed by track ID, seed and `RULES`. The daily boards are `daily` and `free`, with the UTC day as the seed. Lap submissions always check `RULES` and the daily submission window. Fixed map seeds are checked against the course only with verification on.
+
+When driving results change, raise `RULES` in `dist/js/replay.js`. This starts fresh boards. Review the reference lap in `test.mjs` and update its expected time if the change is intentional. The test compares the time directly and cannot enforce a version bump.
 
 The server keeps the tape of every lap on a map's board. A daily board keeps them all for a week after its day, and after that only those of its top 20: a nightly job drops the rest, which are nearly all of what the database holds. Times, names and ranks stay. How many drivers a board has and where one of them stands comes from the `tallies` table, which the database keeps up to date by itself, so opening a board reads about a hundred rows and not every lap on it. The free plan allows 5 million a day.
 
@@ -176,7 +180,7 @@ Every room is public. While someone is in it, a room keeps a row in the `rooms` 
 
 In a knockout the server decides who is out, from the lap times the browsers send. It waits a moment before it does, for a photo finish. A driver who gives up, is gone for more than ten seconds or gets nowhere for fifteen is out too. That last rule is `HEADWAY` in `dist/js/lobby.js`, and goes for every mode. The server reads it from the positions it passes on. Of a password the server keeps only a hash, and each guess takes a new connection, of which the server allows a few a minute.
 
-**The free plan is enough.** It allows 100,000 requests a day, and Cloudflare counts 20 messages as one request:
+**Room capacity estimate.** The free plan allows 100,000 Durable Object requests a day. At 15 position messages per second per driver, these estimates assume 20 incoming messages count as one request and ignore other traffic.
 
 | Drivers | Hours of racing a day, all rooms together |
 | --- | --- |
@@ -184,7 +188,7 @@ In a knockout the server decides who is out, from the lap times the browsers sen
 | 4 | 9 |
 | 6 | 6 |
 
-Only driving counts. A room that waits between races sleeps. Past the limit, rooms stop working until midnight UTC. Cloudflare's pricing page gives the 20 to 1 for billing and does not say outright that it holds for the free limit, so look at the requests of the `Room` object in the dashboard after the first evening. If it does not hold, four drivers have about half an hour a day. The paid plan includes 370 hours of driving a month, counted for each driver, and costs little beyond that.
+[Cloudflare documents the ratio for billing](https://developers.cloudflare.com/durable-objects/platform/pricing/) and shows raw usage in analytics. Whether the same ratio applies to the free quota remains unconfirmed. Counting each message separately would give four drivers about 28 minutes a day.
 
 The most drivers is `DRIVERS` in `dist/js/lobby.js`. Six is what the road has room for, and each driver more costs every other one a car to draw. Raise `TONGUE` there after changing the messages or `race.js`, so that an old game is told to reload. A changed driving model does that by itself.
 
@@ -194,7 +198,9 @@ To try it alone, run `npm run dev` in `server/` and open the game in two windows
 
 The game is a static page with one preview for every link, so challenge links go to a small site of their own, in `links/`: Cloudflare Pages Functions, on the free plan. It stores nothing, because all there is to know is in the link. It answers with a page that has the lap in its preview and sends the visitor on to `GAME_URL`.
 
-The picture is made from the link as well. `npm run build` in `links/` draws every place with the game itself in headless Chrome, along with the letters and every part of every car, and cuts them into some 970 parts, 55 MB in all. It takes about twenty seconds, only when something changed, and needs Chrome on Windows for the typefaces. The site then draws only the words, stacks the parts of the car, and puts them together with the place into one JPEG, without decoding it. That takes about 3 ms on a desktop computer, of the 10 ms of CPU the free plan allows. See `links/src/card.js`. A name in an alphabet other than Latin, Greek or Cyrillic is in the text only.
+Run `npm run build` in `links/` to prepare the pictures in headless Chrome on Windows. The build uses Windows fonts and loads Saira Condensed from Google Fonts. It skips unchanged inputs. Fixed maps use scenes drawn by the game. For daily tracks, `links/src/daily.js` draws the logo and the room's illustration from `links/art/<setting-id>.webp`. Each daily setting needs a matching file.
+
+The build also draws the letters and separate layers for each car and its parts. On each request `links/src/card.js` combines those layers, the background and the challenge text into one JPEG. An old link without a car uses the Comet. Names that do not fit or use missing glyphs can still appear in the preview text.
 
 To try it, run `npm install` and `npm run dev` in `links/`, and open http://localhost:8788/kitchen.jpg?by=Tess&car=petit.pink&beat=26913. To deploy, in `links/`:
 
@@ -207,7 +213,26 @@ Links to `https://apex-daily.pages.dev`, the address before the domain, go on wo
 
 ## Development
 
-Use Node 22.17 or newer. Run `node test.mjs` for a year of circuits, the maps, driving and medal checks, and `node test-flow.mjs` for launch timing, the race lifecycle, the menus, practice, past tracks and the leaderboards using a simulated DOM. The latter does not render WebGL, and runs the leaderboard server inside the test. `node server/test-rooms.mjs` checks the rooms and the bumps. `node server/test.mjs` checks the server by itself, and `node links/test.mjs` the challenge links. None of them needs `npm install` or a Cloudflare account.
+Use Node 22.17 or newer. These suites run independently without `npm install` or a Cloudflare account. None renders WebGL.
+
+| Command | Coverage |
+| --- | --- |
+| `node test.mjs` | A year of circuits, maps, driving, medals, garage, tapes and the things each day is named after |
+| `node test-flow.mjs` | Race flow, menus, controls and leaderboards in a simulated DOM with a local test server |
+| `node server/test.mjs` | Leaderboards, checked and unchecked laps |
+| `node server/test-rooms.mjs` | Multiplayer rooms and bumps |
+| `node links/test.mjs` | Challenge links and, if built, pictures |
+
+To run all five together in Bash and keep skip messages visible, use
+
+```sh
+for t in test.mjs test-flow.mjs server/test.mjs server/test-rooms.mjs links/test.mjs; do
+  (node "$t" && echo "ok $t" || echo "FAIL $t") &
+done
+wait
+```
+
+For current picture coverage run `node links/build.mjs` from the repo root first (see [Challenge links](#challenge-links)). The test reads the existing files in `links/public/cards/` without checking their freshness. If `stamp.txt` is missing it reports a skip and exits successfully.
 
 To regenerate the optional portable HTML run `npm install --no-save rolldown`, then `node bundle.mjs`. The single file embeds Three.js and the audio.
 
@@ -219,7 +244,7 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 - `dist/js/bot.js` searches for a fast lap and derives the medal times.
 - `dist/js/world.js` lays each track out as a stage, switches between them and handles the camera, the ghost and effects, with `particles.js`.
 - `dist/js/keys.js` has the keys the game comes with, the buttons of a controller and their names, which ones can be picked, and what happens when two actions want the same one.
-- `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. `toys.js` has the apex markers and audience, and `cars.js` the cars, wheels, wings, hats and keys. All are built in code from the shapes in `shapes.js`.
+- `dist/js/rooms.js` has each place's surface, track, barrier, light and backdrop. `props.js` has the household objects and how many lie around. Its `STARS` list has the things for each word a day can be named after, so a new word in `settings.js` needs an entry there. `toys.js` has the apex markers and audience, and `cars.js` the cars, wheels, wings, hats and keys. All are built in code from the shapes in `shapes.js`.
 - `dist/js/main.js` handles input, the race flow, the menus, past tracks, scoring, persistence and sharing. `sfx.js` has the short sound cues.
 - `dist/js/music.js` has the music: the three jungle tunes as notes, the breaks, the instruments, which place has which tune, and the player. It is all made in code when a tune is needed, in a worker, which takes about a second. Everything is in C major or A minor, to go with the chimes of the apex markers.
 - `dist/js/replay.js` tapes a lap, drives a tape again and plays back a saved lap. `dist/js/online.js` talks to the leaderboard server and holds its address. `dist/js/challenge.js` writes and reads challenge links.
