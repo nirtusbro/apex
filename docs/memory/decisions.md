@@ -22,9 +22,11 @@ Choices that stand, with the reason. When one is replaced, rewrite it. "Owner" m
 - **Keep navigation compact** (owner, 2027-01-01). Cars joined Daily, Maps and Multiplayer as the garage grew.
 - **Logo: 7BD "Full Drift"** (owner, 2027-01-01). The A is two lanes, and the D is two red lanes that sweep back under it. They wanted it minimal, with drift in it. Files are in `brand-exploration/full-drift-final/`. The fine lines close up at favicon size, so small icons use the simplified version.
 - **Saira ExtraBold for race names and titles** (owner, 2027-01-01), replacing Impact. The game uses Saira Semi Condensed at 800 and Saira Condensed at 800 where space is tight.
+- **Installing is offered discreetly on the title screen** (owner, 2027-01-02), for those who play in a browser. An icon without words in the header is an agent's choice.
 
 ## Technical
 
+- **The service worker goes to the network first** (agent, 2027-01-02). The copy is only for playing offline, because an old game would disagree with the leaderboards about `RULES`.
 - **Laps are taped inputs, replayed through the same `physics.js`.** The server can then time a lap itself instead of trusting the browser. The cost is strict determinism and `RULES`.
 - **Generate models, music and effects in code where possible.** This keeps downloads small. Daily challenge art is an exception confined to `links/`.
 - **Each browser drives its own car in multiplayer.** The server relays positions and referees to keep costs down. It relies on browsers for results.

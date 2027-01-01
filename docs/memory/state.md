@@ -8,7 +8,7 @@
 
 ## In progress
 
-- **Themed days**, local on `dev`, not committed. Every daily track has the thing it is named after beside the grid and around the lap (`STARS` in `props.js`, placed in `world.js`, checked in `test.mjs`). Looks only: no change to tracks, `RULES` or the server. Checked in a browser for all 35 names. Next: the owner's verdict, then commit.
+- **Install as an app**, local on `dev`, not committed. Manifest, icons, `dist/sw.js`, `dist/js/install.js` and a button on the title screen. All five suites pass. In headless Chrome over https it counts as installable, starts offline and keeps `/dev/` apart. Not tried: a real install, and any iPhone, Mac or Firefox. Next: the owner's verdict, commit, then install from `/dev/` on a phone.
 
 ## Open issues
 
@@ -18,6 +18,7 @@
 
 ## Awaiting owner feedback
 
+- The themed days (`c53cbb5`, on `dev`): a set piece for each of the 35 daily names.
 - Keep *Late Apex* on `origin/experimental_music` until the owner approves integration. Feedback on the in-game jungle music is separate.
 - Pack thresholds and gold hats, handling on the five maps added after Attic, and whether surfaces should ever affect handling. Keep current behaviour meanwhile.
 

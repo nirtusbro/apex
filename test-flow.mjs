@@ -39,7 +39,7 @@ async function launch(more = {}) {
   const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...binds, ...garage, ...replay, ...online, ...challenge, ...lobby, ...race, Party, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
     localStorage: {get length() { return saved.size; }, key: i => [...saved.keys()][i], removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
-    URLSearchParams, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), clearTimeout() {}, requestAnimationFrame: fn => frame = fn,
+    URLSearchParams, installer: (button, explain) => dom.explain = explain, keepOffline() {}, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), clearTimeout() {}, requestAnimationFrame: fn => frame = fn,
     Date: class extends Date { static now() { return now; } }, dayKey: () => course.dayKey(now), world: () => Promise.resolve(game), ...more});
   vm.runInContext(readFileSync('dist/js/main.js', 'utf8').replace(/^import .*$/gm, ''), context);
   await settle();
@@ -77,6 +77,8 @@ saved.clear(); a = await launch({online: false}); assert.ok(!a.get('modal.open')
 // Other pages on the same site do not count. A window opened while the track loads goes first. Closing with the cross skips it too.
 saved.clear(); saved.set('other', '1'); let ready; a = await launch({world: () => new Promise(r => ready = r)}); a.dom['#options'].onclick(); ready({draw() {}, detail() {}, show() {}, reset() {}, event() {}, project: () => [0, 0]}); await settle();
 assert.match(a.dom['#content'].innerHTML, /How to play/); a.dom['#dismiss'].onclick(); assert.ok(asks()); a.dom['#dismiss'].onclick(); assert.equal(a.get('modal.open'), false);
+// Browsers that cannot be asked to install the game get the steps, with a warning where the app would not have the laps.
+a.dom.explain({steps: ['One.', 'Two.'], apart: true}); assert.match(a.dom['#content'].innerHTML, /<li>One\.<\/li><li>Two\.<\/li>.*starts fresh/); a.dom['#ok'].onclick(); assert.equal(a.get('modal.open'), false);
 // Two tabs opened together on the first visit: only the first to load asks.
 saved.clear(); a = await launch({world: () => new Promise(r => ready = r)}); saved.set('apex.welcomed', 'true'); ready({draw() {}, detail() {}, show() {}, reset() {}, event() {}, project: () => [0, 0]}); await settle(); assert.ok(!a.get('modal.open'));
 

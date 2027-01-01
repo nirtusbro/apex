@@ -217,6 +217,40 @@ if (!isMainThread) {
       }
     }
   }
+  // The app: its offline copy has every file the game loads, and nothing that is not there. One missing file would stop all of it.
+  {
+    const {readFileSync, existsSync} = await import('node:fs'), {default: path} = await import('node:path'), {default: vm} = await import('node:vm');
+    const heard = {}, kept = new Map(), HOME = 'https://apexdrifters.io/';
+    const cache = {addAll: async list => list.forEach(r => kept.set(r.url, new Response('old'))), match: async key => kept.get(key)?.clone(), put: async (key, reply) => void kept.set(key, reply)};
+    let site = () => { throw TypeError('offline'); };
+    const scope = {addEventListener: (k, f) => heard[k] = f, skipWaiting() {}};
+    vm.runInNewContext(readFileSync('dist/sw.js', 'utf8'), {self: scope, location: {href: HOME + 'sw.js'}, URL, Request, caches: {open: async () => cache}, fetch: async r => site(r)});
+    let work = []; heard.install({waitUntil: p => work.push(p)}); await Promise.all(work);
+    const listed = [...kept.keys()].map(u => u.slice(HOME.length) || 'index.html'), needed = new Set();
+    for (const f of listed) assert.ok(existsSync('dist/' + f), f + ' is in sw.js but not in dist');
+    (function follow(f) {
+      if (needed.has(f)) return; needed.add(f);
+      for (const [, to] of readFileSync('dist/' + f, 'utf8').matchAll(/(?:from|import)\s*['"](\.{1,2}\/[^'"]+|three)['"]/g)) follow(to === 'three' ? 'lib/three.module.js' : path.posix.join(path.posix.dirname(f), to));
+    })('js/main.js');
+    for (const [, f] of readFileSync('dist/style.css', 'utf8').matchAll(/url\("\.\/([^"]+)"\)/g)) needed.add(f);
+    for (const [, f] of readFileSync('dist/index.html', 'utf8').matchAll(/(?:href|src)="\.\/([^"]+)"/g)) needed.add(f);
+    for (const f of needed) assert.ok(listed.includes(f), f + ' is missing from sw.js');
+    for (const {src} of JSON.parse(readFileSync('dist/manifest.webmanifest', 'utf8')).icons) assert.ok(existsSync('dist/' + src), src);
+    // What the worker answers, as text, or null where it stays out of it.
+    const ask = async (url, more) => { let reply = null; const work = []; heard.fetch({request: new Request(url, more), respondWith: p => reply = p, waitUntil: p => work.push(p)}); const text = reply && await (await reply).text(); await Promise.all(work); return text; };
+    for (const url of ['', 'index.html', '?room=kitchen#beat=1', 'js/main.js']) assert.equal(await ask(HOME + url), 'old', url + ' without a connection');
+    for (const url of [HOME + 'dev/', HOME + 'dev/js/main.js', 'https://apex-api.example.workers.dev/v1/rooms']) assert.equal(await ask(url), null, url);
+    assert.equal(await ask(HOME, {method: 'POST'}), null);
+    site = () => new Response('new'); assert.equal(await ask(HOME + 'js/main.js'), 'new', 'the site goes before the copy');
+    site = () => new Response('broken', {status: 503}); assert.equal(await ask(HOME + 'js/main.js'), 'new', 'and refreshes it');
+    // Who is told how to install the game by hand. Chrome and Edge make an offer of their own.
+    const {stepsFor} = await import('./dist/js/install.js'), iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ', mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ';
+    assert.match(stepsFor(iphone + 'Version/18.5 Mobile/15E148 Safari/604.1', 5).steps[1], /Home Screen/); assert.match(stepsFor(iphone + 'CriOS/140.0 Mobile/15E148 Safari/604.1', 5).steps[1], /Home Screen/);
+    assert.equal(stepsFor(iphone + 'Mobile/15E148 Instagram 390.0', 5), null);
+    assert.match(stepsFor(mac + 'Version/18.5 Safari/605.1.15', 5).steps[1], /Home Screen/); assert.match(stepsFor(mac + 'Version/18.5 Safari/605.1.15').steps[1], /Dock/); assert.equal(stepsFor(mac + 'Version/16.1 Safari/605.1.15'), null);
+    assert.equal(stepsFor(mac + 'Chrome/140.0.0.0 Safari/537.36'), null); assert.equal(stepsFor('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', 5), null);
+    assert.match(stepsFor('Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0', 5).steps[1], /Home screen/);
+  }
   // The move from the old address: the first player comes back, and the better lap on a track stays.
   {
     const {merged} = await import('./dist/js/move.js'), both = (key, a, b) => JSON.parse(merged(key, JSON.stringify(a), JSON.stringify(b)));

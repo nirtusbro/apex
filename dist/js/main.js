@@ -1,3 +1,4 @@
+import {installer,keepOffline} from './install.js';
 import './move.js';
 import {generate,METRES,dayKey,LAUNCH,fmt,gapText,bestOf,roundNumber,reserve,SESSION,usedOf,leftOf,clockText,shareText,medalFor,MEDALS,angle} from './course.js';
 import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
@@ -1592,6 +1593,11 @@ function welcome(){
   show('<h2>What’s your name?</h2><p class="sub">It goes next to your times on the leaderboards. You can change it later.</p><label class="ask"><span>Driver name</span><input type="text" id="nick" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status"></small></label><button class="primary" id="ok"><span>Save</span></button><button class="link" id="skip">Skip for now</button>',()=>{},'side word');
   bindName($('#ok'),hide);$('#skip').onclick=hide;$('#nick').focus();
 }
+// For the browsers that leave it to the player to install the game from a menu.
+installer($('#install'),({steps,apart})=>{
+  show('<h2>Get the app</h2><p class="sub">It opens without the browser around it, and works offline.</p><ol class="steps">'+steps.map(s=>'<li>'+s+'</li>').join('')+'</ol>'+(apart?'<p class="sub">The app starts fresh. Your laps and name stay in this browser.</p>':'')+'<button class="primary" id="ok"><span>Got it</span></button>',()=>{},'side word');
+  $('#ok').onclick=hide;
+});
 // Someone came by a challenge link: say who from, with the track behind it. The race waits for a tap, which sound and full screen need too.
 function challenged(){
   const id=tracks[dare.id]?dare.id:dare.on===day?'race':pastTrack(dare.on).id;
@@ -1973,6 +1979,8 @@ function setPace(target){
 }
 world($('#scene'),daily).then(value=>{
   game=value;lookSharp();homeUI();$('#loader').hidden=true;requestAnimationFrame(render);setPace(tracks.race);
+  // Only now, so that the copy for offline play does not hold up the game itself.
+  keepOffline();
   if(online)catchUp().then(()=>glance(['race'],()=>{spotUI();medalUI()}));
   // A window opened while the track was loading goes first.
   // So does an invitation to a room. Reloading the page in a room goes straight back in.

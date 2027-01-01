@@ -142,7 +142,7 @@ body:has(dialog[open]) #pin{visibility:hidden}
 .driving #shade::before,.driving #shade::after{content:none}
 body.driving #shade{background:radial-gradient(26rem 12rem at 0 0,#0a0e1496,transparent),radial-gradient(20rem 10rem at 0 100%,#0a0e147a,transparent)}
 :is(#timing,#speed,#keys,#prompt,#hint,#floats b){text-shadow:0 1px 2px #000b,0 0 10px #0009}:is(#keys,#hint,#best,#clock,#speed span){text-shadow:0 0 2px #000c,0 1px 3px #000c,0 0 8px #000a,0 0 16px #0008;font-weight:600}
-.driving :is(#home,#logo,#reset,#options,#driver,body>header>.places){display:none}.driving>header .places{display:none}
+.driving :is(#home,#logo,#reset,#install,#options,#driver,body>header>.places){display:none}.driving>header .places{display:none}
 /* In a race, without the empty space around the track. */
 .driving #frame{display:flow-root}.driving #map{margin:calc(var(--box)*var(--ends,0)*-1) calc(var(--box)*var(--side,0)*-1)}
 .driving>header{justify-content:flex-end;top:1.625rem;right:var(--edge);left:auto}
@@ -379,6 +379,7 @@ td.who{overflow:hidden;text-overflow:ellipsis}.who :is(.disc,.swatch){margin-rig
 .numbers{display:flex;flex-wrap:wrap;gap:1.1rem 2.9rem;margin-top:1.75rem;padding-top:1.5rem;border-top:1px solid var(--rule)}.numbers h3{width:100%}
 .numbers div{color:var(--mute);font-size:.9375rem}.numbers b{display:block;margin-bottom:.35rem;font:700 3.25rem/1 var(--digits);letter-spacing:-.035em;color:#fff}.end{margin-top:auto;padding-top:1.5rem}
 .word{--x:47.5rem}.word #content{justify-content:center;gap:1rem;padding-block:2rem}.word h2{font-size:3.4rem;margin:0}.word .primary{margin-top:.6rem;min-height:4.25rem}.word .link{align-self:center}
+.steps{margin:0;padding-left:1.3em;font-weight:600;font-size:1.1875rem;line-height:1.7}
 .dare{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin-top:.8rem}.dare div{display:flex;flex-direction:column;gap:.35rem}.dare div:last-child{text-align:right;gap:.1rem}.dare span{font-size:.9375rem;color:var(--mute)}
 .dare b{font:700 3.6rem/1 var(--digits);letter-spacing:-.035em;font-variant-numeric:tabular-nums}.dare strong{font-weight:600;font-size:1.125rem}
 .tip{display:flex;gap:1.25rem;align-items:center;min-height:6.4rem;padding:.9rem 0;border-bottom:1px solid var(--rule)}.tip>:first-child{flex:none;width:6rem;display:flex;justify-content:center}

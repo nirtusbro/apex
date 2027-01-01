@@ -29,6 +29,8 @@ Non-obvious things: what the owner prefers, what was turned down, and traps. Dec
 - **Use loopback for local tests.** Only `localhost`, `127.0.0.1` and `[::1]` select the local Worker in `online.js`. A LAN address on a phone can post real laps. The local challenge site also redirects to the public game.
 - **Attic still uses `apex.v3.practice`.** Keep that key and its original seed to preserve laps from before the map pack.
 - **Room car compatibility.** The garage added `look` alongside numeric `paint` without a `TONGUE` bump. Older games use the number. Keep both fields in `hello` and `paint` while supporting those games.
+- **The live game's service worker covers `/dev/` too,** and both share the browser's caches. `sw.js` leaves alone what it does not list and names its cache after its own address. Keep both.
+- **Chrome can make a real install offer in a test,** even headless, which hides the steps meant for an iPhone. Stop `beforeinstallprompt` first. Emulating `display-mode` does nothing there.
 - **iPhones zoom in on two quick touches** and the player cannot zoom out. `touch-action` and cancelling pointer events are not enough: the `touchstart` itself must be cancelled (`noZoom` in `main.js`), which also takes away the click.
 - **Music must stay in C major or A minor,** to fit the chimes of the apex markers.
 - **The owner decides how the music sounds.** If feedback is unclear, identify the tune and section before editing.
