@@ -5,8 +5,10 @@ globalThis.addEventListener?.('beforeinstallprompt', e => { e.preventDefault(); 
 globalThis.addEventListener?.('appinstalled', () => { offer = null; done = true; changed(); });
 
 // Whether this is the app already, and not a tab of a browser. Only iPhones and iPads have navigator.standalone.
-export const isApp = () => globalThis.navigator?.standalone === true ||
+// Asked once, because in full screen the app no longer says it is one.
+const app = globalThis.navigator?.standalone === true ||
   ['standalone', 'minimal-ui', 'window-controls-overlay'].some(mode => globalThis.matchMedia?.('(display-mode: ' + mode + ')').matches);
+export const isApp = () => app;
 
 // Safari and Firefox make no offer, but their menus can install the game. This is how, or null where nothing is known to work.
 // `apart` is for Apple, where an app does not share what the browser has stored.
@@ -32,6 +34,30 @@ export function installer(button, explain) {
     asked.prompt().catch(() => {});
   };
   changed();
+}
+
+// On a computer the app fills the screen. Chrome takes no notice of full screen in the manifest there, and only lets a page do it from a click
+// or a key, so the first one does. `wants` says whether the player would like it. `left` is called when full screen ends, with whether that
+// was on purpose. Null where there is nothing to fill: in a browser tab, and on phones, which have goLandscape in main.js.
+export function filler(wants, left) {
+  const root = document.documentElement;
+  if (!app || !root.requestFullscreen || matchMedia('(pointer: coarse)').matches) return null;
+  // Esc pauses the game, but it also ends full screen, unless the page may have the key. Then holding it down does that instead.
+  let ours = false;
+  const keepEscape = async () => {
+    // Not worth a question from the browser.
+    if ((await navigator.permissions.query({name: 'keyboard-lock'}).catch(() => null))?.state === 'prompt') return;
+    await navigator.keyboard?.lock?.(['Escape']);
+    ours = !!navigator.keyboard?.lock && !!document.fullscreenElement;
+  };
+  const fill = () => { if (wants() && !document.fullscreenElement) root.requestFullscreen().then(keepEscape).catch(() => {}); };
+  document.addEventListener('click', fill, true);
+  document.addEventListener('keydown', e => {
+    // Keys that belong to the system or the browser, such as Alt and Tab, and a name being typed, are no reason to fill the screen.
+    if (!(e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || /^(Escape|F\d+)$/.test(e.key) || e.target.matches?.('input'))) fill();
+  }, true);
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { const meant = ours; ours = false; left(meant); } });
+  return {fill, leave: () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }};
 }
 
 // Only on the real site: on localhost it would go on answering for whatever else is served from the same port.

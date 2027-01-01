@@ -39,7 +39,7 @@ async function launch(more = {}) {
   const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...binds, ...garage, ...replay, ...online, ...challenge, ...lobby, ...race, Party, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
     localStorage: {get length() { return saved.size; }, key: i => [...saved.keys()][i], removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
-    URLSearchParams, installer: (button, explain) => dom.explain = explain, keepOffline() {}, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), clearTimeout() {}, requestAnimationFrame: fn => frame = fn,
+    URLSearchParams, installer: (button, explain) => dom.explain = explain, filler: () => null, keepOffline() {}, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), clearTimeout() {}, requestAnimationFrame: fn => frame = fn,
     Date: class extends Date { static now() { return now; } }, dayKey: () => course.dayKey(now), world: () => Promise.resolve(game), ...more});
   vm.runInContext(readFileSync('dist/js/main.js', 'utf8').replace(/^import .*$/gm, ''), context);
   await settle();
@@ -342,6 +342,14 @@ a.dom['#options'].onclick(); a.dom['#shake'].checked = false; a.dom['#shake'].on
 a = await launch(); assert.equal(a.get('shake'), false); saved.delete('apex.shake');
 const calm = {matchMedia: q => ({matches: q.includes('reduced-motion')})};
 a = await launch(calm); assert.equal(a.get('shake'), false); saved.set('apex.shake', 'true'); a = await launch(calm); assert.equal(a.get('shake'), true); saved.delete('apex.shake');
+// The app fills the screen of a computer, with a switch for it that a browser tab does not have.
+a.dom['#options'].onclick(); assert.ok(!a.dom['#content'].innerHTML.includes('id="full"')); a.dom['#dismiss'].onclick();
+let wants, left, screen = []; const app = {filler: (w, l) => { wants = w; left = l; return {fill: () => screen.push('fill'), leave: () => screen.push('leave')}; }};
+a = await launch(app); assert.equal(wants(), true); a.dom['#options'].onclick(); assert.match(a.dom['#content'].innerHTML, /id="full" checked/); a.dom['#full'].checked = false; a.dom['#full'].onchange(); a.dom['#dismiss'].onclick(); assert.equal(wants(), false);
+a = await launch(app); assert.equal(wants(), false); a.dom['#options'].onclick(); a.dom['#reset-display'].onclick(); a.dom['#dismiss'].onclick(); assert.equal(wants(), true); assert.deepEqual(screen, ['leave', 'fill']);
+// Leaving it on purpose lasts until the next launch. Where Esc cannot be had, leaving pauses the race.
+left(true); assert.equal(wants(), false); a = await launch(app); assert.equal(wants(), true); practise(); a.key('KeyW'); assert.equal(a.get('state'), 'lights'); left(false); assert.equal(a.get('state'), 'paused'); assert.equal(wants(), true);
+saved.delete('apex.full'); a = await launch();
 // Everything on a tab goes back to how it came.
 assert.equal(a.get('fov'), 38); a.dom['#options'].onclick(); a.dom['#fov'].value = '50'; a.dom['#fov'].oninput(); a.dom['#fov'].onchange(); a.dom['#reset-display'].onclick(); assert.equal(a.get('fov'), 38); assert.ok(a.get('modal.open')); a.dom['#dismiss'].onclick();
 for (const k of ['apex.muted', 'apex.volume', 'apex.music', 'apex.fov', 'apex.graphics', 'apex.ghosts', 'apex.shake', 'apex.map']) saved.delete(k); a = await launch();

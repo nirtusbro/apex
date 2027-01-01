@@ -10,7 +10,7 @@ The menus have four sections: **Daily**, **Maps**, **Cars** and **Multiplayer**.
 
 The included standalone HTML runs offline in a current desktop browser with WebGL 2 enabled. To play the same challenge with friends, send everyone the same HTML or host the static files together. Everyone gets the same track for that UTC date.
 
-**Install the game** is the arrow next to the sound button on the title screen. It puts the game on the home screen or desktop as an app, which also starts without a connection. The button is only there where the browser can do it, and never in the app itself. Chrome and Edge ask right away. On iPhones, iPads, Safari on a Mac and Firefox on Android it shows which menu to use. On Apple devices the app does not share what the browser has stored, so it starts without your laps and name.
+**Install the game** is the arrow next to the sound button on the title screen. It puts the game on the home screen or desktop as an app, which also starts without a connection. The button is only there where the browser can do it, and never in the app itself. Chrome and Edge ask right away. On iPhones, iPads, Safari on a Mac and Firefox on Android it shows which menu to use. On Apple devices the app does not share what the browser has stored, so it starts without your laps and name. On a computer the app fills the screen from the first click or key. Esc still pauses, and holding it leaves full screen until the next time. Without Chrome or Edge, a press of Esc does both, and the next click fills the screen again.
 
 You get five minutes on the day's track, and your fastest lap in that time is your result. The clock runs only while you are driving a lap: waiting on the grid, the start lights and the pause menu cost nothing. Drive as many laps as fit, and press R to start one again. A lap begun before the clock runs out can be finished and still counts. It is then the last, with no restart. Closing the tab or refreshing loses the lap being driven and the time it had used, nothing more. The page of the track can end the session early, which gives up the time that is left.
 
@@ -102,6 +102,7 @@ The place never affects the handling.
 - **Field of view.** 30° to 60°, with 38° as the default.
 - **Ghost of your best lap.** Shows or hides your best lap as a car to race. The gap shown at each split is to your best lap, or to the next medal until you have one.
 - **Camera shake.** The jolt on hits and landings. It starts off if your device asks for reduced motion.
+- **Full screen.** On unless you turn it off. Only shown in the installed app on a computer.
 - **Graphics.** Sharp, or Fast, which draws fewer pixels and coarser shadows, for a phone or laptop that cannot keep up.
 - **Keys.** Two for each action, by where they are on the keyboard, so they stay put when the language of the keyboard changes. Not shown on touchscreens.
 - **Controller.** Two buttons, sticks or triggers for each action. Reset to defaults leaves the keys as they are, and the other way around.
@@ -250,7 +251,7 @@ To regenerate the optional portable HTML run `npm install --no-save rolldown`, t
 - `dist/js/main.js` handles input, the race flow, the menus, past tracks, scoring, persistence and sharing. `sfx.js` has the short sound cues.
 - `dist/js/music.js` has the music: the three jungle tunes as notes, the breaks, the instruments, which place has which tune, and the player. It is all made in code when a tune is needed, in a worker, which takes about a second. Everything is in C major or A minor, to go with the chimes of the apex markers.
 - `dist/js/replay.js` tapes a lap, drives a tape again and plays back a saved lap. `dist/js/online.js` talks to the leaderboard server and holds its address. `dist/js/challenge.js` writes and reads challenge links.
-- `dist/js/install.js` has the install button and starts `dist/sw.js`, the service worker that keeps a copy for offline play. With a connection the game always comes from the site. `sw.js` lists every file the game loads, so add new ones there: `test.mjs` fails if one is missing. The worker only starts over https. To try it locally, serve `dist/` over https. `dist/manifest.webmanifest` has the name and icons of the app.
+- `dist/js/install.js` has the install button, fills the screen in the app on a computer and starts `dist/sw.js`, the service worker that keeps a copy for offline play. With a connection the game always comes from the site. `sw.js` lists every file the game loads, so add new ones there: `test.mjs` fails if one is missing. The worker only starts over https. To try it locally, serve `dist/` over https. `dist/manifest.webmanifest` has the name and icons of the app.
 - `dist/js/lobby.js` has the limits and settings of a room, `dist/js/race.js` the cars in one and how they bump, and `dist/js/party.js` the connection to it.
 - `server/src/index.js` is the leaderboard server. Its tables are in `server/migrations`.
 - `dist/index.html` and `dist/style.css` define the interface.

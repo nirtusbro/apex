@@ -1,4 +1,4 @@
-import {installer,keepOffline} from './install.js';
+import {installer,filler,keepOffline} from './install.js';
 import './move.js';
 import {generate,METRES,dayKey,LAUNCH,fmt,gapText,bestOf,roundNumber,reserve,SESSION,usedOf,leftOf,clockText,shareText,medalFor,MEDALS,angle} from './course.js';
 import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
@@ -111,7 +111,7 @@ function countdown(){
 }
 setInterval(countdown,1000);countdown();
 const modal=$('#dialog'),content=$('#content'),keys=new Set();
-const storageKey='apex.v3.'+day,mutedKey='apex.muted',volumeKey='apex.volume',musicKey='apex.music',fovKey='apex.fov',mapKey='apex.map',chaseKey='apex.ghosts',shakeKey='apex.shake',looksKey='apex.graphics',swapKey='apex.swap',steeringKey='apex.steering',senseKey='apex.sense',liftKey='apex.lift',bindsKey='apex.keys',padKey='apex.pad';
+const storageKey='apex.v3.'+day,mutedKey='apex.muted',volumeKey='apex.volume',musicKey='apex.music',fovKey='apex.fov',mapKey='apex.map',chaseKey='apex.ghosts',shakeKey='apex.shake',fullKey='apex.full',looksKey='apex.graphics',swapKey='apex.swap',steeringKey='apex.steering',senseKey='apex.sense',liftKey='apex.lift',bindsKey='apex.keys',padKey='apex.pad';
 const memory={};
 let persistent=true;
 try{localStorage.setItem("apex.storageCheck","1");localStorage.removeItem("apex.storageCheck")}catch{persistent=false}
@@ -200,6 +200,10 @@ const ghostShown=()=>chase&&state==='driving'?ghost:null;
 // Camera shake starts off for those who ask their device for less motion.
 let shake=load(shakeKey,motion);
 if(typeof shake!=='boolean')shake=motion;
+// The app fills the screen of a computer, unless the player turned that off. Whoever leaves full screen on purpose is left alone until the next
+// time. Where the browser keeps Esc to itself, leaving is all a press of it did, so it pauses here.
+let full=load(fullKey,true)!==false;
+const filling=filler(()=>full,meant=>{if(meant)full=false;else if(['driving','lights'].includes(state)&&!modal.open)pause()});
 // Smoother graphics are a little blurry, for phones and laptops that cannot keep up.
 const LOOKS={sharp:'Sharp',smooth:'Fast'};
 let looks=load(looksKey,'sharp');
@@ -248,6 +252,7 @@ const displayRows=()=>slider('volume','Volume',volumeText(),{min:0,max:100,step:
   slider('music','Music',musicText(),{...MUSIC,step:5},music)+
   slider('mapSize','Mini-map size',mapText(),{min:MAP.min*100,max:MAP.max*100,step:5},Math.round(mapScale*100))+
   slider('fov','Field of view',fovText(),FOV,fov)+
+  (filling?toggle('full','Full screen',full):'')+
   picker('looks','Graphics',LOOKS,looks)+
   toggle('chase','Ghost of your best lap',chase)+
   toggle('shake','Camera shake',shake);
@@ -349,6 +354,7 @@ function bindControls(){
   bind('fov',fovText,v=>{fov=v},()=>save(fovKey,fov));
   $('#chase').onchange=()=>{chase=$('#chase').checked;save(chaseKey,chase)};
   $('#shake').onchange=()=>{shake=$('#shake').checked;save(shakeKey,shake)};
+  if(filling)$('#full').onchange=()=>{full=$('#full').checked;save(fullKey,full);if(full)filling.fill();else filling.leave()};
   pick('looks',LOOKS,key=>{looks=key;save(looksKey,looks);lookSharp()});
   const ease=bind('sense',senseText,v=>{sense[steering]=v;steerTouch()},()=>save(senseKey,sense));
   // Each way of steering has a sensitivity of its own.
@@ -365,6 +371,7 @@ function defaults(tab){
   if(tab==='display'){
     muted=false;loud=VOLUME.usual;music=MUSIC.usual;fov=FOV.usual;looks='sharp';chase=true;shake=motion;sizeMap(MAP.usual);lookSharp();volume();
     for(const [key,value] of [[mutedKey,muted],[volumeKey,loud],[musicKey,music],[fovKey,fov],[looksKey,looks],[chaseKey,chase],[shakeKey,shake],[mapKey,mapScale]])save(key,value);
+    if(filling){full=true;save(fullKey,full);filling.fill()}
   }else if(tab==='pad'){binds.pad=PAD.usual();saveKeys('pad')}
   else{
     steering='arrows';swap=false;lift=LIFT.usual;for(const way of Object.keys(SENSE))sense[way]=SENSE[way].usual;steerTouch();swapTouch();liftTouch();

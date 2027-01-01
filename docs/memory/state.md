@@ -8,7 +8,7 @@
 
 ## In progress
 
-- **Install as an app**, local on `dev`, not committed. Manifest, icons, `dist/sw.js`, `dist/js/install.js` and a button on the title screen. All five suites pass. In headless Chrome over https it counts as installable, starts offline and keeps `/dev/` apart. Not tried: a real install, and any iPhone, Mac or Firefox. Next: the owner's verdict, commit, then install from `/dev/` on a phone.
+- **Install as an app**, pushed to `dev` in `607c54a`. Manifest, icons, `dist/sw.js`, `dist/js/install.js` and a button on the title screen. Local, not committed: on a computer the app fills the screen from the first click (`filler` in `install.js`), with a switch in Settings. All five suites pass. In headless Chrome over https it counts as installable, starts offline and keeps `/dev/` apart. Not tried: a real install, and any iPhone, Mac or Firefox. Next: commit the full screen part, then install from `/dev/` on a computer and a phone.
 
 ## Open issues
 
