@@ -51,4 +51,5 @@ async function move() {
   // The page is on its way out, so the game does not start. Should it still be here after a while, it does.
   await new Promise(done => setTimeout(done, 8000));
 }
-if (globalThis.location?.origin === HOME) try { await move(); } catch (e) { console.error(e); }
+// Not for the dev branch under /dev/: the old page sends its visitors back to the game itself, and both share what is stored anyway.
+if (globalThis.location?.origin === HOME && !location.pathname.startsWith('/dev/')) try { await move(); } catch (e) { console.error(e); }
