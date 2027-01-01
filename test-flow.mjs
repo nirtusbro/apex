@@ -462,7 +462,7 @@ a.dom['#stop'].onclick(); a.dom['#others'].onclick(); assert.equal(await calls()
 practise(); assert.equal(await calls(), 'full,landscape'); a.key('KeyW'); a.advance(2.5); a.dom['#stop'].onclick(); a.dom['#quit'].onclick(); assert.equal(a.get('state'), 'home'); assert.equal(await calls(), 'exit');
 // The start button always leads to a race now, ranked or free play, so it turns the phone as well.
 a.dom['#start'].onclick(); assert.equal(a.get('state'), 'grid'); assert.equal(await calls(), 'full,landscape'); a.key('Escape'); assert.equal(a.get('state'), 'home'); assert.equal(await calls(), 'exit');
-// An iPhone zooms in on a quick tap and a hold. In a race no touch on the controls or the track gets that far, and the other buttons still get their click.
+// An iPhone zooms in or selects text on quick taps. In a race no touch on the controls or the track gets that far, and the other buttons still get their click.
 {
   let driving = true;
   const page = a.get('document.body.classList'); page.contains = c => c === 'driving' && driving;

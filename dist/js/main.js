@@ -1516,17 +1516,17 @@ for(const button of document.querySelectorAll('#touch [data-key]:not(#steer *)')
   button.onlostpointercapture=button.onpointerup=button.onpointercancel=()=>{keys.delete(k);button.classList.remove('active')};
   button.oncontextmenu=e=>e.preventDefault();
 }
-// An iPhone zooms in on two quick touches, also when the second one is held, such as a tap on Drift and then a long slide. The
-// controls cannot be reached after that, and the page lets nobody zoom out again. Safari does not always heed touch-action here,
-// and preventDefault in the pointer events above does not stop it: only cancelling the touch itself does. That also takes
-// away the click, so whatever needs one is left alone.
+// An iPhone takes quick taps for gestures of its own, such as tapping the arrows while the other thumb holds Drift. It zooms in, and
+// the page lets nobody zoom out again, or it selects text. No browser there always heeds touch-action and user-select, and
+// preventDefault in the pointer events above does not stop it: only cancelling the touch itself does. That also takes away the
+// click, so whatever needs one is left alone.
 const CLICKED='button,a,input,select,textarea,label,dialog';
 function noZoom(e){
   if(!document.body.classList.contains('driving')||!e.target.closest('#touch')&&e.target.closest(CLICKED))return;
   e.preventDefault();imBack();
 }
 document.addEventListener('touchstart',noZoom,{passive:false});
-// Two thumbs can pass for a pinch. Only Safari has this event.
+// Two thumbs can pass for a pinch. Only WebKit has this event.
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 // A race in a room goes on without whoever looks away.
 const alone=()=>mode!=='room'&&(state==='driving'||state==='lights');
