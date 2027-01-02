@@ -25,6 +25,8 @@
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
 <body>
+<!-- For whoever reads the page without running it, such as the check Google does before it shows the name of the game to people who sign in. -->
+<noscript><div class="plain"><h1>Apex Drifters</h1><p>Apex Drifters is a free racing game for the browser. You race wind-up toy cars around the house, with a new track every day and five minutes to set your best lap. There are leaderboards, more maps, cars to unlock and races with friends.</p><p>You can play without an account. Signing in with Google or Discord keeps your name, times, medals and cars on all your devices.</p><p>The game needs JavaScript. Turn it on to play.</p><p><a href="./privacy.html">Privacy policy</a></p></div></noscript>
 <div id="loader" role="status" aria-label="Loading">
 <div class="toy" aria-hidden="true">
 <svg class="key" viewBox="0 0 44 50"><path d="M22 48V26" stroke="#a8741a" stroke-width="6"/><path d="M22 27C12 34 3 27 3 17S14 3 22 14C30 3 41 7 41 17S32 34 22 27Z" fill="none" stroke="#e0ab3c" stroke-width="6"/></svg>
@@ -82,6 +84,7 @@
 <p id="target" hidden></p>
 <button id="claim" hidden></button>
 <div id="ride" class="ride" role="group" aria-label="Your car"></div>
+<a id="privacy" href="./privacy.html" target="_blank">Privacy policy</a>
 </main>
 <aside id="route"><div id="frame"><svg id="map" viewBox="0 0 240 156" aria-label="Course map"></svg><button id="resize" aria-label="Resize map" title="Drag to resize. Double-click to reset."><svg viewBox="0 0 24 24"><path d="M4 13V4h9M4 4l8 8"/></svg></button></div><div id="reset"><span>Next track in</span> <b></b><button class="link" id="past" hidden disabled>Past tracks<svg aria-hidden="true"><use href="#next"/></svg></button></div></aside>
 <div id="race" hidden>
