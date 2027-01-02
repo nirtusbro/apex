@@ -201,9 +201,12 @@ export function makeCar(text) {
   }
   const small = look.wheels === 'own' ? [hub, rim] : [look.wheels === 'mesh' ? 0xe0ae3c : look.wheels === 'wood' ? 0xc99759 : 0xf2f4f8, look.wheels];
   const [fore, aft] = at ?? [{x: wide, z: FRONT, r: .3, w: .28}, {x: wide, z: REAR, r: rear, w: rear === .3 ? .28 : .36}];
+  // The tread of these stands out past `r`, and inside a body there is no room for that.
   for (const [end, {x, z, r, w}] of [['front', fore], ['back', aft]]) {
-    const made = real && look.wheels === 'own' ? real(r, w) : wheel(r, w, ...small);
+    const made = real && look.wheels === 'own' ? real(r, w) : at ? wheel(r - .015, w * .85, ...small) : wheel(r, w, ...small);
     for (const [name, s] of [['left', 1], ['right', -1]]) { const g = made.group('wheel-' + end + '-' + name); g.position.set(s * x, r, z); root.add(g); }
   }
+  // Wheels inside a body leave it little room to lean. Vehicle.js keeps to that.
+  if (at) root.userData.lean = {share: .3, x: at[0].x, z: Math.max(...at.map(a => Math.abs(a.z)))};
   return root;
 }

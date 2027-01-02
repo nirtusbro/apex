@@ -102,19 +102,24 @@ export class Vehicle {
 
 		if ( ! this.bodyNode ) return;
 
+		// A body with its wheels inside leans less, and rises as it does, so that the wings never come down onto the tyres.
+		const { lean } = this.model.userData, share = lean?.share ?? 1, body = this.bodyNode;
+		const rise = () => lean ? Math.abs( body.rotation.z ) * lean.x + Math.abs( body.rotation.x ) * lean.z : 0;
+		const ride = body.position.y - rise();
+
 		this.bodyNode.rotation.x = lerpAngle(
 			this.bodyNode.rotation.x,
-			-( this.linearSpeed - this.acceleration ) / 4 - ( this.airborne ? this.lift * 0.05 : 0 ),
+			( -( this.linearSpeed - this.acceleration ) / 4 - ( this.airborne ? this.lift * 0.05 : 0 ) ) * share,
 			dt * 10
 		);
 
 		this.bodyNode.rotation.z = lerpAngle(
 			this.bodyNode.rotation.z,
-			-( this.inputX / 5.5 ) * this.linearSpeed,
+			-( this.inputX / 5.5 ) * this.linearSpeed * share,
 			dt * 5
 		);
 
-		this.bodyNode.position.y = THREE.MathUtils.lerp( this.bodyNode.position.y, 0.4, dt * 5 );
+		this.bodyNode.position.y = THREE.MathUtils.lerp( ride, 0.4, dt * 5 ) + rise();
 
 	}
 

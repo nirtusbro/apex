@@ -1,7 +1,7 @@
 // The cars that recall real ones, in metres. `d` is measured back from the nose, `h` up from the floor and `x` out from the middle.
 // Made-up names and no real badges, so what a car is has to come from its shape and its colours.
 import {Model, PI, rbox, cyl} from './shapes.js';
-import {tub, text, blade, lamp, pipe, finish, spokes, holes, LENS, AMBER, RED, GLASS, BLACK, GAP, CHROME} from './bodywork.js';
+import {tub, text, blade, lamp, pipe, finish, spokes, holes, LENS, SMOKE, GLAZE, AMBER, RED, GLASS, BLACK, GAP, CHROME} from './bodywork.js';
 
 const WHITE = 0xf4f5f7, SEAM = .009;
 const box = (m, look, color, [w, h, l], at, turn = [0, 0, 0], r = .015) => m.add(look, rbox(w, h, l, r), color, at, turn);
@@ -77,7 +77,7 @@ export function quaranta(paint) {
   b.line('side', [[1.5, .78], [1.46, .5, .05], [1.5, .2]], SEAM, GAP, {lift: 1}); b.line('side', [[2.58, .85], [2.62, .5], [2.5, .2]], SEAM, GAP, {lift: 1});
   for (let i = 0; i < 4; i++) b.line('side', [[3.93 + i * .07, .62], [3.9 + i * .07, .8]], .026, BLACK, {lift: 1});
   // Nose: the lamps behind their covers, two ducts in the bonnet, a slot and the intakes
-  b.shape('deck', [[.44, .4, .04], [.74, .58, .04], [.74, .84, .04], [.5, .72, .04]], 0x6d7683, {lift: 1}); b.shape('deck', [[.48, .5, .02], [.6, .57, .02], [.6, .69, .02], [.5, .65, .02]], LENS, {lift: 2});
+  b.shape('deck', [[.44, .4, .04], [.74, .58, .04], [.74, .84, .04], [.5, .72, .04]], SMOKE, {lift: 1}); b.shape('deck', [[.49, .47, .03], [.7, .595, .03], [.7, .78, .03], [.535, .69, .03]], GLAZE, {lift: 2});
   b.shape('deck', [[.24, 1.0, .02], [.4, 1.0, .02], [.37, 1.13, .02], [.24, 1.13, .02]], BLACK, {look: 'satin'}); b.line('deck', [[-.72, .96], [.72, .96]], SEAM, GAP, {both: false});
   b.shape('nose', across([[.4, .26], [.42, .36]]), BLACK, {both: false, look: 'satin'}); b.shape('nose', [[.5, .27], [.7, .29], [.7, .36], [.52, .36]], BLACK, {look: 'satin'}); b.shape('nose', [[.56, .395, .01], [.78, .395, .01], [.78, .43, .01], [.56, .43, .01]], AMBER);
   blade(m, mid, [[.03, .1], [.02, .135], [.3, .16], [.3, .12]], 1.5, BLACK, {look: 'satin', bend: v => { v.z -= .22 * v.x * v.x; }});
@@ -132,7 +132,7 @@ export function strata(paint) {
     plan: [[0, .74], [.5, .8], [.84, .815], [1.6, .77], [2.2, .785], [3, .83], [3.71, .8]], lean: [[.18, .96], [.42, 1], [.7, .98], [.9, .93]],
     low: [[0, .18], [2.6, .2], [3.71, .36]], edge: [[0, .44], [.35, .6], [.8, .765], [1.3, .74], [2.2, .79], [3, .885], [3.71, .875]], top: [[0, .455], [.5, .6], [1.05, .715], [2.4, .84], [3.71, .9]],
     nose: [.42, 2.5], tail: [.12, 4.5], r: .06, arches: [{at: .84, h: .325, r: .35, out: .07, reach: .14}, {at: 3.02, h: .335, r: .365, out: .08, reach: .15}]});
-  const c = tub(m, paint, mid, {cabin: true, front: [[.66, .96], [1.06, 1.72]], rear: [[.84, 3.5], [1.04, 2.28]], plan: [[1, .69], [2, .72], [2.8, .69], [3.5, .62]], lean: [[.66, 1], [.84, .955], [1.1, .68]], low: .66, edge: [[1, 1.05], [1.9, 1.065], [3, 1.03]], top: [[1, 1.08], [1.9, 1.114], [3, 1.06]], nose: [.6, 2], tail: [.14, 3]});
+  const c = tub(m, paint, mid, {cabin: true, front: [[.66, .96], [1.06, 1.72]], rear: [[.84, 3.5], [1.04, 2.28]], plan: [[1, .69], [2, .72], [2.8, .69], [3.5, .62]], lean: [[.66, 1], [.84, .955], [1.1, .68]], low: [[1, .66], [2.3, .66], [2.65, .78]], edge: [[1, 1.05], [1.9, 1.065], [3, 1.03]], top: [[1, 1.08], [1.9, 1.114], [3, 1.06]], nose: [.6, 2], tail: [.14, 3]});
   // The glass goes round in one sweep
   pane(c, 'nose', across([[.675, .755], [.475, 1.03]])); pane(c, 'side', [[1.3, .77], [2.1, .81], [2.22, .9, .05], [2.06, 1.015], [1.76, 1.02, .05]]); c.line('side', [[1.42, .76], [1.72, 1.06]], .03, paint, {look: 'gloss', lift: 2});
   c.shape('tail', across([[.5, .87], [.42, 1.02]]), BLACK, {both: false, look: 'satin'}); for (let i = 0; i < 6; i++) box(m, 'gloss', i % 2 ? green : red, [1.0 - i * .01, .014, .13], [0, 1.035 - i * .032, mid - 2.42 - i * .18], [.08, 0, 0], .005);
@@ -143,13 +143,13 @@ export function strata(paint) {
   b.line('side', [[1.36, .74], [1.34, .24], [2.3, .24], [2.38, .8]], SEAM, GAP, {lift: 2}); b.line('deck', [[.66, .24], [.66, .96]], SEAM, GAP, {lift: 2}); b.line('deck', [[-.66, .96], [.66, .96]], SEAM, GAP, {both: false, lift: 2});
   b.shape('deck', [[.06, .2], [.3, .2], [.44, .92], [.2, .92]], green); b.shape('deck', [[-.06, .2], [-.3, .2], [-.44, .92], [-.2, .92]], red, {both: false}); b.shape('deck', [[-.06, .2], [-.3, .2], [-.44, .92], [-.2, .92]], red, {both: false, lift: 1});
   for (let i = 0; i < 6; i++) b.line('deck', [[-.28, .56 + i * .05], [.28, .56 + i * .05]], .016, BLACK, {both: false, lift: 2});
-  // Four lamps in pods, a slot under the lip
-  for (const x of [.16, .43]) lamp(m, x, .64, mid - .2 - x * .1, .098, LENS, {rim: BLACK}); box(m, 'satin', BLACK, [1.1, .03, .05], [0, .555, mid - .22]); b.shape('nose', across([[.56, .27], [.58, .36]]), BLACK, {both: false, look: 'satin'}); b.shape('nose', [[.6, .3], [.72, .3], [.7, .37], [.6, .37]], AMBER);
+  // Lids over the lamps, a slot under the lip
+  b.line('deck', [[.36, .2], [.4, .5, .03], [.62, .5, .03], [.62, .26]], SEAM, GAP, {lift: 3}); b.shape('nose', across([[.56, .27], [.58, .36]]), BLACK, {both: false, look: 'satin'}); b.shape('nose', [[.6, .3], [.72, .3], [.7, .37], [.6, .37]], AMBER);
   // Tail: round lamps in black, two pipes
   b.shape('tail', across([[.77, .5, .1], [.77, .78, .1]]), BLACK, {both: false, look: 'satin'}); b.shape('tail', across([[.4, .6, .04], [.4, .74, .04]]), paint, {both: false, lift: 1}); lamp(m, .6, .64, -mid + .03, .105, RED, {back: true}); for (const x of [-.3, .3]) pipe(m, x, .34, -mid + .16, .045);
   mirrors(m, BLACK, [.8, .87, mid - 1.5], [.14, .1, .08]);
   const wing = w => { blade(w, mid, [[3.3, .88], [3.5, .96, .1], [3.76, 1.05], [3.76, 1.02], [3.6, .84]], 1.5, paint, {bend: v => { v.y -= .06 * Math.max(0, Math.abs(v.x) - .5); }}); blade(w, mid, [[1.98, 1.1], [2.06, 1.16, .03], [2.3, 1.18], [2.3, 1.15], [2.14, 1.09]], 1.0, BLACK, {look: 'satin'}); };
-  return finish({m, long, wide: 1.78, axles: [.84, 3.02], track: [1.5, 1.52], tyres: [[.315, .245], [.33, .32]], wing, key: [2.87, 0.93, -0.2], deck: [3.45, .88, 1.5], roof: [1.95, 1.11],
+  return finish({m, long, wide: 1.78, axles: [.84, 3.02], track: [1.5, 1.47], tyres: [[.315, .245], [.33, .32]], wing, key: [2.87, 0.93, -0.2], deck: [3.45, .88, 1.5], roof: [1.95, 1.11],
     wheel: {rim: .66, color: 0xd9a52c, face: holes(5, [[-.11, .36, .03], [-.17, .6, .06], [-.1, .84, .05], [.1, .84, .05], [.17, .6, .06], [.11, .36, .03]]), deep: .05}});
 }
 
@@ -171,7 +171,7 @@ export function pleiad(paint) {
   blade(m, mid, [[.72, .86], [.74, .925, .02], [1.12, .965, .05], [1.24, .92]], .54, paint, {bevel: .02}); box(m, 'satin', BLACK, [.46, .05, .02], [0, .893, mid - .735], [-.3, 0, 0]); for (let i = 0; i < 3; i++) b.shape('deck', [[.42, .72 + i * .07, .01], [.6, .74 + i * .07, .01], [.6, .77 + i * .07, .01], [.42, .75 + i * .07, .01]], BLACK, {look: 'satin'});
   // Lamps that taper to a dark grille, and a deep bumper with two round covers
   b.shape('nose', [[.37, .585, .02], [.76, .58, .02], [.72, .7, .03], [.39, .7, .02]], LENS, {lift: 1}); b.shape('nose', [[.63, .585, .02], [.77, .58, .02], [.73, .7, .02], [.64, .7, .02]], 0xffb25a, {lift: 2}); b.shape('nose', across([[.33, .6, .02], [.345, .69, .02]]), BLACK, {both: false, look: 'satin'}); b.line('nose', [[-.33, .645], [.33, .645]], .012, 0x59606c, {both: false, lift: 1});
-  b.line('nose', [[-.78, .565], [.78, .565]], .009, GAP, {both: false}); b.shape('nose', across([[.36, .24, .03], [.42, .43, .03]]), BLACK, {both: false, look: 'satin'}); b.shape('nose', [[.47, .24, .05], [.72, .25, .06], [.74, .4, .05], [.48, .42, .05]], BLACK, {look: 'satin'}); for (const s of [-1, 1]) m.add('gloss', cyl(.098, .098, .05, 24), paint, [s * .585, .33, mid - .1], [PI / 2, s * .3, 0]); b.shape('nose', [[.56, .445, .01], [.76, .44, .01], [.76, .49, .01], [.56, .49, .01]], AMBER);
+  b.line('nose', [[-.78, .565], [.78, .565]], .009, GAP, {both: false}); b.shape('nose', across([[.36, .24, .03], [.42, .43, .03]]), BLACK, {both: false, look: 'satin'}); b.shape('nose', [[.47, .25, .03], [.56, .25, .02], [.56, .41, .02], [.48, .41, .03]], BLACK, {look: 'satin'}); b.dot('nose', [.63, .33], .092, GAP, {lift: 1}); b.dot('nose', [.63, .33], .083, paint, {lift: 2}); b.shape('nose', [[.56, .445, .01], [.76, .44, .01], [.76, .49, .01], [.56, .49, .01]], AMBER);
   blade(m, mid, [[.0, .13], [-.01, .17], [.24, .18], [.24, .14]], 1.5, paint, {bend: v => { v.z -= .22 * v.x * v.x; }});
   // Tail
   b.shape('tail', [[.36, .66, .03], [.77, .66, .03], [.75, .83, .03], [.4, .83, .03]], RED, {lift: 1}); b.shape('tail', [[.6, .745, .01], [.765, .745, .01], [.75, .825, .03], [.6, .825, .01]], AMBER, {lift: 2}); b.line('tail', [[-.72, .6], [.72, .6]], .01, GAP, {both: false}); b.shape('tail', across([[.26, .38, .02], [.26, .52, .02]]), 0xf1f2f4, {both: false}); b.print('tail', [0, .45], .4, text('PLEIAD', '#1a2340', '800 90px Arial')); pipe(m, -.5, .27, -mid + .1, .05);
@@ -181,7 +181,7 @@ export function pleiad(paint) {
     wheel: {rim: .71, color: 0xd6a63a, metal: 'metal', face: (add, R) => { spokes(10, [[.1, .035], [.52, .035]])(add, R); for (const t of [-.16, .16]) spokes(10, [[.5, .028], [.97, .032]], {turn: t})(add, R); }, nut: 0xd6a63a}});
 }
 
-// White over black, lamps up, and a back window as long as its bonnet
+// White over black, and a back window as long as its bonnet
 export function panda(paint) {
   const m = new Model(), long = 4.2, mid = long / 2;
   belly(m, long, 1.12);
@@ -199,13 +199,13 @@ export function panda(paint) {
   // A black band with the name in it, a white bumper, and yellow fog lamps under that
   b.shape('nose', across([[.75, .575], [.73, .685]]), BLACK, {both: false, look: 'satin'}); b.shape('nose', [[.55, .6, .01], [.755, .6, .01], [.74, .67, .01], [.55, .67, .01]], AMBER, {lift: 1}); b.print('nose', [0, .63], .34, text('PANDA', '#ffffff', '900 90px Arial'));
   b.shape('nose', across([[.76, .2], [.76, .43]]), BLACK, {both: false, look: 'satin'}); b.shape('nose', [[.46, .28, .02], [.66, .28, .02], [.66, .38, .02], [.46, .38, .02]], 0xffe23a, {lift: 1}); b.shape('nose', across([[.2, .29], [.2, .39]]), 0xeef0f3, {both: false, lift: 1});
-  // Lamps up
-  for (const s of [-1, 1]) { blade(m, mid, [[.24, .72], [.25, .87, .03], [.46, .89, .03], [.56, .75]], .29, paint, {x: s * .5, bevel: .014}); box(m, 'satin', BLACK, [.25, .13, .02], [s * .5, .795, mid - .238]); box(m, 'gloss', LENS, [.215, .1, .02], [s * .5, .795, mid - .23]); }
+  // Lids over the lamps
+  b.line('deck', [[.36, .12], [.36, .46, .02], [.64, .46, .02], [.64, .14]], SEAM, GAP, {lift: 1});
   // Tail
   b.shape('tail', across([[.74, .6], [.73, .8]]), BLACK, {both: false, look: 'satin'}); b.shape('tail', [[.34, .62, .01], [.58, .62, .01], [.58, .78, .01], [.34, .78, .01]], RED, {lift: 1}); b.shape('tail', [[.595, .62, .01], [.73, .62, .01], [.72, .78, .01], [.595, .78, .01]], AMBER, {lift: 1}); b.shape('tail', across([[.2, .62], [.2, .74]]), 0xeef0f3, {both: false, lift: 1}); b.shape('tail', across([[.76, .24], [.76, .535]]), BLACK, {both: false, look: 'satin'}); pipe(m, -.46, .24, -mid + .08, .038);
   mirrors(m, BLACK, [.84, .96, mid - 1.68]);
   const wing = w => blade(w, mid, [[3.8, .92], [3.96, .97, .05], [4.18, 1.01], [4.17, .975], [4.1, .89]], 1.42, paint, {bend: v => { v.y -= .25 * Math.max(0, Math.abs(v.x) - .58); }});
-  return finish({m, long, wide: 1.64, axles: [.82, 3.22], track: [1.42, 1.42], tyres: [[.305, .2], [.305, .2]], wing, key: [3.28, 1.1, -0.2], deck: [3.95, .92, 1.35], roof: [2.3, 1.33],
+  return finish({m, long, wide: 1.64, axles: [.82, 3.22], track: [1.38, 1.38], tyres: [[.305, .2], [.305, .2]], wing, key: [3.28, 1.1, -0.2], deck: [3.95, .92, 1.35], roof: [2.3, 1.33],
     wheel: {rim: .68, color: 0x5b5f6a, lip: 0xc9cdd6, face: spokes(8, [[.1, .075], [.6, .06], [.97, .085]]), deep: .035, back: 0x08080a}});
 }
 
@@ -225,7 +225,7 @@ export function midnight(paint) {
   box(m, 'gloss', paint, [1.73, .03, .15], [0, .8, mid - 2.62]); b.shape('side', [[1.34, .44, .02], [1.44, .44, .02], [1.44, .6, .02], [1.38, .6, .02]], BLACK, {look: 'satin'});
   b.line('deck', [[.66, .2], [.74, 1.3]], SEAM, GAP); b.line('deck', [[-.66, .2], [.66, .2]], SEAM, GAP, {both: false}); b.line('deck', [[.22, .24], [.4, 1.28]], .007, GAP); for (const s of [1]) b.shape('deck', [[.5 * s, .78, .01], [.62, .78, .01], [.6, .9, .01], [.5, .9, .01]], BLACK, {look: 'satin'});
   // Lamps that narrow towards the grille, dark inside with two lenses
-  b.shape('nose', [[.38, .59, .015], [.8, .58, .02], [.76, .735, .03], [.4, .685, .015]], 0x20242d, {lift: 1}); for (const [x, r] of [[.5, .042], [.645, .052]]) b.dot('nose', [x, .643], r, LENS, {lift: 2}); b.shape('nose', [[.72, .6, .01], [.785, .6, .01], [.76, .71, .01], [.72, .7, .01]], AMBER, {lift: 2});
+  b.shape('nose', [[.38, .59, .015], [.8, .58, .02], [.76, .735, .03], [.4, .685, .015]], SMOKE, {lift: 1}); for (const [x, r] of [[.5, .038], [.635, .046]]) b.dot('nose', [x, .643], r, GLAZE, {lift: 2}); b.shape('nose', [[.72, .6, .01], [.785, .6, .01], [.76, .71, .01], [.72, .7, .01]], AMBER, {lift: 2});
   b.shape('nose', across([[.33, .59, .015], [.35, .675, .015]]), BLACK, {both: false, look: 'satin'}); b.line('nose', [[-.33, .632], [.33, .632]], .012, 0x4d525e, {both: false, lift: 1}); b.line('nose', [[-.8, .555], [.8, .555]], .009, GAP, {both: false});
   b.shape('nose', across([[.4, .22, .03], [.43, .46, .03]]), BLACK, {both: false, look: 'satin'}); for (let i = 0; i < 4; i++) b.line('nose', [[-.39, .26 + i * .05], [.39, .26 + i * .05]], .009, 0x565c68, {both: false, lift: 1}); b.shape('nose', [[.49, .23, .03], [.72, .25, .04], [.72, .36, .03], [.5, .36, .03]], BLACK, {look: 'satin'}); b.shape('nose', [[.54, .41, .015], [.68, .41, .015], [.68, .48, .015], [.54, .48, .015]], 0xf1f0e8);
   blade(m, mid, [[-.05, .1], [-.06, .13], [.3, .17], [.3, .12]], 1.68, BLACK, {look: 'satin', bend: v => { v.z -= .2 * v.x * v.x; }});
@@ -279,7 +279,7 @@ export function tensec(paint) {
   // Dark and silver ribs swept back along the flank
   b.shape('side', [[1.3, .58], [1.9, .44, .1], [3.1, .76, .1], [4.1, .86], [3.0, .84, .1], [1.95, .56, .1]], 0x17181d, {lift: 1}); b.shape('side', [[1.34, .44], [1.9, .32, .1], [3.05, .44], [2.0, .41, .1]], 0xc8ccd6, {lift: 1}); b.print('side', [2.28, .33], .5, text('TEN SECOND', '#15171f', 'italic 900 80px Arial'));
   // The eyes, half on the bonnet and half on the nose
-  b.shape('deck', [[.33, .22, .05], [.48, .25, .07], [.68, .5, .08], [.735, .78, .04], [.58, .66, .1], [.4, .42, .06]], 0x2b303a, {lift: 1}); for (const [x, d, r] of [[.445, .335, .055], [.555, .465, .07], [.655, .615, .05]]) b.dot('deck', [x, d], r, LENS, {lift: 2});
+  b.shape('deck', [[.34, .24, .08], [.54, .25, .1], [.72, .46, .1], [.77, .7, .06], [.6, .66, .1], [.42, .5, .1]], SMOKE, {lift: 1}); b.shape('deck', [[.38, .28, .07], [.53, .29, .08], [.68, .47, .08], [.725, .65, .05], [.6, .615, .08], [.45, .47, .08]], GLAZE, {lift: 2});
   b.line('deck', [[.3, .28], [.4, .5, .1], [.7, 1.4]], SEAM, GAP); b.line('deck', [[-.3, .28, .1], [0, .25, .1], [.3, .28]], SEAM, GAP, {both: false}); b.shape('deck', [[.2, .86, .03], [.36, .86, .03], [.4, 1.12, .03], [.26, 1.12, .03]], BLACK, {look: 'satin'});
   b.shape('nose', across([[.42, .2, .05], [.48, .37, .06]]), BLACK, {both: false, look: 'satin'}); b.line('nose', [[-.42, .29], [.42, .29]], .01, 0x4d525e, {both: false, lift: 1}); b.shape('nose', [[.55, .22, .03], [.72, .24, .04], [.72, .33, .03], [.57, .33, .03]], BLACK, {look: 'satin'}); b.shape('nose', [[.54, .385, .02], [.73, .385, .03], [.72, .445, .02], [.55, .445, .02]], AMBER, {lift: 1});
   blade(m, mid, [[.01, .1], [0, .135], [.36, .16], [.36, .11]], 1.5, BLACK, {look: 'satin', bend: v => { v.z -= .34 * v.x * v.x; }});
@@ -298,9 +298,9 @@ export function cuneo(paint) {
   const b = tub(m, paint, mid, {
     front: [[.13, .2], [.26, .04], [.34, 0], [.4, .02]], rear: [[.25, 3.86], [.5, 4.04], [.66, 4.13], [.9, 3.98]],
     plan: [[0, .78], [.9, .87], [1.6, .835], [2.5, .855], [3.3, .885], [4.14, .8]], lean: [[.13, .93], [.42, 1], [.7, .96], [.92, .87]],
-    low: [[0, .14], [3.7, .18], [4.14, .4]], edge: [[0, .385], [1.35, .69], [2, .745], [2.9, .87], [3.5, .9], [4.0, .84]], top: [[0, .395], [1.35, .715], [2, .78], [2.9, .9], [3.5, .925], [4.0, .865]],
-    nose: [.12, 4], tail: [.1, 4.5], r: .03, arches: [{at: .9, h: .315, r: .355, out: .1, reach: .09}, {at: 3.35, h: .33, r: .375, out: .12, reach: .11}]});
-  const c = tub(m, paint, mid, {cabin: true, front: [[.64, 1.16], [1.04, 2.06]], rear: [[.84, 3.3], [1.02, 2.72]], plan: [[1.1, .76], [2, .775], [3.3, .72]], lean: [[.64, 1], [.76, .96], [1.05, .62]], low: .64, edge: [[1.1, 1.035], [2.2, 1.045], [3.3, 1.0]], top: [[1.1, 1.055], [2.2, 1.07], [3.3, 1.02]], nose: [.2, 3], tail: [.12, 4], r: .025});
+    low: [[0, .14], [3.7, .18], [4.14, .4]], edge: [[0, .385], [.5, .585], [.8, .705], [1.02, .725], [1.35, .735], [2, .76], [2.9, .87], [3.5, .9], [4.0, .84]], top: [[0, .395], [.9, .6], [1.35, .715], [2, .78], [2.9, .9], [3.5, .925], [4.0, .865]],
+    nose: [.12, 4], tail: [.1, 4.5], r: .03, arches: [{at: .9, h: .31, r: .345, out: .1, reach: .09}, {at: 3.35, h: .33, r: .375, out: .12, reach: .11}]});
+  const c = tub(m, paint, mid, {cabin: true, front: [[.64, 1.16], [1.04, 2.06]], rear: [[.84, 3.3], [1.02, 2.72]], plan: [[1.1, .76], [2, .775], [3.3, .72]], lean: [[.64, 1], [.76, .96], [1.05, .62]], low: [[1.1, .64], [2.5, .64], [2.9, .8]], edge: [[1.1, 1.035], [2.2, 1.045], [3.3, 1.0]], top: [[1.1, 1.055], [2.2, 1.07], [3.3, 1.02]], nose: [.2, 3], tail: [.12, 4], r: .025});
   pane(c, 'nose', across([[.67, .745, .01], [.455, 1.015, .01]])); pane(c, 'side', [[1.66, .765, .01], [2.62, .87, .01], [2.52, 1.005, .01], [2.16, 1.01, .01]]); c.line('side', [[1.86, .85], [2.58, .92]], .012, paint, {lift: 2, look: 'gloss'});
   pane(c, 'tail', across([[.4, .9], [.36, .99]]));
   // Boxes on the shoulders feed the engine, slats lie between them
@@ -315,11 +315,11 @@ export function cuneo(paint) {
   b.shape('tail', across([[.68, .56], [.74, .79]]), 0x202229, {both: false, look: 'satin'}); b.shape('tail', [[.36, .6, .01], [.5, .58, .01], [.5, .77, .01], [.4, .77, .01]], RED, {lift: 1}); b.shape('tail', [[.51, .58, .01], [.69, .6, .01], [.73, .77, .01], [.51, .77, .01]], AMBER, {lift: 1}); b.print('tail', [0, .69], .5, text('Cuneo', '#d2a136', 'italic 700 90px Georgia')); for (const x of [-.34, -.22, .22, .34]) pipe(m, x, .36, -mid + .16, .045);
   mirrors(m, paint, [.9, .88, mid - 1.66], [.16, .1, .07]);
   const wing = w => { for (const s of [-1, 1]) blade(w, mid, [[3.52, .88], [3.86, 1.16], [4.0, 1.16], [3.78, .88]], .04, paint, {x: s * .5}); blade(w, mid, [[3.56, 1.15, .02], [3.6, 1.19, .02], [4.0, 1.23], [4.0, 1.2]], 1.84, paint, {bend: v => { v.z -= .24 * Math.abs(v.x) - .08; }}); };
-  return finish({m, long, wide: 1.98, axles: [.9, 3.35], track: [1.6, 1.64], tyres: [[.32, .25], [.34, .36]], wing, key: [3.11, 0.93, -0.25], deck: [3.7, .92, 1.5], roof: [2.3, 1.065],
+  return finish({m, long, wide: 1.98, axles: [.9, 3.35], track: [1.6, 1.64], tyres: [[.31, .25], [.34, .36]], wing, key: [3.11, 0.93, -0.25], deck: [3.7, .92, 1.5], roof: [2.3, 1.065],
     wheel: {rim: .66, color: gold, face: holes(5, [[-.13, .46, .12], [-.13, .74, .12], [.13, .74, .12], [.13, .46, .12]]), deep: .05, nut: 0xb98a2a}});
 }
 
-// Round eyes on raised wings, a back that slopes to a ducktail, and wheels to match the stripe
+// Round lamps on raised wings, a back that slopes to a ducktail, and wheels to match the stripe
 export function elfer(paint) {
   const m = new Model(), long = 4.15, mid = long / 2, green = 0x0e8a45;
   belly(m, long, 1.12);
@@ -332,7 +332,7 @@ export function elfer(paint) {
   pane(c, 'nose', across([[.615, .925, .05], [.51, 1.215, .05]])); pane(c, 'tail', across([[.47, .99, .06], [.42, 1.2, .06]]));
   pane(c, 'side', [[1.63, .925, .02], [2.3, .93, .02], [2.3, 1.2, .02], [1.86, 1.205, .04]], .018); pane(c, 'side', [[2.37, .93, .02], [2.95, .95, .06], [2.76, 1.1, .1], [2.37, 1.195, .03]], .018);
   // Front wings stand up into the lamps
-  for (const s of [-1, 1]) { m.add('gloss', cyl(.118, .15, .6, 32), paint, [s * .555, .635, mid - .45], [PI / 2 + .1, 0, 0]); m.add('metal', cyl(.112, .12, .04, 32), CHROME, [s * .555, .655, mid - .15], [PI / 2 - .3, 0, 0]); } lamp(m, .555, .66, mid - .135, .094, LENS, {rim: CHROME, tilt: .3});
+  for (const s of [-1, 1]) { m.add('gloss', cyl(.118, .14, .4, 32), paint, [s * .555, .642, mid - .35], [PI / 2 + .1, 0, 0]); m.add('metal', cyl(.112, .12, .04, 32), CHROME, [s * .555, .655, mid - .15], [PI / 2 - .3, 0, 0]); } lamp(m, .555, .66, mid - .14, .094, LENS, {rim: CHROME, tilt: .3, flat: .1});
   b.line('side', [[1.38, .87], [1.38, .28, .04], [1.44, .24], [2.3, .24], [2.34, .5], [2.34, .89]], SEAM, GAP); b.line('side', [[1.2, .245], [2.74, .245]], .05, 0x1b1c21, {lift: 1}); b.line('side', [[2.1, .8], [2.24, .8]], .03, CHROME, {lift: 2, look: 'metal'});
   // The stripe with the name cut into it
   b.line('side', [[1.2, .345], [2.76, .345]], .085, green, {look: 'gloss', lift: 1}); b.shape('side', [[1.56, .28], [1.56, .44], [2.5, .44], [2.5, .28]], paint, {lift: 2}); b.print('side', [2.03, .36], .82, text('Elfer', '#0e8a45', 'italic 700 112px Georgia'));
@@ -361,9 +361,9 @@ export function sarthe(paint) {
   b.shape('deck', [[-.15, .12], [.15, .12], [.15, 1.3], [-.15, 1.3]], orange, {both: false}); b.shape('deck', [[0, .11], [.3, .14], [.5, .28], [.15, .4], [0, .4]], orange); b.shape('nose', across([[.72, .12], [.7, .33], [.4, .45]]), orange, {both: false}); c.shape('deck', [[-.15, 1.93], [.15, 1.93], [.15, 2.42], [-.15, 2.42]], orange, {both: false}); c.shape('tail', [[-.15, .78], [.15, .78], [.15, .95], [-.15, .95]], orange, {both: false, lift: 3}); b.shape('deck', [[-.15, 3.4], [.15, 3.4], [.15, 4.16], [-.15, 4.16]], orange, {both: false});
   b.dot('side', [1.84, .46], .235, 0xffffff, {lift: 1}); b.print('side', [1.84, .455], .24, text('6', '#15171f', '900 120px Arial')); b.dot('deck', [-.43, .84], .2, 0xffffff, {both: false, lift: 1}); b.print('deck', [-.43, .84], .21, text('6', '#15171f', '900 120px Arial'));
   b.line('side', [[1.42, .71], [1.42, .22], [2.28, .22], [2.34, .74]], SEAM, GAP, {lift: 2}); b.shape('side', [[2.44, .5, .03], [2.62, .48, .03], [2.7, .68, .04], [2.5, .7, .04]], BLACK, {look: 'satin'}); c.shape('side', [[2.34, .8, .02], [2.6, .815, .02], [2.46, .92, .03], [2.34, .93, .02]], BLACK, {look: 'satin'});
-  // Lamps behind clear covers, and two vents between them
-  b.shape('deck', [[.36, .2, .05], [.56, .22, .06], [.76, .5, .06], [.74, .66, .05], [.52, .5, .08]], 0x2b303a, {lift: 2}); for (const [x, d, r] of [[.535, .345, .068], [.665, .51, .05]]) b.dot('deck', [x, d], r, LENS, {lift: 3}); b.shape('deck', [[.2, .56, .02], [.4, .62, .02], [.4, .7, .02], [.2, .66, .02]], BLACK, {look: 'satin'}); b.line('deck', [[-.7, 1.1], [.7, 1.1]], SEAM, GAP, {both: false, lift: 2});
-  b.shape('nose', across([[.32, .2, .03], [.38, .3, .03]]), BLACK, {both: false, look: 'satin', lift: 1}); b.shape('nose', [[.48, .19, .03], [.62, .2, .03], [.6, .28, .03], [.5, .29, .03]], 0xe9d9a6, {lift: 1});
+  // Lamps behind dark covers
+  b.shape('deck', [[.36, .2, .05], [.56, .22, .06], [.76, .5, .06], [.74, .66, .05], [.52, .5, .08]], 0x272c36, {lift: 2}); b.shape('deck', [[.52, .36, .04], [.62, .4, .04], [.7, .54, .04], [.6, .5, .04]], 0x343b47, {lift: 3}); b.line('deck', [[-.7, 1.1], [.7, 1.1]], SEAM, GAP, {both: false, lift: 2});
+  b.shape('nose', across([[.32, .2, .03], [.38, .3, .03]]), BLACK, {both: false, look: 'satin', lift: 1}); b.shape('nose', [[.48, .19, .03], [.62, .2, .03], [.6, .28, .03], [.5, .29, .03]], SMOKE, {lift: 1});
   // Tail: mesh from side to side, a pair of lamps, and the pipes standing out of the middle
   b.shape('tail', across([[.76, .5, .02], [.76, .74, .02]]), 0x1c1e24, {both: false, look: 'satin'}); for (let i = 0; i < 5; i++) b.line('tail', [[-.58, .53 + i * .045], [.58, .53 + i * .045]], .008, 0x4c515c, {both: false, lift: 1}); for (const h of [.57, .68]) lamp(m, .67, h, -mid + .015, .042, RED, {back: true}); for (const x of [-.075, .075]) pipe(m, x, .56, -mid - .04, .055, .26);
   mirrors(m, BLACK, [.8, .84, mid - 1.5], [.13, .09, .07]);

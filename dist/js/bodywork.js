@@ -241,7 +241,8 @@ export function finish({m, long, wide, axles, track, tyres, wheel, wing, key, de
 }
 
 // --- Things that stand on a body ---
-export const LENS = 0xfff6dc, AMBER = 0xff8a1f, RED = 0xc8101c, GLASS = 0x121a25, BLACK = 0x15161b, GAP = 0x0c0d11, CHROME = 0xe3e7ee;
+// Lamps are glass: silvery, or smoked with little to see inside. White dots on black look like the eyes of a cartoon.
+export const LENS = 0x9ba6b0, SMOKE = 0x59626e, GLAZE = 0x7f8a96, AMBER = 0xff8a1f, RED = 0xc8101c, GLASS = 0x121a25, BLACK = 0x15161b, GAP = 0x0c0d11, CHROME = 0xe3e7ee;
 /** A blade across the car from [d, h] points, `wide` from tip to tip */
 export const blade = (m, mid, points, wide, color, {bevel = .008, bend, look = 'gloss', x = 0} = {}) => {
   let g = extrude(outline(points.map(([d, h, r]) => [mid - d, h, r])), wide, bevel, .6, 2).rotateY(-PI / 2);
@@ -263,12 +264,12 @@ function split(geo, most) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(list, 3)); return g;
 }
 /** A round lamp in a bowl, facing forwards, or back when `back` */
-export const lamp = (m, x, h, z, r, color, {back = false, rim = BLACK, tilt = 0, turn = 0, both = true} = {}) => {
+export const lamp = (m, x, h, z, r, color, {back = false, rim = BLACK, tilt = 0, turn = 0, both = true, flat = .3} = {}) => {
   const f = back ? -1 : 1;
   for (const s of both ? [-1, 1] : [1]) {
     const e = new T.Euler(-f * tilt, s * turn * f, 0, 'YXZ'), out = new T.Vector3(0, 0, f * r * .16).applyEuler(e);
     m.add('satin', cyl(r * 1.16, r * 1.16, r * .3, 24), rim, [s * x, h, z], [PI / 2 - f * tilt, s * turn * f, 0]);
-    m.add('gloss', ball(r, 20), color, [s * x + out.x, h + out.y, z + out.z], [-f * tilt, s * turn * f, 0], [1, 1, .3]);
+    m.add('gloss', ball(r, 20), color, [s * x + out.x, h + out.y, z + out.z], [-f * tilt, s * turn * f, 0], [1, 1, flat]);
   }
 };
 /** Exhausts, with the dark inside them */
