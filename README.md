@@ -127,7 +127,7 @@ Share copies your best ranked time of the day and a challenge link showing the c
 
 **Challenge a friend** in the results of any lap, and Share on the page of a map or a past track, copy a link to your best time on that track, such as `https://play.apexdrifters.io/kitchen?by=Tess+T&car=petit.pink&beat=26913`. Its preview has the time, the track and your name, if you have one, in the text and in the picture. The picture also shows the car you drive, with its paint and parts. Opening it leads to the game on that track, with your time to beat. It works for the maps, today's track and past tracks. See Challenge links below.
 
-Links to the game show `dist/previews/share.jpg` on social sites. The `og:` tags at the top of `dist/index.html` name it by its full address, so change that along with `GAME_URL` if the game moves.
+Links to the game show `dist/previews/share.jpg` on social sites. The `og:` tags at the top of `dist/index.html` name it by its full address, so change that along with `GAME_URL` if the game moves. Sites keep their copy by address, so raise the `?v=` there whenever the picture changes.
 
 The clock and the five minutes are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results and challenges are unsigned. There are no accounts.
 
