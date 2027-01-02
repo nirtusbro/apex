@@ -16,9 +16,11 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Four wind-up toy cars racing across a bathroom floor, with the words: New track every day.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M0 36L21 4H33L39 36H28L24 15L11 36Z' fill='%23ff4532'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23111317'/%3E%3Cpath fill='%23ffffff' d='M16.98 47.98L35.06 20.73C48.52 0.45 63.84 11.09 57.54 36.34L56.05 42.33L45.93 43.79L47.79 36.34C49.89 27.93 44.78 24.38 40.3 31.14L30.41 46.04Z'/%3E%3Cpath fill='%23ff3d24' d='M5 53.85L5.29 52.68L57.91 45.07L55.72 53.85H5Z'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="./icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&amp;family=Barlow:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&amp;family=Barlow:wght@400;500;600;700&amp;family=Saira+Condensed:wght@800&amp;family=Saira+Semi+Condensed:wght@800&amp;display=swap">
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
@@ -30,7 +32,7 @@
 <svg class="wheel" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17.6" fill="#3a404a" stroke="#3a404a" stroke-width="4" stroke-dasharray="5 2.9"/><circle cx="20" cy="20" r="10.5" fill="#e4e6e9" stroke="none"/><path d="M20 20V11M20 20l8.6-2.8M20 20l5.3 7.3M20 20l-5.3 7.3M20 20l-8.6-2.8" stroke="#8d949d" stroke-width="3"/><circle cx="20" cy="20" r="2.8" fill="#fff" stroke="none"/></svg><svg class="wheel front" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17.6" fill="#3a404a" stroke="#3a404a" stroke-width="4" stroke-dasharray="5 2.9"/><circle cx="20" cy="20" r="10.5" fill="#e4e6e9" stroke="none"/><path d="M20 20V11M20 20l8.6-2.8M20 20l5.3 7.3M20 20l-5.3 7.3M20 20l-8.6-2.8" stroke="#8d949d" stroke-width="3"/><circle cx="20" cy="20" r="2.8" fill="#fff" stroke="none"/></svg>
 </div>
 <div class="tape" aria-hidden="true"><i></i></div>
-<svg class="logo" viewBox="0 0 300 40" aria-hidden="true"><use href="#logotype"/></svg>
+<svg class="logo" viewBox="0 0 490.3 100" aria-hidden="true"><use href="#logotype"/></svg>
 </div>
 <canvas id="scene" aria-label="Toy car race track"></canvas>
 <div id="shade"></div>
@@ -38,41 +40,50 @@
 <symbol id="flag" viewBox="0 0 28 26"><path fill="currentColor" d="M3 2h23v17H5.6v7H3z"/><path fill="var(--flag,#db2f17)" d="M10.8 4.6h5v4.9h-5zm10 0h2.8v4.9h-2.8zM5.8 9.5h5v4.6h-5zm10 0h5v4.6h-5zm-5 4.6h5v2.5h-5zm10 0h2.8v2.5h-2.8z"/></symbol>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
 <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m16 10 5 5m0-5-5 5"/></symbol>
-<symbol id="chart" viewBox="0 0 24 24"><path d="M5 19v-6m7 6V5m7 14V9" stroke-width="3.5"/></symbol>
-<symbol id="help" viewBox="0 0 24 24"><path d="M8 8c0-5 8-5 8 0 0 3-4 3-4 6m0 4v.5" stroke-width="2.8"/></symbol>
 <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><g fill="currentColor" stroke="none"><circle cx="15" cy="8" r="3.2"/><circle cx="9" cy="16" r="3.2"/></g></symbol>
 <symbol id="pause" viewBox="0 0 24 24"><path d="M8 6v12m8-12v12" stroke-width="4"/></symbol>
 <symbol id="redo" viewBox="0 0 24 24"><path d="M6.5 7.5a7.5 7.5 0 1 1-2 5.5" stroke-width="3"/><path d="M3.5 3v7h7z" fill="currentColor" stroke="none"/></symbol>
-<symbol id="right" viewBox="0 0 24 24"><path d="M8 4v16l10-8z" fill="currentColor"/></symbol>
-<symbol id="logotype" viewBox="0 0 300 40"><g transform="translate(13 3) skewX(-17)">
-<path fill="#ff4428" d="M0 34 12 0h9L9 34zm14 0L26 0h9L23 34Z"/>
-<path fill-rule="evenodd" d="M27 34 39 0h15l8 34H50l-1-6h-9l-2 6zm16-14h5l-1.6-11ZM65 34V0h24l6 6v12l-6 6H76v10zm11-18h8V8h-8zM98 0h27v8h-16v5h14v8h-14v5h16v8H98zm29 0h12l5 9 6-9h12l-12 16 11 18h-12l-6-10-6 10h-12l12-18z"/>
-<path fill-rule="evenodd" d="M168 34V8h10l4 4v18l-4 4zm5-5h4V13h-4zM185 34V8h10l4 4v8l-3 3 4 11h-5.2l-3.4-10H190v10zm5-15h4v-6h-4zM203 8h5v26h-5zM211 8h12v5h-7v6h6v5h-6v10h-5zM224 8h14v5h-4.5v21h-5V13H224zM240 8h12v5h-7v5.5h6v5h-6V29h7v5h-12zM255 34V8h10l4 4v8l-3 3 4 11h-5.2l-3.4-10H260v10zm5-15h4v-6h-4zM286 8v5h-9v5h5l4 4v8l-4 4h-10v-5h9v-5h-5l-4-4v-8l4-4z"/>
+<symbol id="helmet" viewBox="0 0 24 24"><path d="M4 14a8 8 0 0 1 16 0v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M20 11h-7a2 2 0 0 0-2 2v0a2 2 0 0 0 2 2h7"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" stroke-width="3"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" stroke-width="3"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7" stroke-width="2.6"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8 12 3.5 16.5 8M5 13v7h14v-7"/></symbol>
+<symbol id="get" viewBox="0 0 24 24"><path d="M12 3.5V15M7.5 11 12 15.5 16.5 11M5 13v7h14v-7"/></symbol>
+<symbol id="leave-game" viewBox="0 0 24 24"><path d="M14 4H5v16h9M10 12h10.5M16.5 7.5 21 12l-4.5 4.5"/></symbol>
+<symbol id="padlock" viewBox="0 0 24 24"><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M5 11h14v9H5z" fill="currentColor"/></symbol>
+<symbol id="unlocked" viewBox="0 0 24 24"><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/><path d="M5 11h14v9H5z" fill="currentColor"/></symbol>
+<symbol id="logotype" viewBox="0 0 490.3 100"><g transform="translate(97.6)">
+<path fill="#ff3d24" d="M58.43 0H80.43C108.05 0 124.85 22.39 117.97 50C111.08 77.61 83.11 100 55.5 100H-70L-69.75 99L61.21 89.27C82.17 87.71 102.34 70.57 107.48 49.94C112.91 28.16 99.66 10.5 77.87 10.5H55.81L58.43 0ZM54.32 16.5H76.4C94.86 16.5 106.09 31.46 101.49 49.92C97.2 67.12 80.54 81.52 63.01 83.18L-97.6 98.4L-97.35 97.4L66.12 72.41C77.65 70.64 88.2 61.08 91.01 49.84C94.15 37.23 86.47 27 73.86 27H51.7L54.32 16.5Z"/>
+<path d="M-69.3 87.22L-21.12 23.12C12.85 -22.07 52.74 3.18 38.38 60.78L35.79 71.16L23.73 73L26.78 60.78C36.82 20.49 8.92 2.83 -14.84 34.44L-52.59 84.67ZM5.43 75.8L9.18 60.78C12.68 46.75 2.96 40.6 -5.31 51.61L-27.25 80.79L-43.95 83.35L-11.59 40.29C6.89 15.71 28.59 29.44 20.78 60.78L17.49 73.95Z"/>
+<path d="M133.49 60L173.4 0H189.5L199.49 60H183.39L181.34 47.64H157.82L149.59 60H133.49ZM164.76 37.2H179.6L176.63 19.36L164.76 37.2ZM218.05 0H254.05C264 0 270.04 8.06 267.57 18L266.67 21.6C264.19 31.54 254.12 39.6 244.18 39.6H222.18L217.09 60H203.09L218.05 0ZM229.16 11.6L225.07 28H245.67C248.66 28 251.68 25.58 252.42 22.6L253.82 17C254.56 14.02 252.74 11.6 249.76 11.6H229.16ZM278.05 0H326.05L323.16 11.6H289.16L286.02 24.2H316.66L313.77 35.8H283.13L279.99 48.4H313.99L311.09 60H263.09L278.05 0ZM329.05 0H347.25L356.37 17.97L374.45 0H392.65L362.47 30L377.69 60H359.49L350.38 42.03L332.29 60H314.09L344.27 30L329.05 0Z"/>
+<path d="M133.75 71H151.73C156.54 71 159.46 74.9 158.27 79.7L155.37 91.3C154.18 96.1 149.31 100 144.5 100H126.52L133.75 71ZM139.11 76.8L134.77 94.2H145.27C146.69 94.2 148.14 93.04 148.49 91.62L151.55 79.38C151.9 77.96 151.03 76.8 149.61 76.8H139.11ZM169.16 71H187.72C192.53 71 195.45 74.9 194.26 79.7L194.04 80.57C192.84 85.37 187.97 89.27 183.17 89.27H182.87L189.6 100H181.78L175.05 89.27H171.41L168.73 100H161.93L169.16 71ZM174.52 76.8L172.86 83.47H183.94C185.36 83.47 186.8 82.31 187.16 80.89L187.53 79.38C187.89 77.96 187.02 76.8 185.6 76.8H174.52ZM205.56 71H212.36L205.13 100H198.33L205.56 71ZM221.09 71H243.71L242.27 76.8H226.45L225 82.6H238.56L237.11 88.4H223.55L220.66 100H213.86L221.09 71ZM248.6 71H273.54L272.09 76.8H263.02L257.24 100H250.44L256.22 76.8H247.15L248.6 71ZM280.52 71H303.72L302.28 76.8H285.88L284.43 82.6H299.21L297.76 88.4H282.99L281.54 94.2H297.94L296.49 100H273.29L280.52 71ZM312.45 71H331.01C335.82 71 338.74 74.9 337.54 79.7L337.33 80.57C336.13 85.37 331.26 89.27 326.46 89.27H326.16L332.89 100H325.07L318.34 89.27H314.7L312.02 100H305.22L312.45 71ZM317.81 76.8L316.14 83.47H327.22C328.65 83.47 330.09 82.31 330.45 80.89L330.82 79.38C331.18 77.96 330.31 76.8 328.89 76.8H317.81ZM374.95 71L373.51 76.8H356.79C355.36 76.8 353.92 77.96 353.56 79.38L353.4 80.02C353.05 81.44 353.91 82.6 355.34 82.6H363.36C368.16 82.6 371.09 86.5 369.89 91.3C368.69 96.1 363.83 100 359.02 100H341.62L343.07 94.2H359.79C361.21 94.2 362.66 93.04 363.01 91.62L363.17 90.98C363.53 89.56 362.66 88.4 361.23 88.4H353.21C348.41 88.4 345.48 84.5 346.68 79.7C347.88 74.9 352.75 71 357.55 71H374.95Z"/>
 </g></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
 </svg>
 <header>
-<div id="logo" aria-label="Apex Drifters"><svg class="logo" viewBox="0 0 300 40" aria-hidden="true"><use href="#logotype"/></svg></div>
-<nav class="places" aria-label="Main"><button aria-current="page">Today</button><button id="pack" disabled>Map pack</button><button id="rooms" hidden disabled>Rooms</button><button id="past" hidden disabled>Archive</button><button id="today" hidden disabled>Leaderboards</button></nav>
+<div id="logo" aria-label="Apex Drifters"><svg class="logo" viewBox="0 0 490.3 100" aria-hidden="true"><use href="#logotype"/></svg></div>
+<nav class="places" aria-label="Main"><button aria-current="page">Daily</button><button id="pack" disabled>Maps</button><button id="cars" disabled>Cars</button><button id="rooms" hidden disabled>Multiplayer</button></nav>
 <div class="tools">
+<button id="install" aria-label="Install the game" title="Install the game" hidden><svg><use href="#get"/></svg></button>
 <button id="audio" class="audio" aria-label="Mute sound" title="Sound"><svg><use href="#sound"/></svg></button>
-<button id="stats" aria-label="Last 30 days" title="Last 30 days"><svg><use href="#chart"/></svg></button>
 <button id="options" aria-label="Settings" title="Settings"><svg><use href="#sliders"/></svg></button>
-<button id="how" aria-label="How to play" title="How to play"><svg><use href="#help"/></svg></button>
+<button id="driver" class="who" title="Driver"><svg aria-hidden="true"><use href="#helmet"/></svg><span>Driver</span></button>
+<button id="exit" aria-label="Exit the game" title="Exit the game" hidden><svg><use href="#leave-game"/></svg></button>
 <button id="retry" aria-label="Restart the lap" title="Restart the lap" hidden><svg><use href="#redo"/></svg></button>
 <button id="stop" aria-label="Pause" title="Pause"><svg><use href="#pause"/></svg></button>
 </div>
 </header>
 <main id="home">
-<div id="event"><span id="round"></span><span id="date"></span><span id="where"></span></div>
+<p id="event"><span id="round"></span>, <span id="where"></span></p>
 <h1 id="name"></h1>
-<section id="yours" aria-label="Medal times"><div id="sofar"><span id="mine"></span><span><button id="record" hidden>Results &amp; share</button><button id="spot" hidden></button></span></div><div id="medals"></div></section>
-<div class="cta"><button class="primary" id="start" disabled><svg><use href="#flag"/></svg><span>Loading…</span></button><div id="attempts" class="plate"></div></div>
-<div id="target" class="plate" hidden></div>
-<button id="claim" class="plate" hidden></button>
+<div class="figures"><div><span>Your best</span><b id="mine"></b></div><div id="aim"><span id="aimed">Next medal</span><b id="goal"></b></div><button id="today" hidden disabled><span>Leaderboard</span><b id="spot"></b></button></div>
+<div class="cta"><button class="primary" id="start" disabled><svg aria-hidden="true"><use href="#flag"/></svg><span>Loading…</span></button><div id="attempts"></div></div>
+<p id="target" hidden></p>
+<button id="claim" hidden></button>
+<div id="ride" class="ride" role="group" aria-label="Your car"></div>
 </main>
-<aside id="route" class="plate"><div id="frame"><svg id="map" viewBox="0 0 240 156" aria-label="Course map"></svg><button id="resize" aria-label="Resize map" title="Drag to resize. Double-click to reset."><svg viewBox="0 0 24 24"><path d="M4 13V4h9M4 4l8 8"/></svg></button></div><div id="facts"></div><div id="reset">Next track in <b></b></div></aside>
-<div id="paint" class="plate" aria-label="Choose your car"></div>
+<aside id="route"><div id="frame"><svg id="map" viewBox="0 0 240 156" aria-label="Course map"></svg><button id="resize" aria-label="Resize map" title="Drag to resize. Double-click to reset."><svg viewBox="0 0 24 24"><path d="M4 13V4h9M4 4l8 8"/></svg></button></div><div id="reset"><span>Next track in</span> <b></b><button class="link" id="past" hidden disabled>Past tracks<svg aria-hidden="true"><use href="#next"/></svg></button></div></aside>
 <div id="race" hidden>
 <div id="progress"><i></i><div id="pips" aria-label="Apex markers"></div></div>
 <div id="timing"><div id="clock"><b id="trial"></b> <span id="left"></span></div><div class="live-time"><strong id="time"></strong><div id="delta" role="status"></div></div><div id="best"></div></div>
@@ -82,11 +93,11 @@
 <div id="charge" hidden><i></i><i></i><i></i></div>
 <div id="tags" aria-hidden="true"></div>
 <div id="floats" aria-hidden="true"></div>
-<div id="keys"><span><b>← →</b> Steer</span><span><b>↑</b> Gas</span><span><b>↓</b> Brake</span><span><b>Space</b> Hold to drift</span><span id="retryKey"><b>R</b> Restart</span></div>
+<div id="keys"><span><b id="cap-steer">← →</b> Steer</span><span><b id="cap-gas">↑</b> Gas</span><span><b id="cap-brake">↓</b> Brake</span><span><b id="cap-slide">Space</b> Hold to drift</span><span id="retryKey"><b id="cap-restart">R</b> Restart</span></div>
 <div id="reel"><button id="replay-hold"><b>Space</b><span>Pause</span></button><button id="replay-rewind"><b>R</b><span>From the start</span></button><button id="replay-leave"><b>Esc</b><span>Close</span></button><button class="eye" id="eye-prev"><b>←</b><span>Previous car</span></button><button class="eye" id="eye-next"><b>→</b><span>Next car</span></button><button class="eye" id="eye-leave"><b>Esc</b><span>Scores</span></button></div>
-<div id="touch"><div id="steer"><button data-key="ArrowLeft" aria-label="Steer left">◀</button><button data-key="ArrowRight" aria-label="Steer right">▶</button></div><div><button data-key="ArrowDown">Brake</button><button data-key="Space">Drift</button></div><div id="thumb" aria-hidden="true"><i></i><span>Drag to steer</span></div></div>
+<div id="touch"><div id="steer"><button data-key="left" aria-label="Steer left">◀</button><button data-key="right" aria-label="Steer right">▶</button></div><div><button data-key="brake">Brake</button><button data-key="slide">Drift</button></div><div id="thumb" aria-hidden="true"><i></i><span>Drag to steer</span></div></div>
 </div>
 <dialog id="dialog"><button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button><div id="content"></div></dialog>
-<div role="status" id="toast" hidden></div>
+<div role="status" id="toast" popover="manual" hidden></div>
 <script type="module" src="./js/main.js"></script>
 </body></html>

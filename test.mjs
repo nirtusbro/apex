@@ -1,5 +1,6 @@
 // Course, physics and medal checks. Splits the year across worker threads.
 import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {availableParallelism} from 'node:os';
 import {generate, DAILY, LONG, dayKey, LAUNCH, roundNumber, fmt, gapText, reserve, usedOf, leftOf, clockText, bestOf, shareText, medalFor, KERB, WALL} from './dist/js/course.js';
@@ -7,11 +8,42 @@ import {mapPack, mapById} from './dist/js/maps.js';
 import {SETTINGS, settingOf} from './dist/js/settings.js';
 import {Run, tick} from './dist/js/physics.js';
 import {bestLap, medalsFrom, human, decide} from './dist/js/bot.js';
+import {PACKS, CARS, PARTS, PRIZES, NOTHING, START, readLook, writeLook, tidyLook, colorOf, oldNumber, fromNumber, isOpen, newlyOpen, allowed, mostOf} from './dist/js/garage.js';
 import {Tape, snap, replay, playback, Reel, Film, RULES} from './dist/js/replay.js';
 
 const day = dayKey(Date.UTC(2026, 11, 28)), DAYS = 366;
 const coneCount = run => run.cones.reduce((a, b) => a + b);
 
+// Every word a day can be named after has its own things beside the track, and all of them can be built.
+async function checkStars() {
+  // The browser finds Three.js through the import map in index.html. Labels are drawn on a canvas, which is not there either.
+  registerHooks({resolve: (name, context, next) => next(name === 'three' ? new URL('./dist/lib/three.module.js', import.meta.url).href : name, context)});
+  const pen = new Proxy({}, {get: (o, k) => o[k] ?? (() => pen), set: (o, k, v) => (o[k] = v, true)});
+  globalThis.document ??= {createElement: () => ({getContext: () => pen})};
+  const {STARS, prop} = await import('./dist/js/props.js'), words = SETTINGS.flatMap(s => s.words);
+  assert.deepEqual(Object.keys(STARS).sort(), [...words].sort()); assert.equal(new Set(words).size, words.length);
+  for (const [word, {star: [key, r, h, size], more}] of Object.entries(STARS)) {
+    for (const k of [key, ...more.flatMap(([kinds]) => kinds)]) assert.ok(prop(k).build().length, word + ': ' + k);
+    // The size given is what keeps a thing off the track, so it may not be much larger than that.
+    let wide = 0, high = 0;
+    for (const {geometry: {attributes: {position: p}}} of prop(key).build()) for (let i = 0; i < p.count; i++) { wide = Math.max(wide, Math.hypot(p.getX(i), p.getZ(i))); high = Math.max(high, p.getY(i)); }
+    assert.ok(wide < r * 1.15 + .25 && high < h * 1.1 + .25, word + ' is ' + wide.toFixed(1) + ' wide and ' + high.toFixed(1) + ' high'); assert.ok(size > 0);
+  }
+}
+
+// The packs and parts: known by ids that fit in a look, and all of them within reach of someone who only drives the six maps.
+function checkGarage() {
+  const maps = mapPack().map(m => m.id), all = {medals: maps.length * 4, golds: maps, apex: maps.length};
+  assert.equal(new Set(CARS.map(c => c.id)).size, CARS.length); assert.ok(PACKS.every(p => p.cars.length === 4)); assert.equal(new Set(PRIZES.map(p => p.id)).size, PRIZES.length);
+  for (const {id} of [...CARS, ...Object.values(PARTS).flatMap(k => k.list)]) assert.match(id, /^[a-z0-9]+$/);
+  for (const k of Object.values(PARTS)) assert.ok(k.list[0].id === 'own' && !k.list[0].needs && new Set(k.list.map(p => p.id)).size === k.list.length);
+  for (const p of PRIZES) { assert.ok(isOpen(p.needs, all) && !isOpen(p.needs, NOTHING), p.id); if (p.needs.gold) assert.ok(maps.includes(p.needs.gold)); }
+  assert.ok(PRIZES.filter(p => p.pack).every(p => p.needs.medals <= maps.length * 3), 'no pack asks for the secret medals');
+  for (const c of CARS) { const look = tidyLook(c.id); assert.equal(writeLook(readLook(look)), look); assert.match(colorOf(look), /^#[0-9a-f]{6}$/); assert.ok(oldNumber(look) < 4); }
+  for (const junk of [undefined, null, 7, '', 'x', 'comet.nope.nope', '__proto__.constructor', 'a'.repeat(999)]) assert.equal(tidyLook(junk), START);
+  assert.equal(fromNumber(2), tidyLook('vintage')); assert.equal(allowed('petit.red.own.own.duck.own', NOTHING), START); assert.equal(allowed('beetle.red.fan.own.duck.own', NOTHING), 'beetle.red.own.own.own.own');
+  assert.deepEqual(newlyOpen({...NOTHING, medals: 5}, {...NOTHING, medals: 6}).map(p => p.id), ['gravel']); assert.deepEqual(mostOf({medals: 9, golds: ['attic'], apex: 0}, {medals: 2, golds: ['kitchen'], apex: 1}), {medals: 9, golds: ['attic', 'kitchen'], apex: 1});
+}
 function checkCourse(course, size) {
   const {day: d, path, corners, length, step, crests, bridges, wall} = course;
   assert.ok(length >= size.length[0] && length <= size.length[1], 'length ' + d);
@@ -67,6 +99,7 @@ function checkMap(map) {
   return pace;
 }
 
+if (isMainThread) { checkGarage(); await checkStars(); }
 if (!isMainThread) {
   const {from, to, pace, maps} = workerData, out = {days: [], pace: [], maps: []}, pack = mapPack();
   for (const i of maps) out.maps.push({i, ...checkMap(pack[i])});
@@ -183,6 +216,40 @@ if (!isMainThread) {
         assert.ok(Math.abs(side[0] - side.at(-1)) < .02, name + ' clicks as it starts over');
       }
     }
+  }
+  // The app: its offline copy has every file the game loads, and nothing that is not there. One missing file would stop all of it.
+  {
+    const {readFileSync, existsSync} = await import('node:fs'), {default: path} = await import('node:path'), {default: vm} = await import('node:vm');
+    const heard = {}, kept = new Map(), HOME = 'https://apexdrifters.io/';
+    const cache = {addAll: async list => list.forEach(r => kept.set(r.url, new Response('old'))), match: async key => kept.get(key)?.clone(), put: async (key, reply) => void kept.set(key, reply)};
+    let asked, site = () => { throw TypeError('offline'); };
+    const scope = {addEventListener: (k, f) => heard[k] = f, skipWaiting() {}};
+    vm.runInNewContext(readFileSync('dist/sw.js', 'utf8'), {self: scope, location: {href: HOME + 'sw.js'}, URL, Request, caches: {open: async () => cache}, fetch: async (r, how) => { asked = how?.cache; return site(r); }});
+    let work = []; heard.install({waitUntil: p => work.push(p)}); await Promise.all(work);
+    const listed = [...kept.keys()].map(u => u.slice(HOME.length) || 'index.html'), needed = new Set();
+    for (const f of listed) assert.ok(existsSync('dist/' + f), f + ' is in sw.js but not in dist');
+    (function follow(f) {
+      if (needed.has(f)) return; needed.add(f);
+      for (const [, to] of readFileSync('dist/' + f, 'utf8').matchAll(/(?:from|import)\s*['"](\.{1,2}\/[^'"]+|three)['"]/g)) follow(to === 'three' ? 'lib/three.module.js' : path.posix.join(path.posix.dirname(f), to));
+    })('js/main.js');
+    for (const [, f] of readFileSync('dist/style.css', 'utf8').matchAll(/url\("\.\/([^"]+)"\)/g)) needed.add(f);
+    for (const [, f] of readFileSync('dist/index.html', 'utf8').matchAll(/(?:href|src)="\.\/([^"]+)"/g)) needed.add(f);
+    for (const f of needed) assert.ok(listed.includes(f), f + ' is missing from sw.js');
+    for (const {src} of JSON.parse(readFileSync('dist/manifest.webmanifest', 'utf8')).icons) assert.ok(existsSync('dist/' + src), src);
+    // What the worker answers, as text, or null where it stays out of it.
+    const ask = async (url, more) => { let reply = null; const work = []; heard.fetch({request: new Request(url, more), respondWith: p => reply = p, waitUntil: p => work.push(p)}); const text = reply && await (await reply).text(); await Promise.all(work); return text; };
+    for (const url of ['', 'index.html', '?room=kitchen#beat=1', 'js/main.js']) assert.equal(await ask(HOME + url), 'old', url + ' without a connection');
+    for (const url of [HOME + 'dev/', HOME + 'dev/js/main.js', 'https://apex-api.example.workers.dev/v1/rooms']) assert.equal(await ask(url), null, url);
+    assert.equal(await ask(HOME, {method: 'POST'}), null);
+    site = () => new Response('new'); assert.equal(await ask(HOME + 'js/main.js'), 'new', 'the site goes before the copy'); assert.equal(asked, 'no-cache', 'and the browser does not answer for it');
+    site = () => new Response('broken', {status: 503}); assert.equal(await ask(HOME + 'js/main.js'), 'new', 'and refreshes it');
+    // Who is told how to install the game by hand. Chrome and Edge make an offer of their own.
+    const {stepsFor} = await import('./dist/js/install.js'), iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ', mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ';
+    assert.match(stepsFor(iphone + 'Version/18.5 Mobile/15E148 Safari/604.1', 5).steps[1], /Home Screen/); assert.match(stepsFor(iphone + 'CriOS/140.0 Mobile/15E148 Safari/604.1', 5).steps[1], /Home Screen/);
+    assert.equal(stepsFor(iphone + 'Mobile/15E148 Instagram 390.0', 5), null);
+    assert.match(stepsFor(mac + 'Version/18.5 Safari/605.1.15', 5).steps[1], /Home Screen/); assert.match(stepsFor(mac + 'Version/18.5 Safari/605.1.15').steps[1], /Dock/); assert.equal(stepsFor(mac + 'Version/16.1 Safari/605.1.15'), null);
+    assert.equal(stepsFor(mac + 'Chrome/140.0.0.0 Safari/537.36'), null); assert.equal(stepsFor('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', 5), null);
+    assert.match(stepsFor('Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0', 5).steps[1], /Home screen/);
   }
   // The move from the old address: the first player comes back, and the better lap on a track stays.
   {

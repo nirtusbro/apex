@@ -56,7 +56,9 @@ const cy = await enter(code, 'Cy'), late = await enter(code, 'Dee'); assert.equa
 // Only the host changes the settings, and never to fewer drivers than are there.
 await ben.say({t: 'rules', rules: {laps: 5}}); assert.equal(ada.room.rules.laps, 1); await ben.say({t: 'start'}); assert.equal(ada.room.phase, 'lobby');
 await ada.say({t: 'rules', rules: {...ada.room.rules, size: 2, bumps: false}}); assert.equal(ben.room.rules.size, 3); assert.equal(ben.room.rules.bumps, false);
-await ben.say({t: 'paint', paint: 3}); assert.equal(ada.room.players[1].paint, 3); await ben.say({t: 'paint', paint: 9}); assert.equal(ada.room.players[1].paint, 3);
+await ben.say({t: 'paint', paint: 3}); assert.equal(ada.room.players[1].paint, 3); await ben.say({t: 'paint', paint: 9}); assert.equal(ada.room.players[1].paint, 3); assert.equal(ada.room.players[1].look, undefined);
+// A car from a pack is a line of text. Whatever does not exist is put right, and a number alone is an older game.
+await ben.say({t: 'paint', paint: 0, look: 'petit.pink.mesh.own.<b>.own'}); assert.equal(ada.room.players[1].look, 'petit.pink.mesh.own.own.own'); await ben.say({t: 'paint', paint: 1, look: 'x'.repeat(1000)}); assert.equal(ada.room.players[1].look, 'comet.own.own.own.own.own'); await ben.say({t: 'paint', paint: 3}); assert.equal(ada.room.players[1].look, undefined);
 for (const junk of ['{', 'null', '[]', '7', '{"t":"nope"}', 'x'.repeat(5000)]) ben.socket.send(junk);
 await settle(); assert.equal(ben.closed, undefined);
 // The host closes the tab for a moment: someone stands in, and the room is theirs again when they are back in their seat.

@@ -22,10 +22,10 @@ export function headway(way, d, at) {
 
 // What the drivers are trying to do. The first is the usual one.
 export const MODES = [
-  ['race', 'Race', 'First over the line after the last lap wins.'],
-  ['attack', 'Time attack', 'As many laps as fit. The fastest one counts, and a lap begun in time may be finished.'],
-  ['knockout', 'Knockout', 'Whoever finishes a lap last is out, every lap, until one is left.'],
-  ['drift', 'Drift contest', 'Slides score, and long ones score more. Hit the wall and that slide is lost.'],
+  ['race', 'Race', 'First over the line wins'],
+  ['attack', 'Time attack', 'The fastest lap counts'],
+  ['knockout', 'Knockout', 'Last on each lap is out'],
+  ['drift', 'Drift contest', 'Long slides score, walls lose them'],
 ];
 export const timed = mode => mode === 'attack' || mode === 'drift';
 // How good a result is: lower is better, null is none. The same for the server's points and the game's table.

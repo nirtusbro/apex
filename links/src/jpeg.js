@@ -44,11 +44,11 @@ function transform(d, at, s) {
 }
 
 const z = new Int32Array(64);
-let out = new Uint8Array(1 << 16), size = 0, acc = 0, bits = 0;
+let out = new Uint8Array(1 << 16), size = 0, acc = 0, bits = 0, stuff = true;
 const last = [0, 0, 0];
 function put(value, n) {
   acc = acc << n | value; bits += n;
-  while (bits >= 8) { bits -= 8; const byte = acc >>> bits & 255; out[size++] = byte; if (byte === 255) out[size++] = 0; }
+  while (bits >= 8) { bits -= 8; const byte = acc >>> bits & 255; out[size++] = byte; if (byte === 255 && stuff) out[size++] = 0; }
   acc &= (1 << bits) - 1;
 }
 const code = c => put(c >>> 5, c & 31);
@@ -63,14 +63,17 @@ export function begin() {
   if (out.length < 1 << 16) out = new Uint8Array(1 << 16);
   size = acc = bits = 0; last.fill(0);
 }
-/** One 8 by 8 block of channel `c`: 64 numbers around zero, which are used up. */
-export function block(c, d) {
-  const t = c ? 1 : 0, by = DIVIDE[t], ac = AC[t];
+// Turns a block into whole numbers, in `z`, and gives the place of the last that is not zero.
+function shrink(c, d) {
+  const by = DIVIDE[c ? 1 : 0];
   for (let i = 0; i < 64; i += 8) transform(d, i, 1);
   for (let i = 0; i < 8; i++) transform(d, i, 8);
   let end = 0;
   for (let i = 0; i < 64; i++) { const j = ZIGZAG[i]; if (z[i] = Math.round(d[j] * by[j])) end = i; }
-  level(c, z[0]);
+  return end;
+}
+function detail(c, end) {
+  const ac = AC[c ? 1 : 0];
   let zeros = 0;
   for (let i = 1; i <= end; i++) {
     const v = z[i];
@@ -79,6 +82,21 @@ export function block(c, d) {
     const n = width(v); code(ac[zeros * 16 + n]); number(v, n); zeros = 0;
   }
   if (end < 63) code(ac[0]);
+}
+/** One 8 by 8 block of channel `c`: 64 numbers around zero, which are used up. */
+export function block(c, d) { const end = shrink(c, d); level(c, z[0]); detail(c, end); }
+/** The same block for later, as {shade, bits, bytes}. Its shade is written against the block before it, which is not known yet. */
+export function ahead(c, d) {
+  const end = shrink(c, d);
+  size = acc = bits = 0; stuff = false; detail(c, end); stuff = true;
+  const n = size * 8 + bits; if (bits) put(0, 8 - bits);
+  return {shade: z[0], bits: n, bytes: out.slice(0, size)};
+}
+/** Writes a block made ahead, whose bytes begin at `at`. */
+export function copy(c, shade, n, bytes, at) {
+  level(c, shade);
+  for (; n >= 8; n -= 8) put(bytes[at++], 8);
+  if (n) put(bytes[at] >> 8 - n, n);
 }
 /** A block of one shade, given as a number around zero. */
 export function flat(c, value) { level(c, Math.round(value * 8 / QUANT[c ? 1 : 0][0])); code(AC[c ? 1 : 0][0]); }

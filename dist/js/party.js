@@ -11,8 +11,8 @@ const REASONS = {
 
 export class Party {
   // `pass` is what this tab shows to get its seat back. `on` has: room(state), move(buffer), lost(), and over(words, why) once it is finished.
-  constructor({code, pass, name, paint, password}, on) {
-    Object.assign(this, {code, pass, name, paint, password, on, room: null, offset: null, tries: 0, closed: false, socket: null});
+  constructor({code, pass, name, paint, look, password}, on) {
+    Object.assign(this, {code, pass, name, paint, look, password, on, room: null, offset: null, tries: 0, closed: false, socket: null});
     this.connect();
     this.beat = setInterval(() => {
       if (!this.open) return;
@@ -25,7 +25,7 @@ export class Party {
     clearTimeout(this.timer);
     const socket = this.socket = roomSocket(this.code);
     socket.binaryType = 'arraybuffer'; this.heard = performance.now();
-    socket.onopen = () => this.send({t: 'hello', v: TONGUE, pass: this.pass, name: this.name, paint: this.paint, password: this.password});
+    socket.onopen = () => this.send({t: 'hello', v: TONGUE, pass: this.pass, name: this.name, paint: this.paint, look: this.look, password: this.password});
     socket.onmessage = ({data}) => {
       if (socket !== this.socket || this.closed) return;
       this.heard = performance.now();

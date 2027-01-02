@@ -1,8 +1,12 @@
+# main is https://apexdrifters.io/ and dev is https://apexdrifters.io/dev/.
+# A repository has one Pages site, so every deploy carries both branches.
+# For a push to dev to deploy, Settings > Environments > github-pages has to
+# list dev under the branches that may.
 name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +24,23 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      # Without a dev branch the game is still published, just without /dev/.
+      - id: dev
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          ref: dev
+          path: dev-branch
+
+      # Search engines should only list the real game.
+      - name: Add dev under /dev/
+        if: steps.dev.outcome == 'success'
+        run: |
+          cp -r dev-branch/dist dist/dev
+          sed -i 's|<meta charset="utf-8">|&<meta name="robots" content="noindex">|' dist/dev/index.html
 
       # Lets the first run finish by itself once Settings > Pages > Source is
       # set to "GitHub Actions". After that it passes straight away.

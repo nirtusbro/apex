@@ -4,8 +4,10 @@ import {DriftMarks} from './DriftMarks.js';
 import {Particles} from './particles.js';
 import {random, angle, clamp, START_D, DAILY} from './course.js';
 import {Model, MAT, PI, TAU, tex, rbox, reflections} from './shapes.js';
-import {CARS, makeCar, marker, pegBody, pegHead} from './toys.js';
-import {prop, CLUTTER} from './props.js';
+import {marker, pegBody, pegHead} from './toys.js';
+import {makeCar} from './cars.js';
+import {START} from './garage.js';
+import {prop, CLUTTER, STARS} from './props.js';
 import {ROOMS, surroundings} from './rooms.js';
 
 // Overhead three-quarter view with a fixed direction, as in the starter kit, but steeper so the next corner stays in sight.
@@ -169,6 +171,25 @@ function layOut(scene, course, look) {
   // Everything placed so far, so nothing lands on anything else.
   const taken = [...boards[1], ...boards[-1]].map(p => ({x: p.x, z: p.z, r: .9}));
   for (const t of things) { put(t.key, matrix(t.x, -.05, t.z, t.turn)); taken.push(t); }
+  // What the day is named after stands behind the grid, where the title screen looks, and at a few places round the lap.
+  const named = STARS[setting.words.find(w => course.name.startsWith(w + ' '))];
+  if (named) {
+    const [key, r0, h0, size] = named.star, stand = (d, sides, s, turn, spare = 0) => {
+      const r = r0 * s, h = h0 * s;
+      // As close to the track as it can be without hiding any of it.
+      for (let out = 0; out < 9; out += .5) for (const along of [0, 2, -2, 4, -4, 6, -6]) for (const side of sides) {
+        const p = at(d + along, side * (WALL + .7 + r + out));
+        if (!open(p.x, p.z, h, WALL + .55 + r) || taken.some(t => (t.x - p.x) ** 2 + (t.z - p.z) ** 2 < (t.r + r) ** 2)) continue;
+        put(key, matrix(p.x, -.05, p.z, turn, 0, s)); taken.push({x: p.x, z: p.z, r: r + spare});
+        if (spare) for (const far of [2, 4.5]) taken.push({x: p.x + Math.sin(turn) * (r + far), z: p.z + Math.cos(turn) * (r + far), r: spare + .6});
+        return true;
+      }
+    };
+    // That camera is low: anything higher than this would lose its head, and anything close by would hide it.
+    // Some tracks come back past the grid and only leave room for a small one.
+    for (const s of [1, .7, .45]) if (stand(-10.5, [1], Math.min(size, 2.4 / h0) * s, .93, 1.6)) break;
+    for (let i = 1; i < 5; i++) { const s = rand() < .5 ? 1 : -1; stand(length * (i - .1 + rand() * .2) / 5, [s, -s], size * (.8 + rand() * .2), facing + (rand() - .5) * .9); }
+  }
   // The toys you are not driving wait beside the grid.
   const parking = [];
   for (const s of [1, -1]) for (let d = -1; d > -19 && parking.length < 3; d -= 1.7) {
@@ -199,7 +220,7 @@ function layOut(scene, course, look) {
     }
   };
   const {big, bits: [bitKinds, bitCount, bitSize]} = CLUTTER[setting.id];
-  for (const [kinds, n, r, h] of big) scatter(kinds, Math.round(n * spread), r, h, 30);
+  for (const [kinds, n, r, h] of [...named?.more ?? [], ...big]) scatter(kinds, Math.round(n * spread), r, h, 30);
   scatter(bitKinds, Math.round(bitCount * spread), bitSize, .3, 6);
 
   for (const [key, list] of Object.entries(groups)) for (const {material, geometry} of prop(key.split(' ')[0]).build()) {
@@ -271,33 +292,55 @@ export async function world(canvas, first) {
   actors.add(cam);
   const fx = new Particles(actors);
 
-  const cars = CARS.map((_, i) => { const vehicle = new Vehicle(); actors.add(vehicle.init(makeCar(i))); return vehicle; });
-  cars.forEach(c => c.container.children[0].scale.setScalar(.58));
-  // Unchosen toys park by the grid.
-  function park(chosen) {
-    let slot = 0;
-    cars.forEach((c, i) => {
-      if (i === chosen) { c.container.visible = true; return; }
-      const p = land.parking[slot++]; c.container.visible = !!p;
-      if (p) { c.container.position.set(p.x, -.04, p.z); c.container.rotation.y = p.a; }
-    });
+  // Every car is known by its look, a line of text from garage.js. Building one takes a moment, so the last few are kept.
+  const built = new Map();
+  function model(look) {
+    const m = built.get(look) ?? makeCar(look);
+    m.scale.setScalar(.58); built.delete(look); built.set(look, m);
+    return m;
+  }
+  // Lets go of the ones that are not on the screen.
+  function tidy() {
+    if (built.size <= 24) return;
+    const used = new Set(); actors.traverse(o => { if (o.isMesh) used.add(o.geometry); });
+    for (const [look, m] of built) {
+      if (built.size <= 16) break;
+      let there = false; m.traverse(o => there ||= o.isMesh && used.has(o.geometry));
+      if (!there) { m.traverse(o => o.geometry?.dispose()); built.delete(look); }
+    }
+  }
+  // The car being driven, or watched. It stays the same object whatever it looks like, and the sounds are attached to it.
+  const car = new Vehicle(); actors.add(car.container);
+  // A few toys wait by the grid: one for each place there is to park.
+  const parked = Array.from({length: 3}, () => { const g = new T.Group(); g.visible = false; actors.add(g); return g; });
+  // One more car each time, so that no frame has to build them all.
+  function park(looks) {
+    const at = parked.findIndex((g, i) => g.look !== looks[i]);
+    if (at >= 0) { const g = parked[at]; g.clear(); g.look = looks[at]; if (g.look) { const m = model(g.look).clone(); m.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); g.add(m); } }
+    parked.forEach((g, i) => { const p = land.parking[i]; g.visible = !!(p && g.look); if (p) { g.position.set(p.x, -.04, p.z); g.rotation.y = p.a; } });
   }
   function makeGhost() {
-    const g = cars[0].container.clone(); g.visible = false;
+    const g = new T.Group(); g.visible = false;
     const color = 0x6ff4ff, mat = new T.MeshStandardMaterial({color, emissive: color, emissiveIntensity: .18, roughness: .3, transparent: true, opacity: .6, depthWrite: false, side: T.DoubleSide}), meshes = [];
     // Lay down depth first, so only the outer skin shows and overlapping parts do not blend twice.
     const skin = new T.MeshBasicMaterial({colorWrite: false, transparent: true, side: T.DoubleSide});
-    g.traverse(c => { if (c.isMesh) meshes.push(c); });
-    for (const c of meshes) { const depth = c.clone(); depth.material = skin; depth.renderOrder = 3; c.material = mat; c.renderOrder = 4; c.castShadow = c.receiveShadow = depth.castShadow = depth.receiveShadow = false; c.parent.add(depth); }
-    actors.add(g); return {g, mat};
+    const dress = look => {
+      g.clear(); g.add(model(look).clone()); meshes.length = 0; g.traverse(c => { if (c.isMesh) meshes.push(c); });
+      for (const c of meshes) { const depth = c.clone(); depth.material = skin; depth.renderOrder = 3; c.material = mat; c.renderOrder = 4; c.castShadow = c.receiveShadow = depth.castShadow = depth.receiveShadow = false; c.parent.add(depth); }
+    };
+    actors.add(g); return {g, mat, dress};
   }
   const ghostCar = makeGhost();
   // Under a bridge the car shows through as a flat shape. The offset keeps it from painting over itself in the open.
   const hidden = new T.MeshBasicMaterial({color: 0x1d2340, transparent: true, depthFunc: T.GreaterDepth, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetUnits: -8000});
-  const outlines = cars.map(c => {
-    const g = c.container.clone(); g.traverse(o => { if (o.isMesh) { o.material = hidden; o.renderOrder = 5; o.castShadow = o.receiveShadow = false; } });
-    g.visible = false; actors.add(g); return g;
-  });
+  const outline = new T.Group(); outline.visible = false; actors.add(outline);
+  let worn = null;
+  function wear(look) {
+    worn = look; car.init(model(look));
+    outline.clear(); outline.add(model(look).clone()); outline.traverse(o => { if (o.isMesh) { o.material = hidden; o.renderOrder = 5; o.castShadow = o.receiveShadow = false; } });
+    tidy();
+  }
+  wear(START);
   const shade0 = new T.MeshBasicMaterial({map: tex(64, 64, ctx => {
     const g = ctx.createRadialGradient(32, 32, 5, 32, 32, 31); g.addColorStop(0, '#0a1023c8'); g.addColorStop(1, '#10152300'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
   }), transparent: true, depthWrite: false}), flat = new T.PlaneGeometry(1.35, 2);
@@ -306,19 +349,18 @@ export async function world(canvas, first) {
   // The other players' cars in a multiplayer race. Made when they are first needed, then kept for the next race.
   // Each has paint of its own, so that one car can fade without the others.
   const others = [];
-  function makeOther(paint) {
-    const vehicle = new Vehicle(), body = vehicle.init(makeCar(paint)), mats = new Map();
-    body.children[0].scale.setScalar(.58);
+  function makeOther(look) {
+    const vehicle = new Vehicle(), body = vehicle.init(model(look)), mats = new Map();
     body.traverse(o => { if (o.isMesh) { if (!mats.has(o.material)) mats.set(o.material, o.material.clone()); o.material = mats.get(o.material); } });
     actors.add(body);
-    return {paint, vehicle, body, mats: [...mats.values()], shadow: makeShadow(), smoke: 0};
+    return {look, vehicle, body, mats: [...mats.values()], shadow: makeShadow(), smoke: 0};
   }
-  // `cars` are Rivals from race.js, each with a `paint`, and `faint` where cars pass through each other.
+  // `cars` are Rivals from race.js, each with a `look`, and `faint` where cars pass through each other.
   function drawOthers(cars, dt, pos) {
     const free = new Set(others);
     for (const r of cars) {
-      let o = [...free].find(o => o.paint === r.paint);
-      if (!o) others.push(o = makeOther(r.paint));
+      let o = [...free].find(o => o.look === r.look);
+      if (!o) others.push(o = makeOther(r.look));
       free.delete(o); o.body.visible = o.shadow.visible = true;
       o.vehicle.pose(Math.min(dt, .05), r);
       const floor = course.ground((r.progress % course.length + course.length) % course.length);
@@ -334,10 +376,30 @@ export async function world(canvas, first) {
         if (r.boost) fx.add(x - sin * .35, r.y + .24, z - cos * .35, {color: Math.random() < .5 ? '#ffb13d' : '#ff6a2a', life: .22, from: .34, to: .04, vx: r.vx * .45, vz: r.vz * .45, vy: .3});
       }
     }
-    for (const o of free) o.body.visible = o.shadow.visible = false;
+    for (const o of free) {
+      o.body.visible = o.shadow.visible = false;
+      // Drivers change their cars between races, so only a few are kept in case they come back.
+      if (others.length > 12) { others.splice(others.indexOf(o), 1); actors.remove(o.body, o.shadow); for (const m of o.mats) m.dispose(); o.shadow.material.dispose(); }
+    }
   }
   const focus = new T.Vector3(), v3 = new T.Vector3();
-  let car = cars[0], chosen = -1, shake = 0, zoom = 0, puff = 0, wasRacing = false, kick = 0, sharp = true;
+  // Pictures of cars for the menus. One is taken at the start of a frame, in a corner that the frame then paints over.
+  const studio = new T.Scene(), plinth = new T.Group(), lens = new T.PerspectiveCamera(24, 1.6, .1, 20), orders = [];
+  studio.background = new T.Color(0x1b212b);
+  { const key = new T.DirectionalLight(0xfff3df, 2.6), blob = new T.Mesh(new T.PlaneGeometry(1.5, 2.2), shade0); key.position.set(3, 5, 2); blob.rotation.x = -PI / 2; blob.position.y = .002; studio.add(key, new T.HemisphereLight(0xffffff, 0x8890a0, .9), plinth, blob); }
+  lens.position.set(2.5, 1.55, 2.75); lens.lookAt(0, .41, -.02);
+  const portrait = (look, turn = 0) => new Promise(done => orders.push({look, turn, done}));
+  function shoot({look, turn, done}) {
+    const ratio = renderer.getPixelRatio(), w = Math.min(400, canvas.width), h = Math.round(w / 1.6), print = document.createElement('canvas');
+    plinth.clear(); plinth.add(model(look).clone()); plinth.rotation.y = turn; studio.environment = scene.environment; studio.environmentIntensity = .6;
+    renderer.setViewport(0, 0, w / ratio, h / ratio); renderer.setScissor(0, 0, w / ratio, h / ratio); renderer.setScissorTest(true);
+    renderer.render(studio, lens);
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+    print.width = w; print.height = h; print.getContext('2d').drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
+    plinth.clear(); done(print.toDataURL('image/webp', .85)); tidy();
+  }
+
+  let shake = 0, zoom = 0, puff = 0, wasRacing = false, kick = 0, sharp = true;
 
   function resize() {
     const full = Math.min(devicePixelRatio, innerWidth < 660 ? 1.5 : 1.75), ratio = sharp ? full : Math.min(full, Math.max(.7, full * .6));
@@ -367,7 +429,7 @@ export async function world(canvas, first) {
     const stage = stages.get(next) ?? buildStage(renderer, next);
     shade(stage); stages.delete(next); stages.set(next, stage);
     ({course, look, scene, sun, beam, land, cones, marks} = stage);
-    scene.add(actors); chosen = -1;
+    scene.add(actors);
     const old = [...stages.keys()].filter(c => c !== first);
     if (old.length > 2) { stages.get(old[0]).free(); stages.delete(old[0]); }
   }
@@ -392,19 +454,24 @@ export async function world(canvas, first) {
     else if (e.type === 'finish') fx.burst(run.x, .6, run.z, 90, 8, {color: '#fff', life: 1.7, from: .26, to: .16, gravity: 7, vy: 8, drag: 1.2}, ['#ffd23c', '#ff5a43', '#4cc3ff', '#ffffff', '#d26bff']);
   }
 
-  function draw({run, racing, moving, t, dt, fov, shaky = true, ghost = null, cars: racers = [], paint = 0}) {
+  // `look` is the car, `ghostLook` the one that stands for the best lap and `parked` the ones by the grid, or nothing to leave those be.
+  // `turn` is how far the car is turned on the spot in a menu, and `away` how much further off than usual the camera stands.
+  // `aside` moves the picture over to make room for a menu, as shares of the width and the height.
+  function draw({run, racing, moving, t, dt, fov, aside, shaky = true, ghost = null, cars: racers = [], look: mine = START, ghostLook = mine, parked: rest = null, turn = 0, away = 1}) {
     const portrait = innerWidth < 900 && innerHeight > innerWidth;
     if (cam.view?.enabled) cam.clearViewOffset();
-    if (chosen !== paint) { chosen = paint; car = cars[paint]; park(paint); }
-    car.pose(Math.min(dt, .05), run);
+    if (orders.length && !racing) shoot(orders.shift());
+    // A new car drops on to its springs.
+    if (worn !== mine) { wear(mine); if (!racing) car.bodyNode.position.y = .56; }
+    if (rest) park(rest);
+    car.pose(Math.min(dt, .05), run); if (!racing) car.container.rotation.y += turn;
     const pos = car.container.position;
-    outlines.forEach((g, i) => {
-      g.visible = racing && i === paint && course.bridges.some(b => Math.abs(run.d - b.under) < b.half + 3);
-      if (g.visible) { g.position.copy(pos); g.rotation.y = run.h; }
-    });
+    outline.visible = racing && course.bridges.some(b => Math.abs(run.d - b.under) < b.half + 3);
+    if (outline.visible) { outline.position.copy(pos); outline.rotation.y = run.h; }
     const at = run.time * 20, from = racing && ghost?.frames[Math.floor(at)], to = racing && ghost?.frames[Math.floor(at) + 1];
     ghostCar.g.visible = !!(from && to);
     if (from && to) {
+      if (ghostCar.look !== ghostLook) ghostCar.dress(ghostCar.look = ghostLook);
       const {g, mat} = ghostCar, u = at % 1;
       g.position.set(from[0] + (to[0] - from[0]) * u, .02 + from[3] + (to[3] - from[3]) * u, from[1] + (to[1] - from[1]) * u); g.rotation.y = from[2] + angle(to[2] - from[2]) * u;
       mat.opacity = clamp((g.position.distanceTo(pos) - .5) * .4, .06, .6);
@@ -447,11 +514,13 @@ export async function world(canvas, first) {
       const low = portrait ? 1.6 : .4;   // keep thumbs and HUD off the action
       cam.position.set(focus.x + BACK.x * (flat + low) + j(), dist * Math.sin(VIEW.tilt), focus.z + BACK.z * (flat + low) + j());
       cam.lookAt(focus.x + BACK.x * low + j() * .5, 0, focus.z + BACK.z * low + j() * .5);
+      if (aside?.some(Boolean)) cam.setViewOffset(innerWidth, innerHeight, aside[0] * innerWidth, aside[1] * innerHeight, innerWidth, innerHeight);
     } else {
-      const a = .93 + .042 * Math.sin(t * .27), dist = portrait ? Math.max(3.5, 2.25 / cam.aspect) : Math.max(2.95, 5.8 / cam.aspect);
+      const a = .93 + .042 * Math.sin(t * .27), dist = (portrait ? Math.max(4.7, 2.3 / cam.aspect) : Math.max(2.95, 5.8 / cam.aspect)) * away;
       cam.position.set(run.x + dist * Math.sin(a), portrait ? 1.28 : 1.05, run.z + dist * Math.cos(a));
       cam.fov = portrait ? 49 : 36; cam.lookAt(run.x, .34, run.z);
-      cam.setViewOffset(innerWidth, innerHeight, portrait ? 0 : -.212 * innerWidth, -.016 * innerHeight, innerWidth, innerHeight);
+      const [x, y] = aside ?? [portrait ? 0 : -.212, -.016];
+      cam.setViewOffset(innerWidth, innerHeight, x * innerWidth, y * innerHeight, innerWidth, innerHeight);
     }
     wasRacing = racing;
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
@@ -462,7 +531,7 @@ export async function world(canvas, first) {
       const sin = Math.sin(run.h), cos = Math.cos(run.h);
       beam.position.set(pos.x + sin * .5, pos.y + 1.5, pos.z + cos * .5); beam.target.position.set(pos.x + sin * 9, pos.y, pos.z + cos * 9);
     }
-    shadow.position.set(pos.x, course.ground(run.d) + .035, pos.z); shadow.rotation.y = run.h;
+    shadow.position.set(pos.x, course.ground(run.d) + .035, pos.z); shadow.rotation.y = car.container.rotation.y;
     shadow.material.opacity = clamp(1 - (run.y - course.ground(run.d)) * .6, .25, 1);
     land.cheer(t, pos.x, pos.z);
     car.container.updateMatrixWorld(true);
@@ -470,5 +539,5 @@ export async function world(canvas, first) {
     renderer.render(scene, cam);
   }
   function project(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; }
-  return {draw, event, reset, show, detail, project, cam, cars, info: renderer.info};
+  return {draw, event, reset, show, detail, project, portrait, cam, car, info: renderer.info};
 }

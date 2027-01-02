@@ -1,7 +1,9 @@
 // The game moved from nirtusbro.github.io/apex/ to a domain of its own. Browsers keep what a site stores under its address, so everyone
 // who had played came back as a stranger: no name, no best laps, and no key to their place on the leaderboards.
 // On the first visit this goes by a page that is still on the old address, move/index.html, which hands over what the game stored there.
-// main.js imports this file first, so all of it is in place before the game reads anything. After UNTIL this file and that page can go.
+// main.js imports this file before the game itself, so all of it is in place before the game reads anything. After UNTIL this file and that page can go.
+import {isApp} from './install.js';
+
 const HOME = 'https://apexdrifters.io', OLD = 'https://nirtusbro.github.io/apex-move/', UNTIL = Date.UTC(2027, 5, 30);
 // Neither starts with `apex.`: main.js takes that for a returning player.
 const DONE = 'moved', TRIP = 'moving';
@@ -51,4 +53,6 @@ async function move() {
   // The page is on its way out, so the game does not start. Should it still be here after a while, it does.
   await new Promise(done => setTimeout(done, 8000));
 }
-if (globalThis.location?.origin === HOME) try { await move(); } catch (e) { console.error(e); }
+// Not for the installed app: it has what the browser has, or on an iPhone nothing at either address, and there the trip would leave the app.
+// Not for the dev branch under /dev/: the old page sends its visitors back to the game itself, and both share what is stored anyway.
+if (globalThis.location?.origin === HOME && !location.pathname.startsWith('/dev/') && !isApp()) try { await move(); } catch (e) { console.error(e); }
