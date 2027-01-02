@@ -26,6 +26,8 @@ Non-obvious things: what the owner prefers, what was turned down, and traps. Dec
 
 ## Traps
 
+- **On weak graphics the time goes into pixels,** not into our code (about 1 ms a frame) or shadows (about 1.3 of 10 ms). So keep big flat things drawn last with `renderOrder`. Measured and not worth work: the menu blur, the HUD and its shadows, the ghost car.
+- **Shapes from `Model.build()` share corners.** `mergeGeometries` returns null when given those together with plain ones, so call `toNonIndexed()` first, as `pile` in `props.js` does.
 - **Use loopback for local tests.** Only `localhost`, `127.0.0.1` and `[::1]` select the local Worker in `online.js`. A LAN address on a phone can post real laps. The local challenge site also redirects to the public game.
 - **Attic still uses `apex.v3.practice`.** Keep that key and its original seed to preserve laps from before the map pack.
 - **Room car compatibility.** The garage added `look` alongside numeric `paint` without a `TONGUE` bump. Older games use the number. Keep both fields in `hello` and `paint` while supporting those games.
@@ -33,6 +35,7 @@ Non-obvious things: what the owner prefers, what was turned down, and traps. Dec
 - **Chrome can make a real install offer in a test,** even headless, which hides the steps meant for an iPhone. Stop `beforeinstallprompt` first. Emulating `display-mode` does nothing there.
 - **GitHub Pages lets browsers reuse files for ten minutes.** The owner reopened the app after a push and got the old game. `sw.js` fetches with `no-cache` for that reason. Test this over http on localhost: Chrome caches nothing from a self-signed https site.
 - **Full screen needs a click or a key first.** Only a page that asks can have it on a computer: `display` in the manifest is not enough there. Without the keyboard lock in `install.js`, Esc would leave full screen instead of pausing.
+- **Room races start without a tap,** and Chrome only grants full screen within about 5 seconds of one. So nothing between two races may call `exitFullscreen`, or the phone turns upright and stays so.
 - **iPhones zoom in on two quick touches** and the player cannot zoom out. `touch-action` and cancelling pointer events are not enough: the `touchstart` itself must be cancelled (`noZoom` in `main.js`), which also takes away the click.
 - **Music must stay in C major or A minor,** to fit the chimes of the apex markers.
 - **The owner decides how the music sounds.** If feedback is unclear, identify the tune and section before editing.

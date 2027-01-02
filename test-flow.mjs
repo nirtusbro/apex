@@ -678,7 +678,12 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   // Looking at another menu does not leave the room, and the race fetches everyone.
   f.dom['#pack'].onclick(); assert.ok(f.get('party'));
   // Not even a replay does.
-  f.get('modal.close();watch(tracks.attic,()=>toMaps())'); f.advance(1); assert.equal(f.get('state'), 'replay'); assert.ok(f.get('run.time') > .9); h.dom['#go'].onclick(); await quietly(h, f);
+  f.get('modal.close();watch(tracks.attic,()=>toMaps())'); f.advance(1); assert.equal(f.get('state'), 'replay'); assert.ok(f.get('run.time') > .9);
+  // Both are on phones, where only a tap can fill the screen. Hana has just tapped Start. Finn has not, so his phone turns when he touches the grid.
+  for (const g of [h, f]) g.get("var turns = [], tapped = false; matchMedia = q => ({matches: q.includes('coarse')}); window.screen = {orientation: {lock: async way => turns.push(way)}}; document.fullscreenElement = null; document.documentElement = {requestFullscreen: async () => { if (!tapped) throw Error('no tap'); turns.push('full'); document.fullscreenElement = 1; }}; document.exitFullscreen = async () => { turns.push('exit'); document.fullscreenElement = null; }");
+  const turns = async (g, tap) => { g.get('tapped = ' + !!tap); tap?.(); await settle(); g.get('tapped = false'); return g.get('turns.splice(0).join()'); };
+  h.get('tapped = true'); h.dom['#go'].onclick(); await quietly(h, f);
+  assert.equal(await turns(h), 'full,landscape'); assert.equal(await turns(f), ''); assert.equal(await turns(f, () => f.heard.pointerup()), 'full,landscape'); assert.equal(await turns(f, () => f.heard.pointerup()), '', 'once is enough');
   for (const g of [h, f]) { assert.equal(g.get('mode'), 'room'); assert.equal(g.get('state'), 'grid'); assert.equal(g.get('modal.open'), false); assert.equal(g.get('course.id'), 'kitchen'); assert.equal(g.get('reel'), null); assert.equal(g.get('heat.rivals.size'), 1); assert.equal(g.dom['#pips'].hidden, true); }
   assert.notEqual(h.get('run.d'), f.get('run.d')); h.key('KeyW'); assert.equal(h.get('state'), 'grid', 'the gas does not start this race'); h.up('KeyW'); h.key('KeyR'); assert.equal(h.get('mode'), 'room');
   assert.equal(h.get('party.room.phase'), 'racing');
@@ -702,7 +707,7 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   assert.equal(h.get('readGhost(tracks.kitchen)?.ms'), a.get('readGhost(tracks.kitchen)?.ms')); assert.equal(h.get('leftOf(runs)'), a.get('leftOf(runs)'));
   // The friend reloads the page in the next race. They are back in the room, out of the race, and not in anyone's way.
   // Nobody has to do anything for the next map.
-  await together(11, [h, f], () => h.get('state') === 'grid' && f.get('state') === 'grid'); assert.equal(h.get('course.id'), 'garage'); await together(6, [h, f], both); assert.ok(both()); f.get('party.shut()'); f.get('party.socket').close(); const f2 = await visit('', f.session); await quietly(h, f2);
+  await together(11, [h, f], () => h.get('state') === 'grid' && f.get('state') === 'grid'); assert.equal(h.get('course.id'), 'garage'); for (const g of [h, f]) { assert.equal(await turns(g), 'landscape', 'the next race keeps the phone as it is'); g.get('matchMedia = () => ({matches: false}); touch = false'); } await together(6, [h, f], both); assert.ok(both()); f.get('party.shut()'); f.get('party.socket').close(); const f2 = await visit('', f.session); await quietly(h, f2);
   assert.equal(f2.get('party.code'), code); assert.equal(h.get('party.room.players.length'), 2); assert.equal(h.get('[...heat.rivals.values()][0].gone'), true); assert.match(page(f2), /still on the track/);
   // Giving up ends it, since nobody else is driving. The series is decided.
   h.key('Escape'); h.dom['#giveup'].onclick(); await quietly(h, f2); assert.equal(h.get('party.room.phase'), 'scores'); assert.match(page(h), /You win!/); assert.match(page(f2), /Hana wins/); assert.match(page(h), /New series/);

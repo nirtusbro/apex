@@ -3,7 +3,7 @@ import {Vehicle} from './Vehicle.js';
 import {DriftMarks} from './DriftMarks.js';
 import {Particles} from './particles.js';
 import {random, angle, clamp, START_D, DAILY} from './course.js';
-import {Model, MAT, PI, TAU, tex, rbox, reflections} from './shapes.js';
+import {Model, MAT, PI, TAU, tex, rbox, compact, reflections} from './shapes.js';
 import {marker, pegBody, pegHead} from './toys.js';
 import {makeCar} from './cars.js';
 import {START} from './garage.js';
@@ -66,7 +66,8 @@ function layOut(scene, course, look) {
       }
     }
     const mesh = new T.Mesh(g, glow ? new T.MeshBasicMaterial({vertexColors: true, side: T.DoubleSide}) : new T.MeshStandardMaterial({vertexColors: true, map, roughness: rough, side: T.DoubleSide}));
-    mesh.receiveShadow = true; mesh.castShadow = shadow; scene.add(mesh);
+    // Flat strips come after what stands on them, see surroundings in rooms.js.
+    mesh.receiveShadow = true; mesh.castShadow = shadow; mesh.renderOrder = shadow ? 0 : 1; scene.add(mesh);
   }
   const {road, barrier} = look, texRand = random(course.day + 9);
   loft([[-ROAD, 0], [ROAD, 0]], 0xffffff, {map: tex(1024, 1024, (ctx, w, h) => road.draw(ctx, w, h, texRand), true), rough: road.rough});
@@ -101,14 +102,15 @@ function layOut(scene, course, look) {
       }
     }
   }
-  // Suds, flour, crumbs or sawdust on the slow strip
+  // Suds, flour, crumbs or sawdust on the slow strip, split by area like the props above
   {
-    const [mat, color, size, some] = look.bits, n = Math.round(some * spread), mesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({color, roughness: mat === 'gloss' ? .2 : 1}), n);
+    const [mat, color, size, some] = look.bits, n = Math.round(some * spread), crumb = compact(new T.IcosahedronGeometry(1, 1)), paint = new T.MeshStandardMaterial({color, roughness: mat === 'gloss' ? .2 : 1}), areas = {};
     for (let i = 0; i < n; i++) {
       const d = rand() * length, p = at(d, (i % 2 ? 1 : -1) * (KERB + .1 + rand() ** .7 * (WALL - KERB - .15))), s = size * (.35 + rand() ** 2 * 1.1);
-      obj.position.set(p.x, ground(d) + s * .15, p.z); obj.rotation.set(0, rand() * 6, 0); obj.scale.set(s * (.8 + rand() * .6), s * .6, s); obj.updateMatrix(); mesh.setMatrixAt(i, obj.matrix);
+      obj.position.set(p.x, ground(d) + s * .15, p.z); obj.rotation.set(0, rand() * 6, 0); obj.scale.set(s * (.8 + rand() * .6), s * .6, s); obj.updateMatrix();
+      (areas[Math.round(p.x / 18) + ' ' + Math.round(p.z / 18)] ??= []).push(obj.matrix.clone());
     }
-    mesh.receiveShadow = true; scene.add(mesh);
+    for (const list of Object.values(areas)) { const mesh = new T.InstancedMesh(crumb, paint, list.length); list.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.receiveShadow = true; scene.add(mesh); }
   }
   // Crests: arrows on the way up, and a striped lip on top of a jump.
   const ink = [look.kerb[0], 0xffffff];

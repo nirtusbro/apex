@@ -29,9 +29,9 @@ const maps=mapPack(),tracks={race:{id:'race',course:daily,ghostKey:'apex.v3.ghos
 // Those laps chase the best lap of the day, `ranked` or not, and count on a board of their own.
 tracks.free={id:'free',course:daily,ghostKey:'apex.v3.free',ranked:tracks.race,paced:true,board:'free',tab:'All laps',get pace(){return tracks.race.pace}};
 // The attic used to be the practice track, and keeps that name in storage so nobody loses their best lap.
-// Medal times for the maps are known in advance. The splits that go with them are worked out in the background.
+// Medal times for the maps are known in advance, with their splits. A new map without those has them worked out in the background.
 // `menu` opens the page of a track that is not today's, which is where its races start from and lead back to.
-for(const course of maps)tracks[course.id]={id:course.id,course,board:course.id,ghostKey:course.id==='attic'?'apex.v3.practice':'apex.v3.map.'+course.id,pace:medalsFrom({time:course.pace,splits:[]},course),menu:()=>trackPage(course.id)};
+for(const course of maps)tracks[course.id]={id:course.id,course,board:course.id,ghostKey:course.id==='attic'?'apex.v3.practice':'apex.v3.map.'+course.id,paced:!!course.splits,pace:medalsFrom({time:course.pace,splits:course.splits??[]},course),menu:()=>trackPage(course.id)};
 let track,course,point;
 // mode: 'race' for a ranked lap on the daily track, 'free' for practice there, 'room' for a multiplayer race, otherwise the id of a map or of a past day's track
 // state: home, grid, starting, lights, driving, finished, paused, replay, spectating
@@ -390,6 +390,8 @@ function goLandscape(){
   (document.fullscreenElement?Promise.resolve():root.requestFullscreen({navigationUI:'hide'}).then(()=>{wide=true})).then(()=>turn.lock('landscape')).catch(()=>{});
 }
 function leaveLandscape(){if(wide&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});wide=false}
+// A race in a room starts by itself, perhaps long after the last tap. Then the first touch before the green light turns the phone.
+document.addEventListener('pointerup',()=>{if(mode==='room'&&['grid','lights'].includes(state)&&!document.fullscreenElement)goLandscape()},true);
 // The map's size, as a multiple of its usual width on this screen.
 const MAP={min:.6,max:3,usual:1};
 let mapScale;
@@ -1172,8 +1174,10 @@ function onMove(data){const p=unpack(data);if(p)heat?.rivals.get(p.seat)?.take(p
 // Leave whatever menu is open and go to the grid. A room is only built once someone goes there, so give the words a moment to show.
 function raceUp(r,key){
   const {rules}=r,next=maps.find(m=>m.id===r.order[r.race]),mine=heat={key,rules,course:next,green:null,ms:null,best:null,sent:0,way:{d:null,at:0},nudge:'',ready:false,on:true,rivals:new Map(),laps:[],limit:timed(rules.mode)?rules.minutes*60:Infinity,of:r.order.length,race:r.race+1};
+  // Closing the menus would leave full screen, and without a tap the browser does not let the page back in.
+  const was=wide;wide=false;
   for(let i=0;i<3&&modal.open;i++)hide();
-  onClose=()=>{};modal.close();pending=null;goLandscape();
+  onClose=()=>{};modal.close();pending=null;wide=was;goLandscape();
   if(state!=='home')toHome(true);
   // On a phone the gas is automatic, and here nobody has to tap to start.
   if(matchMedia('(pointer: coarse)').matches)touch=true;

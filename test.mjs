@@ -83,7 +83,7 @@ function checkPace(course) {
   assert.equal(best.splits.length, course.corners.length);
   // The bot's careful lap is worth a medal, so bronze is within reach, but never gold.
   assert.ok(medalFor(Math.round(best.time * 1000), pace.map(m => m.ms)) >= 2, 'the careful lap should win bronze or silver on ' + d);
-  return {best: best.time, apex: pace[0].ms / 1000, bronze: pace[3].ms / 1000, human: Math.min(...players.map(p => p.time)), cones: coneCount(best) / best.cones.length};
+  return {best: best.time, splits: best.splits.map(Math.round), apex: pace[0].ms / 1000, bronze: pace[3].ms / 1000, human: Math.min(...players.map(p => p.time)), cones: coneCount(best) / best.cones.length};
 }
 
 // Each map is a different kind of track, so the size limits are loose.
@@ -92,6 +92,7 @@ function checkMap(map) {
   const pace = checkPace(map);
   // Medal times are written down in maps.js. After changing a track or the physics, copy the new lap from here.
   assert.ok(Math.abs(pace.best - map.pace) < .001, map.name + ' pace should be ' + pace.best.toFixed(3));
+  assert.deepEqual(map.splits, pace.splits, map.name + ' splits should be ' + pace.splits.join(', '));
   // Landmarks stand clear of the barriers.
   for (const t of map.things) for (const p of map.path) assert.ok(Math.hypot(p.x - t.x, p.z - t.z) > map.wall + t.r, map.name + ' ' + t.key + ' is on the track');
   // A bridge is high and long enough for the road underneath, which is flat.

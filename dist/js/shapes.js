@@ -1,6 +1,6 @@
 // Small modelling kit. Every toy and household object is built from these, so there are no model files to load.
 import * as T from 'three';
-import {mergeGeometries, toCreasedNormals} from '../lib/BufferGeometryUtils.js';
+import {mergeGeometries, mergeVertices, toCreasedNormals} from '../lib/BufferGeometryUtils.js';
 
 export const PI = Math.PI, TAU = PI * 2;
 const std = o => new T.MeshStandardMaterial({vertexColors: true, side: T.DoubleSide, ...o});
@@ -71,6 +71,9 @@ export function warp(geo, fn, crease = .6) {
   return toCreasedNormals(geo, crease);
 }
 
+// Shares the corners that neighbouring triangles have in common, so the graphics card works each one out once.
+export const compact = geo => mergeVertices(geo, 1e-5);
+
 // Collects coloured parts and merges them per material.
 const mat4 = new T.Matrix4(), quat = new T.Quaternion(), euler = new T.Euler(), at = new T.Vector3(), size = new T.Vector3();
 export class Model {
@@ -90,7 +93,7 @@ export class Model {
     this.parts.get(m).push(g);
     return this;
   }
-  build() { return this.built ??= [...this.parts].map(([material, list]) => ({material, geometry: mergeGeometries(list)})); }
+  build() { return this.built ??= [...this.parts].map(([material, list]) => ({material, geometry: compact(mergeGeometries(list))})); }
   group(name = '') {
     const g = new T.Group(); g.name = name;
     for (const {material, geometry} of this.build()) {
