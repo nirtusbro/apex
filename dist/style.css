@@ -120,6 +120,10 @@ main .cta{margin-top:2.5rem}.cta{display:flex;align-items:center;gap:1.6rem}.cta
 #claim{padding:.55rem .9rem;border-radius:var(--r);background:var(--field)}#claim u{font-weight:600;text-underline-offset:4px}#claim:hover{background:#ffffff2b}
 #ride{order:9;margin:auto 0 0}
 /* --w is the usual width for the screen, --map the player's own scale and --most keeps it off the rest of the screen. */
+/* Phones have no room for it, and it is on the page about the driver there. */
+#privacy{position:fixed;left:var(--pad);bottom:.7rem;font-size:.8125rem;color:var(--mute);text-decoration:none;text-shadow:0 1px 3px #000c}#privacy:hover{text-decoration:underline}.driving #privacy{display:none}
+@media(max-width:760px),(max-height:570px){#privacy{display:none}}
+.plain{position:fixed;inset:0;z-index:10;overflow:auto;padding:3rem max(1.5rem,50vw - 20rem);background:var(--ink)}.plain p{margin:1rem 0}.plain a{color:#fff}
 #route{position:absolute;right:var(--pad);bottom:2.25rem;pointer-events:none}
 body:not(.driving) #route{display:flex;align-items:center;gap:1.5rem;min-width:20.375rem;height:7rem;padding:0 1.5rem;border-radius:10px;background:#0d1118d1}
 #map{--w:12.75rem;--most:42vw;--box:min(var(--w)*var(--map,1),var(--most),75vh);width:var(--box);height:auto}

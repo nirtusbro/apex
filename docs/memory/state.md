@@ -17,7 +17,7 @@
 ## Open issues
 
 - **Daily pictures** — Rebuilt and tested on Windows on 2027-01-02, with the changes above. Before release, look at a daily JPEG with custom parts and a fixed map. See README, Challenge links.
-- **Google brand check** — The console says the app requires verification. That only decides whether Google shows the name of the game. Anyone can sign in, because the game asks for no sensitive scopes. To pass it, the home page needs a link to `privacy.html` outside the Driver page, and the owner has to verify the domain in Search Console.
+- **Google brand check** — The console says the app requires verification. That only decides whether Google shows the name of the game. Anyone can sign in, because the game asks for no sensitive scopes. The first try failed on the home page, the privacy page and the domain. The title screen now links to `privacy.html`, the page says what becomes of Google's data, and `index.html` has a plain description for readers without JavaScript. Next: the owner verifies the domain in Search Console with a TXT record at GoDaddy, waits 24 hours and asks Google again.
 - **Offline HTML** — `Apex-Drifters.html` dates from 2026-12-29. Regenerate before distributing it (README, Development).
 - **Server** — Replay verification is off in the repo. Cross-browser timing beyond Chrome and the free room message quota remain unconfirmed (README, Leaderboards and Rooms).
 

@@ -2,7 +2,7 @@
 // disagree with the leaderboards about the rules.
 // Everything the game loads is listed here, and test.mjs checks that nothing is missing. Whatever is not listed goes past this file: the
 // leaderboards, and the dev branch, which is under this address as well.
-const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icon.png', 'icon-192.png', 'audio/skid.ogg',
+const FILES = ['./', 'style.css', 'privacy.html', 'manifest.webmanifest', 'icon.png', 'icon-192.png', 'audio/skid.ogg',
   ...['three.module', 'three.core', 'BufferGeometryUtils'].map(n => 'lib/' + n + '.js'),
   ...['account', 'Audio', 'DriftMarks', 'ImpactSound', 'Vehicle', 'bot', 'cars', 'challenge', 'course', 'garage', 'install', 'keys', 'lobby', 'main', 'maps', 'move', 'music',
     'online', 'particles', 'party', 'physics', 'progress', 'props', 'race', 'replay', 'rooms', 'settings', 'sfx', 'shapes', 'toys', 'world'].map(n => 'js/' + n + '.js'),
