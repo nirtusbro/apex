@@ -5,10 +5,11 @@ import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
 import {search,medalsFrom} from './bot.js';
 import {mapPack} from './maps.js';
 import {Tape,snap,playback,RULES} from './replay.js';
-import {online,board,records,submit,rename,nameOf,newKey,makeRoom,openRooms,GAME_URL} from './online.js';
+import {online,board,records,submit,rename,whoIs,signIn,signOut,forget,nameOf,newKey,makeRoom,openRooms,GAME_URL} from './online.js';
 import {rulesOf,codeOf,passwordOf,timed,worth,headway,DRIVERS,HEADWAY,LAPS,MINUTES,MODES,SECRET,RATE,SWITCHES} from './lobby.js';
 import {Racer,Rival,pack,unpack} from './race.js';
 import {Party} from './party.js';
+import {WAYS,homeOf,leaveFor,arrival} from './account.js';
 import {challengeLink,readChallenge} from './challenge.js';
 import {settingById} from './settings.js';
 import {ACTIONS,DRIVING,PRESSES,KEYBOARD,PAD,readKeys,actionOf,rebind,keyName,raw,level,codesOf,padName,steerName} from './keys.js';
@@ -1508,6 +1509,7 @@ function toPast(){
 $('#past').onclick=()=>toPast();
 
 // Leaderboards: one for each map, and two for the daily track. A player is a key made in this browser, and the name they chose.
+// Signing in lets other browsers be the same player, each with a key of its own. `logins` is what this one signed in with.
 const playerKey='apex.player',tapeKey=from=>'apex.v3.tape.'+from.board;
 let player=load(playerKey,null);
 if(typeof player?.key!=='string'||!nameOf(player.name))player=null;
@@ -1525,13 +1527,16 @@ function owed(from){
 }
 // Posts it, once the player has a name. Gives back the board as `data` if the server took the lap, or a `note` if it turned the lap away.
 async function send(from){
+  // Whoever is signing in is about to be someone else.
+  if(arriving)await arriving;
+  if(player?.id&&player.renamed)await sendName();
   const lap=owed(from);
   if(!player||!lap)return {};
   // A lap is only ever replaced by a faster one, so the same time means nobody has driven a better lap meanwhile.
   const settle=left=>{if(taped(from)?.ms===lap.ms)save(tapeKey(from),left)};
   try{
     const data=await(posting=submit(from.board,from.course,player,lap).finally(()=>posting=null));
-    player.id=data.id;delete player.renamed;save(playerKey,player);
+    goBy({id:data.id,name:data.name});
     settle({...lap,log:undefined});
     return {data};
   }catch(e){
@@ -1566,11 +1571,38 @@ whoUI();
 // Tell the server about a new name. Posting a lap does that too.
 async function sendName(){
   if(!player?.renamed)return;
-  if(player.id)await rename(player);
-  delete player.renamed;save(playerKey,player);
+  // Without an id the name goes along with the first lap.
+  if(!player.id){delete player.renamed;save(playerKey,player);return}
+  const {name,key}=player,said=await rename(player);
+  // They may have thought of yet another one meanwhile.
+  if(player?.key===key&&player.name===name)goBy({name:said.name});
 }
+// What the server says about the player. It gives a name to one account only, so it can be another one than was asked for.
+function goBy({id=player.id,name=player.name,logins=player.logins}){
+  if(name!==player.name&&!logins?.length)toast('“'+player.name+'” is taken, so you are “'+name+'” for now.');
+  player={key:player.key,name,id,logins};save(playerKey,player);
+  claimUI();whoUI();fit();
+}
+// Back from signing in. Everything that goes to the server waits for `arriving`, which never fails. `arrived` is how it went, in words.
+let arrived='',arriving=null;
+async function settleIn(trip){
+  const way=WAYS[trip.provider];
+  if(trip.refused){arrived='You did not sign in with '+way+'.';return}
+  // The key stays as it is, and from now on stands for the account. Someone without a name has no key yet.
+  const before=player??{key:newKey()};
+  try{
+    const {known,...who}=await signIn(before,trip);
+    player={...before,name:who.name};
+    goBy(who);forgetBoards();
+    arrived=known?'Welcome back, '+who.name+'.':before.name&&before.name!==who.name?'You are signed in. “'+before.name+'” is taken, so you are “'+who.name+'”.':'Your name and leaderboard times are in your account now.';
+  }catch(e){arrived=e.status?e.message:'The server is out of reach. Try again.'}
+}
+// This browser goes back to being nobody. The laps and cars kept in it stay.
+function nobody(){player=null;save(playerKey,null);forgetBoards();claimUI();whoUI();fit()}
 // Each board as last seen, {total, best, me}, so a menu opens with what was there before. `glance` looks again, then calls `tell`.
 const glimpse={};
+// They say where the player stands, which is different for someone else.
+function forgetBoards(){for(const id of Object.keys(glimpse))delete glimpse[id];if(state==='home'&&game){spotUI();glance(['race'],()=>{spotUI();medalUI()})}}
 let posting=null;
 const drivers=n=>n+(n===1?' driver':' drivers');
 async function glance(ids,tell){
@@ -1604,8 +1636,10 @@ function welcome(){
   // Another tab may have asked while this one was loading.
   if(player||load('apex.welcomed',false))return;
   save('apex.welcomed',true);
-  show('<h2>What’s your name?</h2><p class="sub">It goes next to your times on the leaderboards. You can change it later.</p><label class="ask"><span>Driver name</span><input type="text" id="nick" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status"></small></label><button class="primary" id="ok"><span>Save</span></button><button class="link" id="skip">Skip for now</button>',()=>{},'side word');
+  show('<h2>What’s your name?</h2><p class="sub">It goes next to your times on the leaderboards. You can change it later.</p><label class="ask"><span>Driver name</span><input type="text" id="nick" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status"></small></label><button class="primary" id="ok"><span>Save</span></button><button class="link" id="skip">Skip for now</button><button class="link" id="known" hidden>Played before? Sign in</button>',()=>{},'side word');
   bindName($('#ok'),hide);$('#skip').onclick=hide;$('#nick').focus();
+  const known=$('#known');known.onclick=()=>driverPage();
+  if(homeOf(location))whoIs(null).then(({offers})=>{known.hidden=!Object.keys(offers).length}).catch(()=>{});
 }
 // For the browsers that leave it to the player to install the game from a menu.
 installer($('#install'),({steps,apart})=>{
@@ -1697,7 +1731,8 @@ function settings(tab='display'){
 }
 $('#options').onclick=()=>settings();
 // The player: their name, and how the last 30 days went.
-$('#driver').onclick=()=>{
+$('#driver').onclick=()=>driverPage();
+function driverPage(said=''){
   let played=0,streak=0,keep=true,total=0;
   for(let i=0;i<30;i++){
     const entries=load('apex.v3.'+(day-i),i?load('apex.v2.'+(day-i),[]):[]);
@@ -1708,19 +1743,56 @@ $('#driver').onclick=()=>{
   }
   const nameNote='Shown on leaderboards and in multiplayer.';
   show('<h2>Driver</h2>'+(online?'<label class="ask"><span>Driver name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status">'+nameNote+'</small></label>':'')+
-    '<section class="numbers"><h3>Your last 30 days</h3>'+[[streak,streak===1?'day in a row':'days in a row'],[played,played===1?'day raced':'days raced'],[total,total===1?'lap finished':'laps finished']].map(([n,label])=>'<div><b>'+n+'</b>'+label+'</div>').join('')+'</section><p class="quiet end">Your times are saved in this browser only.</p>',()=>{if(online&&nameOf($('#nick').value))takeName()},'side');
+    '<section class="numbers"><h3>Your last 30 days</h3>'+[[streak,streak===1?'day in a row':'days in a row'],[played,played===1?'day raced':'days raced'],[total,total===1?'lap finished':'laps finished']].map(([n,label])=>'<div><b>'+n+'</b>'+label+'</div>').join('')+'</section><section id="account" hidden></section><p class="quiet end">'+(player?.logins?.length?'Your leaderboard times are in your account. Medals, cars and streaks are saved in this browser only.':'Your times are saved in this browser only.')+'</p>',()=>{if(online&&nameOf($('#nick').value))takeName()},'side');
   if(!online)return;
   // Enter keeps the name, and so does leaving the box or closing this. The server hears about each new one once.
   let told=player?.name;
   const takeName=()=>{
     if(!setName($('#nick').value)){$('#nickNote').textContent='Names are 2 to 16 letters, digits or spaces.';return}
     $('#nickNote').textContent='Saved.';
-    if(player.name!==told){told=player.name;sendName().then(catchUp).catch(()=>{})}
+    if(player.name===told)return;
+    const asked=told=player.name,box=$('#nick');
+    sendName().then(()=>{
+      if(player&&player.name!==asked&&told===asked){told=player.name;if($('#nick')===box){box.value=told;$('#nickNote').textContent='“'+asked+'” is taken.'}}
+      return catchUp();
+    }).catch(()=>{})
   };
   $('#nick').onkeydown=e=>{if(e.key==='Enter')takeName()};
   $('#nick').onchange=takeName;
   $('#nick').oninput=()=>{$('#nickNote').textContent=nameNote};
-};
+  accountUI(said);
+}
+// On the page of the driver: the ways to sign in, or what comes with being signed in. `said` is how signing in just went.
+// Without a connection, or where nobody can sign in, there is nothing to show.
+async function accountUI(said){
+  const el=$('#account'),there=()=>modal.open&&$('#account')===el,note=text=>{$('#accountNote').textContent=text};
+  if(said){el.hidden=false;el.innerHTML='<p role="status">'+esc(said)+'</p>'}
+  if(!homeOf(location))return;
+  let who;
+  try{who=await whoIs(player)}catch{return}
+  // Another browser of the same account may have changed the name, or deleted the account.
+  if(player?.logins?.length&&!player.renamed&&!$('#nick').matches?.(':focus')){
+    goBy({id:who.id,name:who.name??player.name,logins:who.logins});
+    if(there())$('#nick').value=player.name;
+  }
+  if(!there())return;
+  const has=who.logins,more=Object.keys(WAYS).filter(w=>who.offers[w]&&!has.includes(w));
+  if(!has.length&&!more.length)return;
+  el.hidden=false;
+  el.innerHTML='<h3>'+(has.length?'Signed in with '+has.map(w=>WAYS[w]).join(' and '):'Be the same driver anywhere')+'</h3><p class="quiet" id="accountNote" role="status">'+
+    (said?esc(said):has.length?'Your name is yours alone on the leaderboards.':'Sign in to keep your name and leaderboard times on all your devices.')+'</p>'+
+    (more.length?'<div class="signs">'+more.map(w=>'<button class="secondary" id="with-'+w+'">'+(has.length?'Add ':'')+WAYS[w]+'</button>').join('')+'</div>':'')+
+    '<div class="signs">'+(has.length?'<button class="link" id="signout">Sign out</button><button class="link" id="forget">Delete account</button>':'')+'<a class="link" href="./privacy.html" target="_blank">Privacy</a></div>';
+  for(const w of more)$('#with-'+w).onclick=()=>leaveFor(w,who.offers[w]).catch(()=>note('This browser cannot sign in.'));
+  if(!has.length)return;
+  $('#signout').onclick=()=>{signOut(player).catch(()=>{});nobody();driverPage('You are signed out.')};
+  let sure=false;
+  $('#forget').onclick=async()=>{
+    if(!sure){sure=true;$('#forget').textContent='Yes, delete it';note('This deletes your name and all your leaderboard times, on every device. It cannot be undone.');return}
+    try{await forget(player)}catch{note('The server is out of reach. Try again.');return}
+    nobody();driverPage('Your account is deleted.');
+  };
+}
 function press(k,button=false){
   if(modal.open)return;
   const fresh=!keys.has(k);keys.add(k);
@@ -1991,6 +2063,9 @@ function setPace(target){
     if(next)setPace(next);else pacing=false;
   })();
 }
+const trip=online?arrival():null;
+if(trip)arriving=settleIn(trip).finally(()=>arriving=null);
+const landed=arriving;
 world($('#scene'),daily).then(value=>{
   game=value;lookSharp();homeUI();$('#loader').hidden=true;requestAnimationFrame(render);setPace(tracks.race);
   // Only now, so that the copy for offline play does not hold up the game itself.
@@ -2004,4 +2079,6 @@ world($('#scene'),daily).then(value=>{
     const close=onClose;
     if(modal.open)onClose=()=>{close();first()};else first();
   }
+  // Nothing that is open makes way for how signing in went.
+  landed?.then(()=>{if(state==='home'&&!modal.open)driverPage(arrived);else toast(arrived)});
 }).catch(err=>{console.error(err);$('#loader').hidden=true;$('#start span').textContent='3D unavailable';$('#target').hidden=false;$('#target').textContent='Open in a browser with WebGL 2 enabled.'});

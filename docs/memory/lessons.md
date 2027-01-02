@@ -24,6 +24,8 @@ Non-obvious things: what the owner prefers, what was turned down, and traps. Dec
 - A hidden window does not drive, so test multiplayer with two visible windows side by side.
 - For picture tests follow README, Development. A passing `links/test.mjs` can use stale pictures or skip them entirely.
 
+- **To try the Worker on Cloudflare's own runtime with Google or Discord played by a stand-in,** run the output of `wrangler deploy --dry-run --outdir` in Miniflare with an `outboundService`. Version 5 takes the usual options through `convertV4MiniflareOptions`, and `modulesRoot` has to be the folder of the bundle.
+
 ## Traps
 
 - **On weak graphics the time goes into pixels,** not into our code (about 1 ms a frame) or shadows (about 1.3 of 10 ms). So keep big flat things drawn last with `renderOrder`. Measured and not worth work: the menu blur, the HUD and its shadows, the ghost car.

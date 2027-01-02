@@ -25,8 +25,12 @@ Choices that stand, with the reason. When one is replaced, rewrite it. "Owner" m
 - **Installing is offered discreetly on the title screen** (owner, 2027-01-02), for those who play in a browser. An icon without words in the header is an agent's choice.
 - **The installed app is full screen on a computer by default** (owner, 2027-01-02). It has an Exit button on the title screen, because full screen hides the one of the window (owner). The switch in Settings, and holding Esc to leave, are an agent's choice.
 
+- **Accounts are optional** (owner, 2027-01-02). A nickname per browser was no longer enough. Anyone can still play without one, and signing in is with Google or Discord only. Passwords were left out because of resets, leaks and stored emails, and emailed codes because Cloudflare asks for its paid plan.
+
 ## Technical
 
+- **Taken names never refuse a lap** (agent, 2027-01-02). The guest gets a number behind the name instead, because games from before accounts would read a refusal as something else. Names go to whoever signs in with them first.
+- **Signing in comes back to the game's own page,** not to the Worker (agent, 2027-01-02). It needs no cookies, and players see apexdrifters.io at Google.
 - **The service worker goes to the network first** (agent, 2027-01-02). The copy is only for playing offline, because an old game would disagree with the leaderboards about `RULES`.
 - **Laps are taped inputs, replayed through the same `physics.js`.** The server can then time a lap itself instead of trusting the browser. The cost is strict determinism and `RULES`.
 - **Generate models, music and effects in code where possible.** This keeps downloads small. Daily challenge art is an exception confined to `links/`.

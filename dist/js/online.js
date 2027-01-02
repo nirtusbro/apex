@@ -27,7 +27,13 @@ export const board = (id, course, me) => call('/v1/boards/' + id + '?seed=' + co
 export const records = (courses, me) => call('/v1/boards?rules=' + RULES + courses.map(c => '&map=' + c.id + ':' + c.day).join('') + (me ? '&me=' + me : ''));
 // Post a lap. The answer is the board, with `id` and whether this lap `improved` the player's time on it.
 export const submit = (id, course, {key, name}, {ms, log}) => call('/v1/laps', {map: id, seed: course.day, rules: RULES, key, name, ms, log});
+// The answer has the `name` the player now goes by. It is another one if that was `taken`.
 export const rename = ({key, name}) => call('/v1/players', {key, name});
+// Accounts: see account.js. `whoIs` gives {id, name, logins, offers}: what the player signed in with, and what the server can sign in with.
+export const whoIs = player => call('/v1/me', {key: player?.key});
+export const signIn = ({key, name}, {provider, code, verifier, back}) => call('/v1/signin', {key, name, provider, code, verifier, back});
+export const signOut = ({key}) => call('/v1/signout', {key});
+export const forget = ({key}) => call('/v1/forget', {key});
 
 // Multiplayer. Making a room takes its settings and gives {code}. Everything after that goes over a socket: see party.js.
 export const makeRoom = rules => call('/v1/rooms', rules);
