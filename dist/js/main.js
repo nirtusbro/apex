@@ -29,9 +29,9 @@ const maps=mapPack(),tracks={race:{id:'race',course:daily,ghostKey:'apex.v3.ghos
 // Those laps chase the best lap of the day, `ranked` or not, and count on a board of their own.
 tracks.free={id:'free',course:daily,ghostKey:'apex.v3.free',ranked:tracks.race,paced:true,board:'free',tab:'All laps',get pace(){return tracks.race.pace}};
 // The attic used to be the practice track, and keeps that name in storage so nobody loses their best lap.
-// Medal times for the maps are known in advance. The splits that go with them are worked out in the background.
+// Medal times for the maps are known in advance, with their splits. A new map without those has them worked out in the background.
 // `menu` opens the page of a track that is not today's, which is where its races start from and lead back to.
-for(const course of maps)tracks[course.id]={id:course.id,course,board:course.id,ghostKey:course.id==='attic'?'apex.v3.practice':'apex.v3.map.'+course.id,pace:medalsFrom({time:course.pace,splits:[]},course),menu:()=>trackPage(course.id)};
+for(const course of maps)tracks[course.id]={id:course.id,course,board:course.id,ghostKey:course.id==='attic'?'apex.v3.practice':'apex.v3.map.'+course.id,paced:!!course.splits,pace:medalsFrom({time:course.pace,splits:course.splits??[]},course),menu:()=>trackPage(course.id)};
 let track,course,point;
 // mode: 'race' for a ranked lap on the daily track, 'free' for practice there, 'room' for a multiplayer race, otherwise the id of a map or of a past day's track
 // state: home, grid, starting, lights, driving, finished, paused, replay, spectating

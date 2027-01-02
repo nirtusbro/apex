@@ -284,7 +284,7 @@ function brick(long, wide, color, m = M(), [x, y, z] = [0, 0, 0], s = 1, turn = 
 function pile(list, m = M()) {
   for (const [key, where, turn = 0, size = 1, lean = 0] of list) {
     const to = new T.Matrix4().compose(new T.Vector3(...where), new T.Quaternion().setFromEuler(new T.Euler(lean, turn, 0, 'YXZ')), new T.Vector3(size, size, size));
-    for (const {material, geometry} of prop(key).build()) { if (!m.parts.has(material)) m.parts.set(material, []); m.parts.get(material).push(geometry.clone().applyMatrix4(to)); }
+    for (const {material, geometry} of prop(key).build()) { if (!m.parts.has(material)) m.parts.set(material, []); m.parts.get(material).push(geometry.toNonIndexed().applyMatrix4(to)); }
   }
   return m;
 }

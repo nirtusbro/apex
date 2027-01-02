@@ -26,6 +26,8 @@ Non-obvious things: what the owner prefers, what was turned down, and traps. Dec
 
 ## Traps
 
+- **On weak graphics the time goes into pixels,** not into our code (about 1 ms a frame) or shadows (about 1.3 of 10 ms). So keep big flat things drawn last with `renderOrder`. Measured and not worth work: the menu blur, the HUD and its shadows, the ghost car.
+- **Shapes from `Model.build()` share corners.** `mergeGeometries` returns null when given those together with plain ones, so call `toNonIndexed()` first, as `pile` in `props.js` does.
 - **Use loopback for local tests.** Only `localhost`, `127.0.0.1` and `[::1]` select the local Worker in `online.js`. A LAN address on a phone can post real laps. The local challenge site also redirects to the public game.
 - **Attic still uses `apex.v3.practice`.** Keep that key and its original seed to preserve laps from before the map pack.
 - **Room car compatibility.** The garage added `look` alongside numeric `paint` without a `TONGUE` bump. Older games use the number. Keep both fields in `hello` and `paint` while supporting those games.

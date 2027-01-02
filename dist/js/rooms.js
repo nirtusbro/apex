@@ -232,7 +232,7 @@ function walls(scene, b, m, base, map, tile, rough = .8) {
   for (const [x, z, len, ry] of [[cx, b.z0 - m, w, 0], [cx, b.z1 + m, w, PI], [b.x0 - m, cz, d, PI / 2], [b.x1 + m, cz, d, -PI / 2]]) {
     const g = plane(len, WALL_H), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len / tile, uv.getY(i) * WALL_H / tile);
     // Single sided, so the race camera can look in from behind.
-    const mesh = new T.Mesh(g, new T.MeshStandardMaterial({map, roughness: rough})); mesh.position.set(x, base + WALL_H / 2, z); mesh.rotation.y = ry; scene.add(mesh);
+    const mesh = new T.Mesh(g, new T.MeshStandardMaterial({map, roughness: rough})); mesh.renderOrder = 2; mesh.position.set(x, base + WALL_H / 2, z); mesh.rotation.y = ry; scene.add(mesh);
   }
   return {cx, cz, w, d, west: b.x0 - m, north: b.z0 - m, east: b.x1 + m, south: b.z1 + m};
 }
@@ -392,6 +392,8 @@ function chairs(m, b, base, color, only = 0) {
 }
 
 // The surface under the track, a tabletop or a floor, and the room around it.
+// Walls and floors are drawn after everything that stands in front of them, and the track (1, in world.js) just before.
+// What is hidden is then never coloured in, which saves a slow graphics card a fifth of its work.
 export function surroundings(scene, id, bounds) {
   const look = ROOMS[id], r = random(77), map = tex(1024, 1024, (ctx, w, h) => look.floor(ctx, w, h, r), true);
   map.anisotropy = 16;
@@ -399,7 +401,7 @@ export function surroundings(scene, id, bounds) {
   const top = (w, d, x, z, y, material, size) => {
     const g = plane(w, d), uv = g.attributes.uv, p = g.attributes.position;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + x) / size, (p.getY(i) - z) / size);
-    const mesh = new T.Mesh(g, material); mesh.rotation.x = -PI / 2; mesh.position.set(x, y, z); mesh.receiveShadow = true; scene.add(mesh);
+    const mesh = new T.Mesh(g, material); mesh.rotation.x = -PI / 2; mesh.position.set(x, y, z); mesh.receiveShadow = true; mesh.renderOrder = 2; scene.add(mesh);
   };
   const w = bounds.x1 - bounds.x0, d = bounds.z1 - bounds.z0, x = (bounds.x0 + bounds.x1) / 2, z = (bounds.z0 + bounds.z1) / 2;
   if (look.table) {
