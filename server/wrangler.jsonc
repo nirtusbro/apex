@@ -20,6 +20,10 @@
     //       because a lap takes more than the 10 ms of CPU that the free plan allows.
     // "off": the browser's time is taken as it is. For trying things out on the free plan only.
     "VERIFY": "off",
+    // The public ids of the game at Google and Discord, for signing in. Their secrets are never in here: see README, Accounts.
+    // A way to sign in is only offered when it has both.
+    "GOOGLE_ID": "990325558277-18ldkit89js52la88pmdjm7o7vgvb9om.apps.googleusercontent.com",
+    "DISCORD_ID": "1588902319754322073",
   },
   // Drops old tapes every night, an hour after the day's boards close: see `tidy` in src/index.js. In UTC.
   "triggers": { "crons": ["10 1 * * *"] },

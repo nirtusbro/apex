@@ -4,8 +4,8 @@
 // leaderboards, and the dev branch, which is under this address as well.
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icon.png', 'icon-192.png', 'audio/skid.ogg',
   ...['three.module', 'three.core', 'BufferGeometryUtils'].map(n => 'lib/' + n + '.js'),
-  ...['Audio', 'DriftMarks', 'ImpactSound', 'Vehicle', 'bot', 'cars', 'challenge', 'course', 'garage', 'install', 'keys', 'lobby', 'main', 'maps', 'move', 'music',
-    'online', 'particles', 'party', 'physics', 'props', 'race', 'replay', 'rooms', 'settings', 'sfx', 'shapes', 'toys', 'world'].map(n => 'js/' + n + '.js'),
+  ...['account', 'Audio', 'DriftMarks', 'ImpactSound', 'Vehicle', 'bot', 'cars', 'challenge', 'course', 'garage', 'install', 'keys', 'lobby', 'main', 'maps', 'move', 'music',
+    'online', 'particles', 'party', 'physics', 'progress', 'props', 'race', 'replay', 'rooms', 'settings', 'sfx', 'shapes', 'toys', 'world'].map(n => 'js/' + n + '.js'),
   ...['daily-bathroom', 'daily-desk', 'daily-dining', 'daily-kitchen', 'daily-patio', 'daily-playroom', 'daily-workbench',
     'map-attic', 'map-bathroom', 'map-bedroom', 'map-garage', 'map-kitchen', 'map-living'].map(n => 'previews/' + n + '.webp')];
 // The live game and the dev branch share an origin, and so their caches. Each has one of its own.

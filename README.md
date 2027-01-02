@@ -129,7 +129,7 @@ Share copies your best ranked time of the day and a challenge link showing the c
 
 Links to the game show `dist/previews/share.jpg` on social sites. The `og:` tags at the top of `dist/index.html` name it by its full address, so change that along with `GAME_URL` if the game moves. Sites keep their copy by address, so raise the `?v=` there whenever the picture changes.
 
-The clock and the five minutes are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results and challenges are unsigned. There are no accounts.
+The clock and the five minutes are browser-local. This is a casual challenge. Clearing site data, changing devices or altering the clock can bypass the limit. Shared results and challenges are unsigned.
 
 ## The move to apexdrifters.io
 
@@ -152,7 +152,7 @@ A ranked lap goes on both. Both are on the page of the daily track, which opens 
 
 The game records the driver's input on every physics tick. The checked-in `server/wrangler.jsonc` sets `VERIFY` to `"off"`. The Worker checks the tape format and compares an improving time with the tape length, then stores the browser's time as unchecked. With verification on, it replays potential improvements through `physics.js` and uses its own time. This still allows bots. Check `checks` in the Worker's `GET /` response to see which mode a deployment uses.
 
-A player is a random key kept in the browser, and a name. The first visit asks for the name, once. Whoever skips that is asked in the results of a lap instead, and until there is one the title screen has a reminder of a daily lap that is not on the boards. Driver, at the top right, changes the name, with Enter or just by leaving the box. Clearing site data makes a new player. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one. A lap on the daily track that did not reach the server is sent the next time the game is opened that day.
+A player is a random key kept in the browser, and a name. Signing in makes the same player available in other browsers (see Accounts). The first visit asks for the name, once. Whoever skips that is asked in the results of a lap instead, and until there is one the title screen has a reminder of a daily lap that is not on the boards. Driver, at the top right, changes the name, with Enter or just by leaving the box. Clearing site data makes a new player, unless they sign in again. Best laps from before the leaderboards have no tape, so the first lap finished on a map after that is the one that gets posted, then any faster one. A lap on the daily track that did not reach the server is sent the next time the game is opened that day.
 
 To try it, run `npm install` and then `npm run dev` in `server/`. That starts the Worker on http://localhost:8787 with a database on disk. A copy of the game served from localhost finds it there.
 
@@ -172,6 +172,24 @@ When driving results change, raise `RULES` in `dist/js/replay.js`. This starts f
 The server keeps the tape of every lap on a map's board. A daily board keeps them all for a week after its day, and after that only those of its top 20: a nightly job drops the rest, which are nearly all of what the database holds. Times, names and ranks stay. How many drivers a board has and where one of them stands comes from the `tallies` table, which the database keeps up to date by itself, so opening a board reads about a hundred rows and not every lap on it. The free plan allows 5 million a day.
 
 Browsers may differ in the last digit of their arithmetic. The server allows for a lap that ends a few ticks apart, but this has only been tried in Chrome so far.
+
+## Accounts
+
+Nobody needs an account to play. Whoever is not signed in is told about it once, on the title screen, but not on their first visit. Signing in with Google or Discord, from there, from Driver at the top right or on the first visit, makes the player of this browser an account with the laps they have. Signing in to it elsewhere gives the same player there. If that browser had a player of its own, the faster lap on each board stays and the other player is gone. Medals, cars, the laps of each day and best times are in the account too. Settings and ghosts are kept by each browser.
+
+- Each browser keeps a key of its own. `devices` says which player a key stands for, if that is not its own hash. `logins` has the user number at Google or Discord, the only thing asked for.
+- The name of an account is its own, whatever the capitals, spaces, dots, dashes and underscores. A guest who picks it gets a number behind it, so that no lap is refused. Names in multiplayer rooms are not checked.
+- `dist/js/progress.js` has what is kept besides the leaderboards, and the rules for two devices that differ: medals, unlocks and laps are put together, the faster time stays, and the car that was changed last counts. The browser sends all it has and gets back the result: at the start, within 15 seconds of a change, when the page is hidden, and never during a race. The laps of a day go by their id, so its five minutes are shared by all devices. Of days more than 30 days ago only the best lap is kept.
+- A browser remembers whose progress it has (`owner` in `apex.synced`). When another account signs in there, it is cleared first, ghosts included, so nobody gets the medals of someone else. After Delete account it has no owner and goes along to the next account.
+- Driver also has Sign out and Delete account. Deleting removes the player and all their laps. `dist/privacy.html` tells players what is kept, so change it when that changes.
+- `dist/js/account.js` leaves for the other site and reads what it comes back with. `server/src/accounts.js` trades the code for the user number. There are no cookies.
+
+The buttons appear only at the addresses in `HOMES` in `account.js`, and only for the ways the server has an id and a secret for. To set one up:
+
+1. Register the game with [Google](https://console.cloud.google.com/auth/clients) (a web application, no extra scopes, published) or [Discord](https://discord.com/developers/applications). Give each address in `HOMES` as a redirect, to the letter.
+2. Put the client id in `GOOGLE_ID` or `DISCORD_ID` in `server/wrangler.jsonc`.
+3. In `server/`, run `npx wrangler secret put GOOGLE_SECRET` or `npx wrangler secret put DISCORD_SECRET`. To try it with `npm run dev`, put them in `server/.dev.vars`, which Git ignores, and serve the game at http://localhost:8080.
+4. Run `npm run deploy` before publishing the game.
 
 ## Rooms
 
@@ -222,7 +240,7 @@ Use Node 22.17 or newer. These suites run independently without `npm install` or
 | --- | --- |
 | `node test.mjs` | A year of circuits, maps, driving, medals, garage, tapes, the things each day is named after and the offline copy |
 | `node test-flow.mjs` | Race flow, menus, controls and leaderboards in a simulated DOM with a local test server |
-| `node server/test.mjs` | Leaderboards, checked and unchecked laps |
+| `node server/test.mjs` | Leaderboards, accounts, checked and unchecked laps |
 | `node server/test-rooms.mjs` | Multiplayer rooms and bumps |
 | `node links/test.mjs` | Challenge links and, if built, pictures |
 

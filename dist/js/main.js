@@ -5,10 +5,12 @@ import {Run,tick,CHARGE,TOP_SPEED} from './physics.js';
 import {search,medalsFrom} from './bot.js';
 import {mapPack} from './maps.js';
 import {Tape,snap,playback,RULES} from './replay.js';
-import {online,board,records,submit,rename,nameOf,newKey,makeRoom,openRooms,GAME_URL} from './online.js';
+import {online,board,records,submit,rename,whoIs,signIn,signOut,forget,sendProgress,nameOf,newKey,makeRoom,openRooms,GAME_URL} from './online.js';
 import {rulesOf,codeOf,passwordOf,timed,worth,headway,DRIVERS,HEADWAY,LAPS,MINUTES,MODES,SECRET,RATE,SWITCHES} from './lobby.js';
 import {Racer,Rival,pack,unpack} from './race.js';
 import {Party} from './party.js';
+import {WAYS,homeOf,leaveFor,arrival} from './account.js';
+import {readProgress,mergeProgress,mergeRuns} from './progress.js';
 import {challengeLink,readChallenge} from './challenge.js';
 import {settingById} from './settings.js';
 import {ACTIONS,DRIVING,PRESSES,KEYBOARD,PAD,readKeys,actionOf,rebind,keyName,raw,level,codesOf,padName,steerName} from './keys.js';
@@ -123,17 +125,24 @@ function load(key,fallback){
   try{return JSON.parse(localStorage.getItem(key))??memory[key]??fallback}
   catch{return memory[key]??fallback}
 }
+// `tied` is whether the player has an account, which then gets to know about new laps and cars. See `sync`.
+let tied=false,syncing=null,taking=false;
+const due=()=>{if(tied&&!taking)syncing??=setTimeout(()=>{syncing=null;sync()},15000)};
 function save(key,value){
   memory[key]=value;
+  if(/^apex\.(garage$|v3\.(?!tape))/.test(key))due();
   try{localStorage.setItem(key,JSON.stringify(value));return true}
   catch{persistent=false;return false}
 }
 // The garage: the car being driven, how each one was put together, the medals won so far, and which prizes have been looked at.
 // The words and the rules are in garage.js. Cars only look different, so nothing of this reaches the physics.
-const garageKey='apex.garage',garage=(data=>({won:readWon(data?.won),ride:START,
-  looks:Object.fromEntries(Object.entries(data?.looks??{}).map(([id,text])=>[id,tidyLook(text)]).filter(([id,text])=>readLook(text).car===id)),
-  seen:Array.isArray(data?.seen)?data.seen:[],was:data?.ride}))(load(garageKey,null));
-garage.ride=allowed(garage.was,garage.won);delete garage.was;
+// `at` is when the player last changed a car.
+const garageKey='apex.garage',readGarage=data=>{
+  const won=readWon(data?.won);
+  return {won,ride:allowed(data?.ride,won),seen:Array.isArray(data?.seen)?data.seen:[],at:data?.at??0,
+    looks:Object.fromEntries(Object.entries(data?.looks??{}).map(([id,text])=>[id,tidyLook(text)]).filter(([id,text])=>readLook(text).car===id))};
+};
+const garage=readGarage(load(garageKey,null));
 const lookFor=id=>garage.looks[id]??tidyLook(id),fitted=(text,kind,id)=>writeLook({...readLook(text),[kind]:id});
 const packOf=text=>carById(readLook(text).car).pack,nameOfCar=text=>carById(readLook(text).car).name;
 const openPrizes=()=>PRIZES.filter(p=>isOpen(p.needs,garage.won)),unseen=()=>openPrizes().filter(p=>!garage.seen.includes(p.id));
@@ -142,8 +151,11 @@ let parked=[];
 const park=()=>{parked=packOf(garage.ride).cars.filter(c=>c.id!==readLook(garage.ride).car).map(c=>lookFor(c.id))};
 park();
 function wear(text){
-  garage.ride=text;garage.looks[readLook(text).car]=text;save(garageKey,garage);park();rideUI();
-  if(party){Object.assign(party,{look:text,paint:oldNumber(text)});party.send({t:'paint',paint:party.paint,look:text})}
+  garage.ride=text;garage.looks[readLook(text).car]=text;garage.at=Date.now();save(garageKey,garage);park();rideUI();tellRoom();
+}
+function tellRoom(){
+  const look=garage.ride;
+  if(party){Object.assign(party,{look,paint:oldNumber(look)});party.send({t:'paint',paint:party.paint,look})}
 }
 // On to the next car that is open, for the arrows on the title screen and in a room.
 function flick(by){
@@ -167,7 +179,7 @@ function tally(){
   };
   for(const {id} of maps)add(bestOn(tracks[id]),tracks[id].pace,id);
   add(bestOn(tracks.free),tracks.race.pace);
-  for(let d=LAUNCH;d<day;d++)if(Number.isFinite(times?.[d]))add(bestOf([load(pastKey(d),null),rankedOn(d)].filter(Boolean)),medalsFrom({time:times[d],splits:[]}));
+  for(let d=LAUNCH;d<day;d++)if(Number.isFinite(times?.[d]))add(bestOf([load(pastKey(d),null),rankedOn(d),{ms:synced.times['day/'+d+'/'+RULES]}].filter(Boolean)),medalsFrom({time:times[d],splits:[]}));
   return sum;
 }
 // Counts the medals again, and gives back what the new ones open.
@@ -507,8 +519,11 @@ function readGhost(from=track){
   const ranked=from.ranked?readGhost(from.ranked):from.past?rankedOn(from.course.day):null;
   return ranked&&!(own?.ms<=ranked.ms)?ranked:own;
 }
-// The player's best time on a track: the best lap kept here, or the one on the leaderboard where that is faster.
-const bestOn=from=>bestOf([readGhost(from),from===tracks.race||from===tracks.free?{ms:bestOf(load(storageKey,[]))}:null,from.past?null:glimpse[from.id]?.me].filter(Boolean));
+// What the account has from other browsers: whose it is, and the best time on each track, which comes without a ghost.
+const syncedKey='apex.synced',synced=(data=>({owner:data?.owner??null,times:data?.times??{}}))(load(syncedKey,null));
+const timeKey=from=>(from.past||from===tracks.free?'day':from.id)+'/'+from.course.day+'/'+RULES;
+// The player's best time on a track: the best lap kept here, or the one on the leaderboard or from another browser where that is faster.
+const bestOn=from=>bestOf([readGhost(from),from===tracks.race?null:{ms:synced.times[timeKey(from)]},from===tracks.race||from===tracks.free?{ms:bestOf(load(storageKey,[]))}:null,from.past?null:glimpse[from.id]?.me].filter(Boolean));
 // The laps of a day's five minutes, and the best of them as a lap with no ghost to show.
 const lapsOn=d=>{const laps=load('apex.v3.'+d,[]);return Array.isArray(laps)?laps:[]};
 function rankedOn(d){
@@ -1508,6 +1523,7 @@ function toPast(){
 $('#past').onclick=()=>toPast();
 
 // Leaderboards: one for each map, and two for the daily track. A player is a key made in this browser, and the name they chose.
+// Signing in lets other browsers be the same player, each with a key of its own. `logins` is what this one signed in with.
 const playerKey='apex.player',tapeKey=from=>'apex.v3.tape.'+from.board;
 let player=load(playerKey,null);
 if(typeof player?.key!=='string'||!nameOf(player.name))player=null;
@@ -1525,13 +1541,16 @@ function owed(from){
 }
 // Posts it, once the player has a name. Gives back the board as `data` if the server took the lap, or a `note` if it turned the lap away.
 async function send(from){
+  // Whoever is signing in is about to be someone else.
+  if(arriving)await arriving;
+  if(player?.id&&player.renamed)await sendName();
   const lap=owed(from);
   if(!player||!lap)return {};
   // A lap is only ever replaced by a faster one, so the same time means nobody has driven a better lap meanwhile.
   const settle=left=>{if(taped(from)?.ms===lap.ms)save(tapeKey(from),left)};
   try{
     const data=await(posting=submit(from.board,from.course,player,lap).finally(()=>posting=null));
-    player.id=data.id;delete player.renamed;save(playerKey,player);
+    goBy({id:data.id,name:data.name});
     settle({...lap,log:undefined});
     return {data};
   }catch(e){
@@ -1566,11 +1585,94 @@ whoUI();
 // Tell the server about a new name. Posting a lap does that too.
 async function sendName(){
   if(!player?.renamed)return;
-  if(player.id)await rename(player);
-  delete player.renamed;save(playerKey,player);
+  // Without an id the name goes along with the first lap.
+  if(!player.id){delete player.renamed;save(playerKey,player);return}
+  const {name,key}=player,said=await rename(player);
+  // They may have thought of yet another one meanwhile.
+  if(player?.key===key&&player.name===name)goBy({name:said.name});
 }
+// What the server says about the player. It gives a name to one account only, so it can be another one than was asked for.
+function goBy({id=player.id,name=player.name,logins=player.logins}){
+  if(name!==player.name&&!logins?.length)toast('“'+player.name+'” is taken, so you are “'+name+'” for now.');
+  player={key:player.key,name,id,logins};tied=!!logins?.length;save(playerKey,player);
+  claimUI();whoUI();fit();
+}
+tied=!!player?.logins?.length;
+// Medals, cars and laps go to the account and come back with what other browsers sent. Never during a race, where it could cost a frame.
+let syncedAt=0;
+function progressHere(){
+  const runs={},times={...synced.times},best=(key,ms)=>{if(Number.isFinite(ms))times[key]=Math.min(ms,times[key]??Infinity)},all=load(paceKey,null);
+  for(let d=LAUNCH;d<=day;d++){const laps=lapsOn(d);if(laps.length)runs[d]=laps;if(d<day)best('day/'+d+'/'+RULES,bestOf([load(pastKey(d),null),rankedOn(d)].filter(Boolean)))}
+  for(const from of [tracks.free,...maps.map(m=>tracks[m.id])])best(timeKey(from),readGhost(from)?.ms);
+  return readProgress({...garage,runs,times,paces:all?.rules===RULES?Object.fromEntries(Object.entries(all.of).map(([d,s])=>[d+'/'+RULES,s])):{}},day);
+}
+async function sync(){
+  clearTimeout(syncing);syncing=null;
+  if(!tied||!player?.id)return;
+  if(['starting','lights','driving'].includes(state))return due();
+  const {id}=player;
+  // What is here came from another account, which has it. This one starts with its own.
+  if(synced.owner&&synced.owner!==id)clearOut();
+  syncedAt=Date.now();
+  let said;
+  try{said=(await sendProgress(player,progressHere())).progress}catch(e){
+    // 403: the account was deleted in another browser. Otherwise it is tried again later.
+    if(e.status===403&&player?.id===id){goBy({logins:[]});disown()}
+    else if(!e.status)due();
+    return;
+  }
+  // A lap may have begun, or the player signed out, while the server was thinking.
+  if(player?.id!==id||!tied)return;
+  if(['starting','lights','driving'].includes(state))return due();
+  takeIn(said,id);
+}
+function takeIn(said,owner){
+  const here=progressHere(),all=mergeProgress(readProgress(said,day),here,day),before=garage.ride;
+  Object.assign(synced,{owner,times:all.times});
+  taking=true;
+  try{
+    save(syncedKey,synced);
+    if(JSON.stringify(all)===JSON.stringify(here))return;
+    Object.assign(garage,readGarage(all));save(garageKey,garage);
+    // Of older days the account only has the best lap. Whatever more there is here stays.
+    for(const [d,laps] of Object.entries(all.runs)){const mine=lapsOn(d),both=mergeRuns(mine,laps);if(JSON.stringify(both)!==JSON.stringify(mine))save('apex.v3.'+d,both)}
+    const mine=load(paceKey,null),paces=Object.entries(all.paces).map(([k,s])=>[...k.split('/'),s]).filter(([,rules])=>+rules===RULES).map(([d,,s])=>[d,s]);
+    save(paceKey,{rules:RULES,of:{...Object.fromEntries(paces),...(mine?.rules===RULES?mine.of:null)}});
+  }finally{taking=false}
+  earn();
+  if(garage.ride!==before){park();tellRoom()}
+  if(state==='home'&&game)homeUI();
+}
+// Without an owner, what is here goes along to whichever account signs in next.
+function disown(){synced.owner=null;save(syncedKey,synced)}
+function clearOut(){
+  const old=persistent?Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)):Object.keys(memory);
+  for(const key of old)if(/^apex\.(garage$|v3\.(?!pace$))/.test(key)){delete memory[key];try{localStorage.removeItem(key)}catch{}}
+  Object.assign(garage,readGarage(null));Object.assign(synced,{owner:null,times:{}});runs=[];park();
+}
+// Back from signing in. Everything that goes to the server waits for `arriving`, which never fails. `arrived` is how it went, in words.
+let arrived='',arriving=null;
+async function settleIn(trip){
+  const way=WAYS[trip.provider];
+  if(trip.refused){arrived='You did not sign in with '+way+'.';return}
+  // The key stays as it is, and from now on stands for the account. Someone without a name has no key yet.
+  const before=player??{key:newKey()};
+  try{
+    const {known,...who}=await signIn(before,trip);
+    player={...before,name:who.name};
+    goBy(who);forgetBoards();await sync();
+    arrived=known?'Welcome back, '+who.name+'.':before.name&&before.name!==who.name?'You are signed in. “'+before.name+'” is taken, so you are “'+who.name+'”.':'Your name, times, medals and cars are in your account now.';
+  }catch(e){arrived=e.status?e.message:'The server is out of reach. Try again.'}
+}
+// This browser goes back to being nobody. The laps and cars kept in it stay, until another account signs in.
+// Laps that are on the boards are not this player's any more, so they no longer keep slower ones off.
+function nobody(){
+  for(const from of Object.values(tracks))if(from.board&&taped(from)&&!owed(from))save(tapeKey(from),null);
+  player=null;tied=false;save(playerKey,null);forgetBoards();claimUI();whoUI();fit()}
 // Each board as last seen, {total, best, me}, so a menu opens with what was there before. `glance` looks again, then calls `tell`.
 const glimpse={};
+// They say where the player stands, which is different for someone else.
+function forgetBoards(){for(const id of Object.keys(glimpse))delete glimpse[id];if(state==='home'&&game){spotUI();glance(['race'],()=>{spotUI();medalUI()})}}
 let posting=null;
 const drivers=n=>n+(n===1?' driver':' drivers');
 async function glance(ids,tell){
@@ -1604,8 +1706,26 @@ function welcome(){
   // Another tab may have asked while this one was loading.
   if(player||load('apex.welcomed',false))return;
   save('apex.welcomed',true);
-  show('<h2>What’s your name?</h2><p class="sub">It goes next to your times on the leaderboards. You can change it later.</p><label class="ask"><span>Driver name</span><input type="text" id="nick" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status"></small></label><button class="primary" id="ok"><span>Save</span></button><button class="link" id="skip">Skip for now</button>',()=>{},'side word');
+  show('<h2>What’s your name?</h2><p class="sub">It goes next to your times on the leaderboards. You can change it later.</p><label class="ask"><span>Driver name</span><input type="text" id="nick" maxlength="16" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status"></small></label><button class="primary" id="ok"><span>Save</span></button><button class="link" id="skip">Skip for now</button><button class="link" id="known" hidden>Played before? Sign in</button>',()=>{},'side word');
   bindName($('#ok'),hide);$('#skip').onclick=hide;$('#nick').focus();
+  const known=$('#known');known.onclick=()=>driverPage();
+  if(homeOf(location))whoIs(null).then(({offers})=>{known.hidden=!Object.keys(offers).length}).catch(()=>{});
+}
+// Tells whoever has no account about it. Once, and only on a title screen with nothing open. A browser without times may well be
+// the second one of somebody who has them elsewhere. The first visit asks for a name instead, and has a link to sign in.
+async function offerAccount(){
+  if(player?.logins?.length||!homeOf(location)||load('apex.offered',false))return;
+  let who;
+  try{who=await whoIs(player)}catch{return}
+  const ways=Object.keys(WAYS).filter(w=>who.offers[w]);
+  // Another tab may have asked meanwhile.
+  if(!ways.length||who.logins.length||state!=='home'||modal.open||load('apex.offered',false))return;
+  save('apex.offered',true);
+  show((player?.id?'<h2>Keep your times</h2><p class="sub" id="offer" role="status">Sign in to be '+esc(player.name)+' on all your devices, with the same times, medals and cars. Nobody else can take your name then.</p>':
+    '<h2>Sign in</h2><p class="sub" id="offer" role="status">Have the same name, times, medals and cars on all your devices. If you already signed in on another one, this brings everything here.</p>')+'<div class="signs">'+
+    ways.map(w=>'<button class="secondary" id="with-'+w+'">'+WAYS[w]+'</button>').join('')+'</div><button class="link" id="skip">Not now</button><p class="quiet">You can also do this later, from the helmet at the top.</p>',()=>{},'side word');
+  for(const w of ways)$('#with-'+w).onclick=()=>leaveFor(w,who.offers[w]).catch(()=>{$('#offer').textContent='This browser cannot sign in.'});
+  $('#skip').onclick=hide;
 }
 // For the browsers that leave it to the player to install the game from a menu.
 installer($('#install'),({steps,apart})=>{
@@ -1697,7 +1817,8 @@ function settings(tab='display'){
 }
 $('#options').onclick=()=>settings();
 // The player: their name, and how the last 30 days went.
-$('#driver').onclick=()=>{
+$('#driver').onclick=()=>driverPage();
+function driverPage(said=''){
   let played=0,streak=0,keep=true,total=0;
   for(let i=0;i<30;i++){
     const entries=load('apex.v3.'+(day-i),i?load('apex.v2.'+(day-i),[]):[]);
@@ -1707,20 +1828,65 @@ $('#driver').onclick=()=>{
     else if(i>0)keep=false;
   }
   const nameNote='Shown on leaderboards and in multiplayer.';
+  // The ways to sign in go where a phone shows them without scrolling. Once that is done, the numbers matter more.
+  const has=!!player?.logins?.length,account='<section id="account" hidden></section>';
   show('<h2>Driver</h2>'+(online?'<label class="ask"><span>Driver name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status">'+nameNote+'</small></label>':'')+
-    '<section class="numbers"><h3>Your last 30 days</h3>'+[[streak,streak===1?'day in a row':'days in a row'],[played,played===1?'day raced':'days raced'],[total,total===1?'lap finished':'laps finished']].map(([n,label])=>'<div><b>'+n+'</b>'+label+'</div>').join('')+'</section><p class="quiet end">Your times are saved in this browser only.</p>',()=>{if(online&&nameOf($('#nick').value))takeName()},'side');
+    (has?'':account)+'<section class="numbers"><h3>Your last 30 days</h3>'+[[streak,streak===1?'day in a row':'days in a row'],[played,played===1?'day raced':'days raced'],[total,total===1?'lap finished':'laps finished']].map(([n,label])=>'<div><b>'+n+'</b>'+label+'</div>').join('')+'</section>'+(has?account:'')+'<p class="quiet end">'+(has?'Your times, medals, cars and streaks are in your account. Settings and ghosts are saved in this browser only.':'Your times are saved in this browser only.')+'</p>',()=>{if(online&&nameOf($('#nick').value))takeName()},'side');
   if(!online)return;
   // Enter keeps the name, and so does leaving the box or closing this. The server hears about each new one once.
   let told=player?.name;
   const takeName=()=>{
     if(!setName($('#nick').value)){$('#nickNote').textContent='Names are 2 to 16 letters, digits or spaces.';return}
     $('#nickNote').textContent='Saved.';
-    if(player.name!==told){told=player.name;sendName().then(catchUp).catch(()=>{})}
+    if(player.name===told)return;
+    const asked=told=player.name,box=$('#nick');
+    sendName().then(()=>{
+      if(player&&player.name!==asked&&told===asked){told=player.name;if($('#nick')===box){box.value=told;$('#nickNote').textContent='“'+asked+'” is taken.'}}
+      return catchUp();
+    }).catch(()=>{})
   };
   $('#nick').onkeydown=e=>{if(e.key==='Enter')takeName()};
   $('#nick').onchange=takeName;
   $('#nick').oninput=()=>{$('#nickNote').textContent=nameNote};
-};
+  accountUI(said);
+}
+// On the page of the driver: the ways to sign in, or what comes with being signed in. `said` is how signing in just went.
+// Without a connection, or where nobody can sign in, there is nothing to show.
+async function accountUI(said){
+  const el=$('#account'),there=()=>modal.open&&$('#account')===el,note=text=>{$('#accountNote').textContent=text};
+  if(said){el.hidden=false;el.innerHTML='<p role="status">'+esc(said)+'</p>'}
+  if(!homeOf(location))return;
+  let who;
+  try{who=await whoIs(player)}catch{return}
+  // Another browser of the same account may have changed the name, or deleted the account.
+  if(player?.logins?.length&&!player.renamed&&!$('#nick').matches?.(':focus')){
+    goBy({id:who.id,name:who.name??player.name,logins:who.logins});
+    if(!tied)disown();
+    if(there())$('#nick').value=player.name;
+  }
+  if(!there())return;
+  const has=who.logins,more=Object.keys(WAYS).filter(w=>who.offers[w]&&!has.includes(w));
+  if(!has.length&&!more.length)return;
+  el.hidden=false;
+  el.innerHTML='<h3>'+(has.length?'Signed in with '+has.map(w=>WAYS[w]).join(' and '):'Be the same driver anywhere')+'</h3><p class="quiet" id="accountNote" role="status">'+
+    (said?esc(said):has.length?'Your name is yours alone on the leaderboards.':'Sign in to keep your name, times, medals and cars on all your devices.')+'</p>'+
+    (more.length?'<div class="signs">'+more.map(w=>'<button class="secondary" id="with-'+w+'">'+(has.length?'Add ':'')+WAYS[w]+'</button>').join('')+'</div>':'')+
+    '<div class="signs">'+(has.length?'<button class="link" id="signout">Sign out</button><button class="link" id="forget">Delete account</button>':'')+'<a class="link" href="./privacy.html" target="_blank">Privacy</a></div>';
+  for(const w of more)$('#with-'+w).onclick=()=>leaveFor(w,who.offers[w]).catch(()=>note('This browser cannot sign in.'));
+  if(!has.length)return;
+  $('#signout').onclick=async()=>{
+    // The account gets what is new here first. Without a connection it stays here, for when they sign in again.
+    $('#signout').disabled=true;await sync();
+    if(player)signOut(player).catch(()=>{});
+    nobody();driverPage('You are signed out.');
+  };
+  let sure=false;
+  $('#forget').onclick=async()=>{
+    if(!sure){sure=true;$('#forget').textContent='Yes, delete it';note('This deletes your name and all your leaderboard times, on every device. Medals and cars stay in this browser. It cannot be undone.');return}
+    try{await forget(player)}catch{note('The server is out of reach. Try again.');return}
+    nobody();disown();driverPage('Your account is deleted.');
+  };
+}
 function press(k,button=false){
   if(modal.open)return;
   const fresh=!keys.has(k);keys.add(k);
@@ -1827,7 +1993,9 @@ document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 // A race in a room goes on without whoever looks away.
 const alone=()=>mode!=='room'&&(state==='driving'||state==='lights');
 addEventListener('blur',()=>{keys.clear();pull=null;if(alone())pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&alone())pause();if(document.hidden&&reel)hold(true);if(!document.hidden)party?.wake()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&alone())pause();if(document.hidden&&reel)hold(true);if(!document.hidden)party?.wake();
+  // Someone may go on with another device now, or come back from one.
+  if(document.hidden?syncing:tied&&state==='home'&&Date.now()-syncedAt>60000)sync()});
 addEventListener('storage',e=>{if(state==='home'&&e.key===storageKey)homeUI()});
 addEventListener('pagehide',()=>keep(null,false));
 // Controllers, by their number, with the buttons that are held on each. A stick counts as a button once it is pushed a little.
@@ -1991,11 +2159,14 @@ function setPace(target){
     if(next)setPace(next);else pacing=false;
   })();
 }
+const trip=online?arrival():null;
+if(trip)arriving=settleIn(trip).finally(()=>arriving=null);
+const landed=arriving;
 world($('#scene'),daily).then(value=>{
   game=value;lookSharp();homeUI();$('#loader').hidden=true;requestAnimationFrame(render);setPace(tracks.race);
   // Only now, so that the copy for offline play does not hold up the game itself.
   keepOffline();
-  if(online)catchUp().then(()=>glance(['race'],()=>{spotUI();medalUI()}));
+  if(online)catchUp().then(async()=>{await arriving;if(!landed)await sync()}).then(()=>glance(['race'],()=>{spotUI();medalUI()}));
   // A window opened while the track was loading goes first.
   // So does an invitation to a room. Reloading the page in a room goes straight back in.
   const code=online&&codeOf(targetParams.get('room')),kept=online&&player&&seat.get()?.code;
@@ -2004,4 +2175,7 @@ world($('#scene'),daily).then(value=>{
     const close=onClose;
     if(modal.open)onClose=()=>{close();first()};else first();
   }
+  // Nothing that is open makes way for how signing in went.
+  landed?.then(()=>{if(state==='home'&&!modal.open)driverPage(arrived);else toast(arrived)});
+  if(online&&!first&&!landed)offerAccount();
 }).catch(err=>{console.error(err);$('#loader').hidden=true;$('#start span').textContent='3D unavailable';$('#target').hidden=false;$('#target').textContent='Open in a browser with WebGL 2 enabled.'});

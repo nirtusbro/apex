@@ -379,6 +379,7 @@ td.who{overflow:hidden;text-overflow:ellipsis}.who :is(.disc,.swatch){margin-rig
 .list>button:not(.fold){width:100%;justify-content:space-between;min-height:3.65rem;border-bottom:1px solid var(--rule);font-weight:600;font-size:1.0625rem;text-align:left}.list>button:not(.fold):hover{border-color:#fff}.list>button svg{width:.95rem;height:.95rem}
 .numbers{display:flex;flex-wrap:wrap;gap:1.1rem 2.9rem;margin-top:1.75rem;padding-top:1.5rem;border-top:1px solid var(--rule)}.numbers h3{width:100%}
 .numbers div{color:var(--mute);font-size:.9375rem}.numbers b{display:block;margin-bottom:.35rem;font:700 3.25rem/1 var(--digits);letter-spacing:-.035em;color:#fff}.end{margin-top:auto;padding-top:1.5rem}
+.signs{display:flex;flex-wrap:wrap;gap:.3rem 1.4rem}.signs .secondary{flex:1}.signs a{display:inline-flex;align-items:center;color:inherit;text-decoration:none}#account{margin-top:1.75rem;padding-top:1.5rem;border-top:1px solid var(--rule)}#account p{padding:.4rem 0 .9rem}.signs+.signs{margin-top:.6rem}
 .word{--x:47.5rem}.word #content{justify-content:center;gap:1rem;padding-block:2rem}.word h2{font-size:3.4rem;margin:0}.word .primary{margin-top:.6rem;min-height:4.25rem}.word .link{align-self:center}
 .steps{margin:0;padding-left:1.3em;font-weight:600;font-size:1.1875rem;line-height:1.7}
 .dare{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin-top:.8rem}.dare div{display:flex;flex-direction:column;gap:.35rem}.dare div:last-child{text-align:right;gap:.1rem}.dare span{font-size:.9375rem;color:var(--mute)}

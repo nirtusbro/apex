@@ -5,6 +5,11 @@
 //   GET  /v1/boards?map=id:seed&map=…&rules=&me=   the record on each of several maps, and where `me` stands
 //   POST /v1/laps      {map, seed, rules, key, name, ms, log}   post a lap, get the board back
 //   POST /v1/players   {key, name}                              change a name
+//   POST /v1/me        {key}                                    who that is, and what one can sign in with here
+//   POST /v1/signin    {key, name, provider, code, verifier, back}   sign in with Google or Discord. See accounts.js
+//   POST /v1/progress  {key, progress}                          put the medals and cars of a browser together with those of the account
+//   POST /v1/signout   {key}                                    the browser goes back to being nobody
+//   POST /v1/forget    {key}                                    delete a player, with all their laps
 //   GET  /v1/rooms     the multiplayer rooms with someone in them
 //   POST /v1/rooms     the settings of a multiplayer room        make a room, get its {code} back
 //   GET  /v1/rooms/:code   a WebSocket to that room, which is a Durable Object. See room.js
@@ -15,9 +20,11 @@
 import {mapById} from '../../dist/js/maps.js';
 import {generate, dayKey} from '../../dist/js/course.js';
 import {RULES, check, replay} from '../../dist/js/replay.js';
-import {nameOf, GAME_URL} from '../../dist/js/online.js';
+import {GAME_URL} from '../../dist/js/online.js';
 import {newCode, codeOf} from '../../dist/js/lobby.js';
 import {LISTED} from './room.js';
+import {Refusal, refuse} from './refuse.js';
+import {playerOf, enrol, rename, profile, offers, signIn, signOut, forget, keepProgress} from './accounts.js';
 export {Room} from './room.js';
 import {readChallenge, challengeLink} from '../../dist/js/challenge.js';
 
@@ -30,8 +37,6 @@ const open = seed => { const now = Date.now(), day = dayKey(now); return seed ==
 // The game is a static page that anyone may host, and nothing here uses cookies, so every origin is welcome.
 const CORS = {'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400'};
 const json = (data, status = 200) => new Response(JSON.stringify(data), {status, headers: {...CORS, 'content-type': 'application/json', 'cache-control': 'no-store'}});
-class Refusal extends Error { constructor(status, message) { super(message); this.status = status; } }
-const refuse = (status, message) => { throw new Refusal(status, message); };
 
 // Tracks are laid out the first time someone posts a lap on them, then kept for as long as this instance lives.
 // Of the daily tracks only the latest is kept.
@@ -47,7 +52,7 @@ function boardOf(map, seed, rules) {
   if (typeof map !== 'string' || !/^[a-z]{1,24}$/.test(map) || !Number.isSafeInteger(seed) || !Number.isSafeInteger(rules)) refuse(400, 'No such board');
   return map + '/' + seed + '/' + rules;
 }
-// Players are known by a hash of their key, so the database never holds anything that could post as them.
+// Browsers are known by a hash of their key, so the database never holds anything that could post as them.
 async function idOf(key) {
   if (typeof key !== 'string' || !/^[\w-]{16,64}$/.test(key)) refuse(400, 'No key');
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
@@ -66,8 +71,6 @@ async function posted(request, env) {
   if (!body || typeof body !== 'object') refuse(400, 'Not JSON');
   return body;
 }
-const enrol = (db, id, name) => db.prepare('INSERT INTO players (id, name, joined) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name')
-  .bind(id, name ?? refuse(400, 'Names are 2 to 16 letters, digits or spaces'), Date.now()).run();
 
 // Laps set earlier come first among equal times.
 // How many laps there are, and how many are faster, comes from `tallies`, which counts them by the half second. Only the laps in the same half second
@@ -97,8 +100,7 @@ async function postLap(request, env) {
   if (ofDay(map) && !open(seed)) refuse(410, 'That day is over.');
   const driven = env.VERIFY !== 'off', course = driven ? courseOf(map, seed) : null;
   if (driven && course?.day !== seed) outdated();
-  const db = env.DB, id = await idOf(key);
-  await enrol(db, id, nameOf(name));
+  const db = env.DB, id = await playerOf(db, await idOf(key)), called = await enrol(db, id, name);
   // A ranked lap is also a lap of the day, so it counts on both of the day's boards.
   const boards = map === RANKED ? [board, boardOf(FREE, seed, rules)] : [board];
   const olds = (await db.batch(boards.map(b => db.prepare('SELECT ms FROM laps WHERE board = ? AND player = ?').bind(b, id)))).map(found => found.results[0]?.ms ?? Infinity);
@@ -117,7 +119,7 @@ async function postLap(request, env) {
       .bind(b, id, time, cones, driven ? 1 : 0, tape, at)));
     improved = time < olds[0];
   }
-  return json({id, improved, ...await standing(db, board, id)});
+  return json({id, name: called, improved, ...await standing(db, board, id)});
 }
 
 // The tape of a lap is nearly all the room it takes, and only matters while someone may want to look into the lap. So a week after a day is over,
@@ -183,10 +185,17 @@ async function route(request, env) {
   if (get && room) return enterRoom(request, env, room);
   if (post && pathname === '/v1/laps') return postLap(request, env);
   if (post && pathname === '/v1/players') {
-    const {key, name} = await posted(request, env), id = await idOf(key);
-    await enrol(env.DB, id, nameOf(name));
-    return json({id, name: nameOf(name)});
+    const {key, name} = await posted(request, env);
+    return json(await rename(env.DB, await playerOf(env.DB, await idOf(key)), name));
   }
+  if (post && pathname === '/v1/me') {
+    const {key} = await posted(request, env), known = key === undefined ? {id: null, name: null, logins: []} : await profile(env.DB, await playerOf(env.DB, await idOf(key)));
+    return json({...known, offers: offers(env)});
+  }
+  if (post && pathname === '/v1/signin') { const body = await posted(request, env); return json(await signIn(env.DB, env, await idOf(body.key), body)); }
+  if (post && pathname === '/v1/progress') { const {key, progress} = await posted(request, env); return json(await keepProgress(env.DB, await playerOf(env.DB, await idOf(key)), progress)); }
+  if (post && pathname === '/v1/signout') { await signOut(env.DB, await idOf((await posted(request, env)).key)); return json({}); }
+  if (post && pathname === '/v1/forget') { await forget(env.DB, await playerOf(env.DB, await idOf((await posted(request, env)).key))); return json({}); }
   refuse(404, 'Nothing here');
 }
 
