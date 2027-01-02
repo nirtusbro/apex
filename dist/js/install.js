@@ -1,5 +1,5 @@
 // The game as an app: the button on the title screen that installs it, and the service worker that lets it start without a connection.
-// main.js imports this file before anything else. Browsers make their offer once, and move.js can hold up the rest of the game for seconds.
+// main.js imports this file before anything else, because browsers make their offer only once.
 let offer = null, done = false, changed = () => {};
 globalThis.addEventListener?.('beforeinstallprompt', e => { e.preventDefault(); offer = e; changed(); });
 globalThis.addEventListener?.('appinstalled', () => { offer = null; done = true; changed(); });

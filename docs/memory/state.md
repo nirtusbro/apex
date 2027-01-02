@@ -17,7 +17,7 @@
 ## Open issues
 
 - **Daily pictures** — Rebuilt and tested on Windows on 2027-01-02, with the changes above. Before release, look at a daily JPEG with custom parts and a fixed map. See README, Challenge links.
-- **Google brand check** — The console says the app requires verification. That only decides whether Google shows the name of the game. Anyone can sign in, because the game asks for no sensitive scopes. The first try failed on the home page, the privacy page and the domain. The title screen now links to `privacy.html`, the page says what becomes of Google's data, and `index.html` has a plain description for readers without JavaScript. Next: the owner verifies the domain in Search Console with a TXT record at GoDaddy, waits 24 hours and asks Google again.
+- **Google brand check** — The console says the app requires verification. That only decides whether Google shows the name of the game. Anyone can sign in, because the game asks for no sensitive scopes. The first try failed on the home page, the privacy page and the domain. The title screen now links to `privacy.html`, the page says what becomes of Google's data, and `index.html` has a plain description for readers without JavaScript. The owner verified the domain, and of the second try only "home page unresponsive" was left. The likely cause was the trip to the old address on every first visit, which is gone now. Next: the owner asks Google again. If it still fails, this was not the cause.
 - **Offline HTML** — `Apex-Drifters.html` dates from 2026-12-29. Regenerate before distributing it (README, Development).
 - **Server** — Replay verification is off in the repo. Cross-browser timing beyond Chrome and the free room message quota remain unconfirmed (README, Leaderboards and Rooms).
 
@@ -30,4 +30,4 @@
 ## Planned, when authorised
 
 - Before merging to `main`, confirm which Cloudflare versions are live. Deploy missing changes in order, `server/` for room cars then `links/` for previews. A Pages push does neither. Older services may show fallback cars.
-- Retire `dist/previews/challenge-*.jpg` only after confirming the live Worker redirects legacy `/c/` links. After 30 June 2027 retire the saved-lap migration (README, The move to apexdrifters.io).
+- Retire `dist/previews/challenge-*.jpg` only after confirming the live Worker redirects legacy `/c/` links.

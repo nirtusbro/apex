@@ -133,9 +133,7 @@ The clock and the five minutes are browser-local. This is a casual challenge. Cl
 
 ## The move to apexdrifters.io
 
-The game was at `nirtusbro.github.io/apex/` first. Browsers keep saved laps and the player's key under the address of a site, so at the new one everyone was a stranger. On the first visit `dist/js/move.js` goes by `move/index.html`, a page still on the old address, which hands over what the game stored there. Whoever had already begun again gets their first player back, with the better lap on each track. The laps their second player posted stay on the leaderboards until someone removes them from the database.
-
-That page has to be at `https://nirtusbro.github.io/apex-move/`: a public repository `apex-move` with `move/index.html` as its `index.html`, published by GitHub Pages from its main branch, without a custom domain. While it is not there the game starts as usual, and looks again on the next visit. This only works in the browser someone played in, and Safari may clear what a site stored after a week without a visit to it. The trips end on 30 June 2027. After that the page, `move.js` and its import in `main.js` can go.
+The game was at `nirtusbro.github.io/apex/` until 29 December 2026. Browsers keep saved laps and the player's key under the address of a site, so the first visit to the new one went by a page on the old address, which handed them over. That ended on 2 January 2027, when nearly everyone had come across. To bring it back for someone, see `dist/js/move.js` in Git before then. It needs `move/index.html`, which is still published at `https://nirtusbro.github.io/apex-move/`.
 
 ## Leaderboards
 
