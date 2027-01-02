@@ -7,6 +7,7 @@
 //   POST /v1/players   {key, name}                              change a name
 //   POST /v1/me        {key}                                    who that is, and what one can sign in with here
 //   POST /v1/signin    {key, name, provider, code, verifier, back}   sign in with Google or Discord. See accounts.js
+//   POST /v1/progress  {key, progress}                          put the medals and cars of a browser together with those of the account
 //   POST /v1/signout   {key}                                    the browser goes back to being nobody
 //   POST /v1/forget    {key}                                    delete a player, with all their laps
 //   GET  /v1/rooms     the multiplayer rooms with someone in them
@@ -23,7 +24,7 @@ import {GAME_URL} from '../../dist/js/online.js';
 import {newCode, codeOf} from '../../dist/js/lobby.js';
 import {LISTED} from './room.js';
 import {Refusal, refuse} from './refuse.js';
-import {playerOf, enrol, rename, profile, offers, signIn, signOut, forget} from './accounts.js';
+import {playerOf, enrol, rename, profile, offers, signIn, signOut, forget, keepProgress} from './accounts.js';
 export {Room} from './room.js';
 import {readChallenge, challengeLink} from '../../dist/js/challenge.js';
 
@@ -192,6 +193,7 @@ async function route(request, env) {
     return json({...known, offers: offers(env)});
   }
   if (post && pathname === '/v1/signin') { const body = await posted(request, env); return json(await signIn(env.DB, env, await idOf(body.key), body)); }
+  if (post && pathname === '/v1/progress') { const {key, progress} = await posted(request, env); return json(await keepProgress(env.DB, await playerOf(env.DB, await idOf(key)), progress)); }
   if (post && pathname === '/v1/signout') { await signOut(env.DB, await idOf((await posted(request, env)).key)); return json({}); }
   if (post && pathname === '/v1/forget') { await forget(env.DB, await playerOf(env.DB, await idOf((await posted(request, env)).key))); return json({}); }
   refuse(404, 'Nothing here');

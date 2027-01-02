@@ -252,11 +252,28 @@ Date.now = real;
     assert.equal((await enter('1', provider, code, 'Someone', more)).status, status, provider + ' ' + code);
   assert.equal(count('logins'), before);
 
+  // Medals, cars and laps of two browsers come together, whichever goes first, and sending them again changes nothing. Only accounts have them.
+  const {LAUNCH, dayKey} = await import('../dist/js/course.js'), {readProgress, mergeProgress, nothingYet} = await import('../dist/js/progress.js'), now = dayKey(), give = (k, progress) => ask('/v1/progress', {key: key(k), progress});
+  const run = (id, ms, t, cones = '') => ({id, ms, t, cones});
+  const pc = {won: {medals: 5, golds: ['attic'], apex: 1}, seen: ['wheels-wood'], at: 1000, ride: 'beetle.own.own.own.own.own', looks: {beetle: 'beetle.own.own.own.own.own', comet: 'comet.red.own.own.own.own'}, runs: {[now]: [run('1-a', 30000, 30), run('2-b', null, 4)]}, times: {'attic/-101/1': 40000, ['day/' + now + '/1']: 29000}, paces: {[now + '/1']: 25.5}};
+  const phone = {won: {medals: 3, golds: ['kitchen'], apex: 0}, seen: ['hat-top'], at: 2000, ride: 'hotrod.own.own.own.own.own', looks: {hotrod: 'hotrod.own.own.own.own.own', comet: 'comet.blue.own.own.own.own'}, runs: {[now]: [run('2-b', 28000, 28), run('3-c', 31000, 31)]}, times: {'attic/-101/1': 39000}, paces: {}};
+  await give('a', pc); r = (await give('b', phone)).progress;
+  assert.deepEqual(r.won, {medals: 5, golds: ['attic', 'kitchen'], apex: 1}); assert.deepEqual(r.seen, ['hat-top', 'wheels-wood']); assert.equal(r.ride, phone.ride); assert.deepEqual(r.looks, {beetle: pc.looks.beetle, comet: phone.looks.comet, hotrod: phone.looks.hotrod});
+  assert.deepEqual(r.runs[now], [run('1-a', 30000, 30), run('2-b', 28000, 28), run('3-c', 31000, 31)], 'each lap once, as far as it got'); assert.equal(r.times['attic/-101/1'], 39000); assert.equal(r.paces[now + '/1'], 25.5);
+  assert.deepEqual((await give('a', pc)).progress, r); assert.deepEqual((await give('b', r)).progress, r); assert.deepEqual((await give('a', {})).progress, r); assert.equal(count('progress'), 1);
+  const [x, y] = [pc, phone].map(p => readProgress(p, now)); assert.deepEqual(mergeProgress(x, y, now), mergeProgress(y, x, now)); assert.deepEqual(mergeProgress(nothingYet(), x, now), x);
+  // A clock that is ahead does not win for ever. What makes no sense is left out.
+  assert.ok((await give('b', {...phone, at: Date.now() * 2})).progress.at <= Date.now());
+  assert.deepEqual((await give('d', {won: 'all', seen: [7, {}], at: -1, ride: '<b>', looks: {comet: 5, '../x': 'comet'}, runs: {[now]: [null, {id: 5, ms: 1}, {id: 'x', ms: 'fast'}], [now + 9]: [run('9', 1, 1)], [LAUNCH - 1]: [run('9', 1, 1)]}, times: {attic: 5, 'attic/1/1': -5}, paces: {x: 1}})).progress, nothingYet());
+  // Of a day long ago only the best lap is kept.
+  assert.deepEqual(readProgress({runs: {[LAUNCH]: [run('1', 30000, 30), run('2', 29000, 29), run('3', null, 9)]}}, LAUNCH + 30).runs[LAUNCH], [run('2', 29000, 29)]);
+  assert.equal((await give('c', pc)).status, 403); assert.equal((await give('9', pc)).status, 403);
+
   // Signing out leaves the account, and the key that was used is a stranger's.
   await ask('/v1/signout', {key: key('b')}); assert.deepEqual((await me('b')).logins, []); assert.equal((await me('a')).id, a);
   // Deleting leaves nothing of the player, whichever browser asks. The others stay.
   const others = count('players'); await ask('/v1/forget', {key: key('e')}); assert.equal(count('players'), others - 1); sound();
-  for (const [table, column] of [['laps', 'player'], ['names', 'player'], ['logins', 'player'], ['devices', 'player'], ['players', 'id']]) assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ' + table + ' WHERE ' + column + ' = ?').get(a).n, 0, table);
+  for (const [table, column] of [['laps', 'player'], ['names', 'player'], ['logins', 'player'], ['devices', 'player'], ['progress', 'player'], ['players', 'id']]) assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ' + table + ' WHERE ' + column + ' = ?').get(a).n, 0, table);
   r = await me('a'); assert.deepEqual([r.name, r.logins], [null, []]);
   assert.ok(outside.every(u => /^https:\/\/(oauth2\.googleapis|discord)\.com\//.test(u)));
   globalThis.fetch = real;

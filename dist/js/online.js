@@ -12,8 +12,10 @@ const API = ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.ho
 export const online = !!API;
 
 async function call(path, body) {
+  const text = body && JSON.stringify(body);
+  // Progress also goes as the page is closed, and arrives all the same if it is small enough.
   const reply = await fetch(API + path, {signal: AbortSignal.timeout(10000),
-    ...body && {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}});
+    ...body && {method: 'POST', headers: {'content-type': 'application/json'}, body: text, keepalive: path === '/v1/progress' && text.length < 20000}});
   const data = await reply.json();
   // 409: this copy of the game and the server disagree about the track or the rules. 410: the lap is for a day that is over. 422: the lap was refused.
   if (!reply.ok) throw Object.assign(Error(data.error), {status: reply.status});
@@ -32,6 +34,8 @@ export const rename = ({key, name}) => call('/v1/players', {key, name});
 // Accounts: see account.js. `whoIs` gives {id, name, logins, offers}: what the player signed in with, and what the server can sign in with.
 export const whoIs = player => call('/v1/me', {key: player?.key});
 export const signIn = ({key, name}, {provider, code, verifier, back}) => call('/v1/signin', {key, name, provider, code, verifier, back});
+// Sends what this browser has: see progress.js. The answer has the `progress` of the account with that in it.
+export const sendProgress = ({key}, progress) => call('/v1/progress', {key, progress});
 export const signOut = ({key}) => call('/v1/signout', {key});
 export const forget = ({key}) => call('/v1/forget', {key});
 

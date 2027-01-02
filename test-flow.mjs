@@ -10,6 +10,7 @@ import * as binds from './dist/js/keys.js';
 import * as garage from './dist/js/garage.js';
 import {mapPack} from './dist/js/maps.js';
 import * as replay from './dist/js/replay.js';
+import * as progress from './dist/js/progress.js';
 import {database} from './server/d1.mjs';
 import {rooms} from './server/rooms.mjs';
 // The game finds the leaderboard server the way a copy on localhost does, so say where this is before online.js loads.
@@ -36,7 +37,7 @@ async function launch(more = {}) {
   const document = {querySelector: s => dom[s] ??= element(), body: element(), createElement: element, querySelectorAll: () => [], addEventListener: (k, f) => heard[k] = f};
   const game = {draw(o) { drawn?.push({x: o.run.x, z: o.run.z, speed: o.run.speed}); this.fov = o.fov; this.racing = o.racing; this.shaky = o.shaky; }, event() {}, reset() {}, show(c) { this.course = c; }, detail(sharp) { this.sharp = sharp; }, project: () => [0, 0]};
   let frame, t = 0;
-  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...binds, ...garage, ...replay, ...online, ...account, arrival: () => null, ...challenge, ...lobby, ...race, Party, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
+  const context = vm.createContext({...course, ...physics, ...bot, search, mapPack, ...settings, ...binds, ...garage, ...replay, ...online, ...account, ...progress, arrival: () => null, ...challenge, ...lobby, ...race, Party, console, document, window: {}, innerWidth: 1280, innerHeight: 730, matchMedia: () => ({matches: false}),
     navigator: {share() { throw Error('Sharing must not open the share sheet'); }, clipboard: {writeText: s => clipboard = s}}, location: {origin: 'https://example.com', hostname: 'example.com', pathname: '/', protocol: 'https:', hash: '#day=20815&beat=40000'},
     localStorage: {get length() { return saved.size; }, key: i => [...saved.keys()][i], removeItem: k => saved.delete(k), getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)}, performance: {now: () => t},
     URLSearchParams, installer: (button, explain) => dom.explain = explain, filler: () => null, keepOffline() {}, addEventListener: (k, f) => events[k] = f, setInterval() {}, setTimeout: f => timers.push(f), clearTimeout() {}, requestAnimationFrame: fn => frame = fn,
@@ -480,6 +481,27 @@ assert.equal(a.dom['#today'].hidden, true, 'no leaderboard to open');
   // Somewhere else, the same person is the same driver. Whoever was there before makes way.
   const one = saved, id = player().id; saved = new Map([['apex.player', JSON.stringify({key: 'c'.repeat(32), name: 'Stranger'})]]);
   a = await visit('100'); await until(() => /Welcome back, Tess T/.test(section()), 'the same driver again'); assert.equal(player().id, id); assert.equal(player().name, 'Tess T'); assert.ok(a.dom['#content'].innerHTML.includes('value="Tess T"'));
+  // Medals, cars and laps go along. What is here first is a stranger's until they sign in, and then it is the account's.
+  const day = a.get('day'), lapsOf = () => a.get('load(storageKey,[]).map(r=>r.id).join()'), at = (s, id) => s.set('apex.v3.' + day, JSON.stringify([{id, ms: 30000 + id.length, t: 30, cones: ''}]));
+  {
+    const phone = saved, tell = async () => { await a.get('sync()'); await rest(); };
+    a.get("garage.won={medals:6,golds:['attic'],apex:0};wear('petit.pink.own.own.own.own')"); at(phone, '2-phone'); await tell();
+    at(one, '1-pc'); one.set('apex.v3.practice', JSON.stringify({day: a.get('tracks.attic.course.day'), ms: 41000, cones: '', frames: [], splits: []}));
+    saved = one; a = await visit(); await until(() => a.get('garage.ride') === 'petit.pink.own.own.own.own', 'the car of the other browser'); assert.equal(a.get('garage.won.medals>=6&&garage.won.golds.includes("attic")'), true); assert.equal(lapsOf(), '1-pc,2-phone'); assert.ok(a.get('leftOf(load(storageKey,[]))') === 240, 'the five minutes are shared');
+    await tell(); const settled = JSON.stringify([...one].sort()); await tell(); assert.equal(JSON.stringify([...one].sort()), settled, 'and then nothing changes any more');
+    saved = phone; a = await visit(); await until(() => lapsOf() === '1-pc,2-phone', 'and back'); assert.equal(a.get('bestOn(tracks.attic)'), 41000); assert.equal(a.get('readGhost(tracks.attic)'), null, 'the time without a ghost');
+    // Nothing is sent or taken in during a race, and it waits its turn. A browser without an account sends nothing.
+    now += 1000; a.get("state='driving';wear('comet.own.own.own.own.own')"); await tell(); assert.ok(a.get('syncing')); a.get("state='home'"); await tell(); assert.match(mine.raw.prepare('SELECT data FROM progress').get().data, /"ride":"comet\.own/);
+    now -= 1000; a.get('tied=false;clearTimeout(syncing);syncing=null;save(garageKey,garage)'); assert.equal(a.get('syncing'), null); a.get('tied=true');
+  }
+  // Someone else who signs in on the same browser starts with what is theirs. The laps of the one before stay with that account.
+  {
+    const held = saved; saved = new Map(held); a = await visit(); a.dom['#driver'].onclick(); await until(() => /signout/.test(section()), 'the way out'); await a.dom['#signout'].onclick(); assert.equal(a.get('player'), null); assert.equal(lapsOf(), '1-pc,2-phone');
+    a = await visit('200'); await until(() => /Signed in with Google/.test(section()), 'someone else'); assert.equal(lapsOf(), ''); assert.equal(a.get('garage.won.medals'), 0); assert.equal(mine.raw.prepare('SELECT COUNT(*) AS n FROM progress').get().n, 2);
+    await a.dom['#forget'].onclick(); await a.dom['#forget'].onclick(); saved = held;
+    // That signed out the key of this browser as well, so it signs in again, and finds everything there.
+    a = await visit('100'); await until(() => /Welcome back, Tess T/.test(section()), 'back again'); assert.equal(lapsOf(), '1-pc,2-phone');
+  }
   // A new name on one turns up on the other.
   name('Tessa'); await until(() => names().includes('Tessa'), 'the account has a new name'); const two = saved; saved = one; a = await visit(); a.dom['#driver'].onclick(); await until(() => player().name === 'Tessa', 'the other browser hears of it');
   // A stranger cannot have it, and is told.
@@ -488,7 +510,7 @@ assert.equal(a.dom['#today'].hidden, true, 'no leaderboard to open');
   a = await launch({location: home, arrival: () => ({provider: 'google', refused: true})}); await until(() => /did not sign in with Google/.test(section()), 'a change of mind');
   down = true; a = await visit('7'); await until(() => /out of reach/.test(section()), 'no server'); down = false; assert.match(player().name, /^tessa \d{3}$/);
   // Signing out forgets the key here. Deleting asks twice, and is for every browser.
-  saved = two; a = await visit(); a.dom['#driver'].onclick(); await until(() => /signout/.test(section()), 'the way out'); a.dom['#signout'].onclick(); assert.equal(a.get('player'), null); await until(() => /signed out/.test(section()) && /with-google/.test(section()), 'signed out'); assert.ok(names().includes('Tessa'));
+  saved = two; a = await visit(); a.dom['#driver'].onclick(); await until(() => /signout/.test(section()), 'the way out'); await a.dom['#signout'].onclick(); assert.equal(a.get('player'), null); await until(() => /signed out/.test(section()) && /with-google/.test(section()), 'signed out'); assert.ok(names().includes('Tessa'));
   saved = one; a = await visit(); a.dom['#driver'].onclick(); await until(() => /id="forget"/.test(section()), 'the way to delete'); await a.dom['#forget'].onclick(); assert.ok(names().includes('Tessa')); await a.dom['#forget'].onclick(); assert.equal(a.get('player'), null); assert.ok(!names().includes('Tessa'));
   ({saved, fetch: globalThis.fetch} = held); api.DB = held.db; delete api.GOOGLE_ID; delete api.GOOGLE_SECRET;
 }

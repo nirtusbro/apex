@@ -29,6 +29,7 @@ Choices that stand, with the reason. When one is replaced, rewrite it. "Owner" m
 
 ## Technical
 
+- **Progress of two devices is put together, never chosen between** (owner agreed, 2027-01-02). Medals, unlocks and laps add up, and for the car the last change counts. Settings stay with the device. That another account starts clean on a shared browser is an agent's choice.
 - **Taken names never refuse a lap** (agent, 2027-01-02). The guest gets a number behind the name instead, because games from before accounts would read a refusal as something else. Names go to whoever signs in with them first.
 - **Signing in comes back to the game's own page,** not to the Worker (agent, 2027-01-02). It needs no cookies, and players see apexdrifters.io at Google.
 - **The service worker goes to the network first** (agent, 2027-01-02). The copy is only for playing offline, because an old game would disagree with the leaderboards about `RULES`.

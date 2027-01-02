@@ -2,6 +2,8 @@
 // The game goes to Google or Discord and comes back with a code that is good once. This server trades it for the number they have for the person.
 // See account.js for the half in the browser.
 import {nameOf} from '../../dist/js/online.js';
+import {dayKey} from '../../dist/js/course.js';
+import {readProgress, mergeProgress, nothingYet} from '../../dist/js/progress.js';
 import {refuse} from './refuse.js';
 
 const form = (env, name, {code, verifier, back}) => ({method: 'POST', signal: AbortSignal.timeout(8000), body: new URLSearchParams({grant_type: 'authorization_code', code, redirect_uri: back,
@@ -107,8 +109,20 @@ export async function signIn(db, env, device, {provider, code, verifier, back, n
   }
   return {...await profile(db, found ?? me), known: !!found};
 }
+// Puts what a browser has together with what the account has, and gives back the result. Two browsers at the same moment can miss each other here.
+// The next time either of them sends what it has, that is made up for.
+export async function keepProgress(db, id, data) {
+  const now = Date.now(), today = dayKey(now), [account, kept] = await db.batch([db.prepare('SELECT player FROM names WHERE player = ?').bind(id), db.prepare('SELECT data FROM progress WHERE player = ?').bind(id)]);
+  if (!account.results.length) refuse(403, 'Sign in first');
+  const sent = readProgress(data, today), old = kept.results[0]?.data;
+  // A clock that is ahead must not have the last word for ever.
+  sent.at = Math.min(sent.at, now);
+  const progress = mergeProgress(old ? readProgress(JSON.parse(old), today) : nothingYet(), sent, today), text = JSON.stringify(progress);
+  if (text !== old) await db.prepare('INSERT INTO progress (player, data, at) VALUES (?, ?, ?) ON CONFLICT (player) DO UPDATE SET data = excluded.data, at = excluded.at').bind(id, text, now).run();
+  return {progress};
+}
 // The browser forgets its key, so this only clears up after it.
 export const signOut = (db, device) => db.prepare('DELETE FROM devices WHERE id = ?').bind(device).run();
 // Everything there is about a player, their laps included.
-export const forget = (db, id) => db.batch([['laps', 'player'], ['names', 'player'], ['logins', 'player'], ['devices', 'player'], ['players', 'id']]
+export const forget = (db, id) => db.batch([['laps', 'player'], ['names', 'player'], ['logins', 'player'], ['devices', 'player'], ['progress', 'player'], ['players', 'id']]
   .map(([table, column]) => db.prepare('DELETE FROM ' + table + ' WHERE ' + column + ' = ?').bind(id)));
