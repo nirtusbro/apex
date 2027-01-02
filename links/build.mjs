@@ -12,7 +12,7 @@ import {cut, pack, sheet, firstRow, AREA, BLOCK, HALF, LINES, WIDTH, HEIGHT} fro
 
 const here = import.meta.dirname, dist = path.join(here, '../dist'), out = path.join(here, 'public/cards'), stampFile = path.join(out, 'stamp.txt');
 const inputs = [...['card.html', 'build.mjs', 'src/card.js', 'src/jpeg.js'].map(f => path.join(here, f)), path.join(dist, 'index.html'),
-  ...['cars', 'course', 'garage', 'maps', 'physics', 'props', 'rooms', 'settings', 'shapes', 'toys', 'Vehicle', 'world'].map(f => path.join(dist, 'js', f + '.js'))];
+  ...['bodywork', 'cars', 'classics', 'course', 'garage', 'maps', 'physics', 'props', 'rooms', 'settings', 'shapes', 'toys', 'Vehicle', 'world'].map(f => path.join(dist, 'js', f + '.js'))];
 const hash = createHash('sha256'); for (const f of inputs) hash.update(readFileSync(f, 'utf8').replaceAll('\r\n', '\n'));
 const art = path.join(here, 'art');
 hash.update(readFileSync(path.join(here, 'src/daily.js')));

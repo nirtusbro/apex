@@ -44,7 +44,8 @@ export function rooms(env) {
       client.hear = data => client.onmessage?.({data}); client.closed = (code, reason) => client.onclose?.({code, reason});
       // One thing at a time, like the real one.
       const turn = work => it.ready = it.ready.then(work).catch(e => { console.error(e); process.exitCode = 1; });
-      server.hear = data => turn(() => it.room.webSocketMessage(server, data)); server.closed = (code, reason) => { it.sockets.delete(server); turn(() => it.room.webSocketClose(server, code, reason, true)); };
+      // A ping is answered without the room, as setWebSocketAutoResponse does.
+      server.hear = data => data === 'ping' ? server.send('pong') : turn(() => it.room.webSocketMessage(server, data)); server.closed = (code, reason) => { it.sockets.delete(server); turn(() => it.room.webSocketClose(server, code, reason, true)); };
       it.sockets.add(server);
       queueMicrotask(() => { client.readyState = server.readyState = 1; client.onopen?.(); });
       return client;

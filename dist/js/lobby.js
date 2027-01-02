@@ -8,7 +8,7 @@ export const DRIVERS = {min: 2, max: 6, usual: 4}, LAPS = {min: 1, max: 5, usual
 export const RATE = 15;                      // positions a driver sends each second
 export const POINTS = [10, 8, 6, 5, 4, 3];   // for each place. Not finishing is worth nothing
 // The game and the server have to speak the same language. Raise the last number when the messages or race.js change.
-export const TONGUE = RULES * 1000 + 1;
+export const TONGUE = RULES * 1000 + 2;
 
 // Nobody holds up a race by standing still, crawling or going the wrong way: every car has to get `far` further round within `time`, in
 // milliseconds, or it is out. The slowest honest driver gets about twice as far. `way` is {d, at}: how far a car had come, and when.

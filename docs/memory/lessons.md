@@ -22,6 +22,7 @@ Non-obvious things: what the owner prefers, what was turned down, and traps. Dec
   - Browser already open: set `localStorage['apex.muted']` to `'true'` on the game's origin and reload. Note the old value first and restore it after, or remove the key if there was none.
   - Any `apex.` key makes the game treat the visitor as returning. To test a first visit, use `--mute-audio` instead.
 - A hidden window does not drive, so test multiplayer with two visible windows side by side.
+- **To compare multiplayer changes alone,** let Node scripts join a local room as drivers through `party.js`, each holding its messages back by a different delay. Set `globalThis.location = {hostname: 'localhost'}` before importing `online.js`, or they join the live server.
 - For picture tests follow README, Development. A passing `links/test.mjs` can use stale pictures or skip them entirely.
 
 - **To try the Worker on Cloudflare's own runtime with Google or Discord played by a stand-in,** run the output of `wrangler deploy --dry-run --outdir` in Miniflare with an `outboundService`. Version 5 takes the usual options through `convertV4MiniflareOptions`, and `modulesRoot` has to be the folder of the bundle.
@@ -30,6 +31,8 @@ Non-obvious things: what the owner prefers, what was turned down, and traps. Dec
 
 - **On weak graphics the time goes into pixels,** not into our code (about 1 ms a frame) or shadows (about 1.3 of 10 ms). So keep big flat things drawn last with `renderOrder`. Measured and not worth work: the menu blur, the HUD and its shadows, the ghost car.
 - **Shapes from `Model.build()` share corners.** `mergeGeometries` returns null when given those together with plain ones, so call `toNonIndexed()` first, as `pile` in `props.js` does.
+- **A car must fit its frame in the challenge pictures.** `links/build.mjs` stops with "A car does not fit in its area" when a low nose or a wing touches the edge. `AREA` in `links/src/card.js` sets the frame. After changing it, rebuild the pictures and deploy them together with the code.
+- **Work from photos for a car, and look at it from every side.** From the front corner alone, stripes over the wheel openings, lamps off the body and a key hidden by the wing went unseen. Also look from the race camera. The key turns while driving and is drawn part-way round in the challenge pictures, so check a whole turn against each wing and hat.
 - **Use loopback for local tests.** Only `localhost`, `127.0.0.1` and `[::1]` select the local Worker in `online.js`. A LAN address on a phone can post real laps. The local challenge site also redirects to the public game.
 - **Attic still uses `apex.v3.practice`.** Keep that key and its original seed to preserve laps from before the map pack.
 - **Room car compatibility.** The garage added `look` alongside numeric `paint` without a `TONGUE` bump. Older games use the number. Keep both fields in `hello` and `paint` while supporting those games.

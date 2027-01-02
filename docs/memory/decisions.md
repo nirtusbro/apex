@@ -10,6 +10,7 @@ Choices that stand, with the reason. When one is replaced, rewrite it. "Owner" m
 - **The scenery and garage are cosmetic** (agent). Changing the room or unlocking a car must keep laps comparable. Use fictional names and no real badges.
 - **More than a daily game** (owner, 2026-12-28). Maps are named after rooms, and each needs its own driving idea, not only a new look. The old practice track stayed as Attic because the owner had been playing it. Never drop a map or its saved laps without asking.
 - **Cars have their own section, with parts, hats and packs opened by medals** (owner, 2027-01-01). Packs give medals a purpose. New cars should recall real ones that car people love.
+- **Pack cars should look like the real car** (owner, 2027-01-02). The first versions were too loose, and only the Petit came close. The twelve cars stay the same ones. Agent choices: real proportions in metres, a smaller clockwork key, liveries with made-up names, and the four Toy Box cars left as plain toys.
 - **Pack thresholds and map hats** (agent, 2027-01-01). The current rewards in README, Play, are provisional.
 - **Daily challenge pictures show the player's customised car** (owner, 2027-01-02). Keep the illustrated toy track style the owner liked. Leave the car out of the background art so the preview can show the actual paint and parts sent in the link.
 - **Medal times come from strong players, not from the bot alone.** `quick` in `maps.js` is taken from the leaderboards. Daily tracks scale the bot's time. The bot is slower than good players.
@@ -37,5 +38,7 @@ Choices that stand, with the reason. When one is replaced, rewrite it. "Owner" m
 - **Laps are taped inputs, replayed through the same `physics.js`.** The server can then time a lap itself instead of trusting the browser. The cost is strict determinism and `RULES`.
 - **Generate models, music and effects in code where possible.** This keeps downloads small. Daily challenge art is an exception confined to `links/`.
 - **Each browser drives its own car in multiplayer.** The server relays positions and referees to keep costs down. It relies on browsers for results.
+- **Other cars are driven on with the keys last held** (agent, 2027-01-02), through the same `Racer` as the player's own. In a simulation this cut the worst errors by about two thirds, where twice as many messages gained far less once some arrived late, and would use up the free plan twice as fast.
+- **Ping is for everyone in the room's list, but only for slow drivers on the track** (agent, 2027-01-02). The owner asked for ping, and wants a bare HUD while racing. From 120 ms is a guess.
 - **Challenge links carry all their data and live on a separate site,** because a static page shows the same preview for every link.
 - **One GitHub Pages site holds both branches.** The workflow packages both from source on each publish so updating one keeps the other available.

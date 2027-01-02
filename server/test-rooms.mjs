@@ -30,7 +30,7 @@ const drivers = [], driving = p => !p.parked && p.socket.readyState === 1 && p.r
 const later = async ms => {
   for (const end = clock + ms; clock < end;) {
     const on = drivers.filter(driving); clock += Math.min(end - clock, on.length ? 5000 : Infinity);
-    for (const p of on) p.socket.send(pack({time: 1, x: 0, y: 0, z: 0, h: 0, vx: 0, vy: 0, vz: 0, w: 0, steer: 0, progress: p.far += p.pace ?? 50, mark: 0, tier: 0}));
+    for (const p of on) p.socket.send(pack({time: 1, x: 0, y: 0, z: 0, h: 0, vx: 0, vy: 0, vz: 0, w: 0, steer: 0, progress: p.far += p.pace ?? 50, mark: 0, power: 0, charge: 0, boost: 0, input: {x: 0, z: 1}, cones: []}));
     await settle(); await ROOMS.tick(); await settle();
   }
 };
@@ -59,6 +59,9 @@ await ada.say({t: 'rules', rules: {...ada.room.rules, size: 2, bumps: false}}); 
 await ben.say({t: 'paint', paint: 3}); assert.equal(ada.room.players[1].paint, 3); await ben.say({t: 'paint', paint: 9}); assert.equal(ada.room.players[1].paint, 3); assert.equal(ada.room.players[1].look, undefined);
 // A car from a pack is a line of text. Whatever does not exist is put right, and a number alone is an older game.
 await ben.say({t: 'paint', paint: 0, look: 'petit.pink.mesh.own.<b>.own'}); assert.equal(ada.room.players[1].look, 'petit.pink.mesh.own.own.own'); await ben.say({t: 'paint', paint: 1, look: 'x'.repeat(1000)}); assert.equal(ada.room.players[1].look, 'comet.own.own.own.own.own'); await ben.say({t: 'paint', paint: 3}); assert.equal(ada.room.players[1].look, undefined);
+// Everyone sees everyone's ping, as long as it is one. It is answered while the room sleeps, and by itself does not keep a room open.
+await ben.say({t: 'ping', ms: 48}); assert.equal(ada.room.players[1].ping, 48); for (const ms of [0, -5, 1e6, 1.5, 'x', null]) await ben.say({t: 'ping', ms}); assert.equal(ada.room.players[1].ping, 48);
+{ const {until} = ada.room; clock += 1000; await ben.say({t: 'ping', ms: 60}); assert.equal(ada.room.players[1].ping, 60); assert.equal(ada.room.until, until); }
 for (const junk of ['{', 'null', '[]', '7', '{"t":"nope"}', 'x'.repeat(5000)]) ben.socket.send(junk);
 await settle(); assert.equal(ben.closed, undefined);
 // The host closes the tab for a moment: someone stands in, and the room is theirs again when they are back in their seat.
@@ -274,7 +277,23 @@ function solo(course, options, drift) {
 {
   const run = new Racer(pack6[0], {slot: 3}); for (let i = 0; i < 200; i++) run.step({x: .3, z: 1, slide: i > 100});
   const p = unpack(pack(run)); for (const k of ['x', 'y', 'z', 'h', 'vx', 'vz', 'w', 'steer']) assert.ok(Math.abs(p[k] - run[k]) < 1e-3, k); assert.equal(p.mark, 0); assert.equal(p.drifting, run.drifting); assert.equal(p.done, false);
+  for (const k of ['power', 'charge', 'boost']) assert.ok(Math.abs(p[k] - run[k]) < 1e-3, k); assert.ok(Math.abs(p.input.x - .3) < 1e-6); assert.equal(p.input.z, 1); assert.equal(p.input.slide, true); assert.equal(p.ping, 0); assert.equal(unpack(pack(run, 85)).ping, 85);
   const bad = new Float32Array(BYTES / 4); bad[2] = NaN; assert.equal(unpack(bad.buffer), null); bad[2] = 1e9; assert.equal(unpack(bad.buffer), null); assert.equal(unpack(new ArrayBuffer(8)), null);
+}
+// One message is enough to follow a car for as long as its driver keeps pressing the same keys: through slides, walls, markers, boosts and over the
+// line. What is left comes from rounding, when one of the two lands or clips a marker a tick earlier. Without news it stops being driven on, and a car that is done rolls out.
+for (const course of pack6) for (const rules of [{}, {boost: false, apexes: false}]) {
+  const run = new Racer(course, {slot: 1, laps: 2, rules}), memo = {}; let input, seen = null, sent = 0, far = 0, held = 0;
+  while (!run.finished && run.time < 200) {
+    // New keys every third of a second, and word of it the tick after.
+    if (run.ticks % 40 === 0) input = decide(run, plan(4.5, true), run.next, memo);
+    run.step(input);
+    if (run.ticks % 40 === 1) { seen = new Rival(course, 1, rules); seen.take(unpack(pack(run))); sent = run.time; }
+    else if (run.time - sent < .32 && !run.finished) { seen.at(run.time); held++; far = Math.max(far, Math.hypot(seen.x - run.x, seen.z - run.z), Math.abs(seen.progress - run.progress), Math.abs(seen.y - run.y)); }
+  }
+  assert.ok(run.finished && held > 5000); assert.ok(far < .1, course.name + ' is followed to within ' + far);
+  const {x, z} = seen.at(sent + 1); seen.at(sent + 2); assert.ok(Math.hypot(seen.x - x, seen.z - z) < 1e-6);
+  const over = new Rival(course, 1, rules); over.take(unpack(pack(run))); assert.ok(over.done && !over.solid); over.at(run.time + .2); assert.ok(over.progress > run.progress && over.speed < run.speed);
 }
 // Several browsers, each with its own idea of where the others are, `lag` seconds behind.
 function race(course, {n, lag, bumps}) {

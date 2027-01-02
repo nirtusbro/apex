@@ -2,7 +2,7 @@
 // starts everyone at the same moment, and passes positions from each car to the others. All it reads in them is whether the car gets anywhere.
 // It drives nothing itself. Each browser times its own car, so results are only as honest as the players.
 //
-// A game says: hello, rules, password, paint, start, lobby, sync, ready, lap, finish, out, back, leave. It hears: room, sync, no.
+// A game says: hello, rules, password, paint, start, lobby, sync, ready, lap, finish, out, back, ping, leave. It hears: room, sync, no.
 // Positions are the only messages that are not JSON.
 //
 // Between races nothing runs here, so Cloudflare can put the room to sleep with everyone still connected, which costs nothing.
@@ -73,6 +73,13 @@ export class Room {
     if (m.t === 'hello') return this.hello(ws, m);
     const p = this.who(ws), {s} = this;
     if (!p) return;
+    // Only for the others to see. It is no sign of life, so it does not keep an idle room open.
+    if (m.t === 'ping') {
+      const ms = number(m.ms, 9999);
+      if (!ms || ms === p.ping) return;
+      p.ping = ms; await this.ctx.storage.put('room', s);
+      return this.tell();
+    }
     const host = p.id === this.host, me = s.racers[p.id];
     if (m.t === 'leave') { this.drop(p); ws.serializeAttachment({}); ws.close(1000, 'left'); }
     else if (m.t === 'paint' && !this.running && this.dress(p, m));

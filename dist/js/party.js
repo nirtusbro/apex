@@ -3,6 +3,7 @@ import {roomSocket} from './online.js';
 import {TONGUE} from './lobby.js';
 
 const WAITS = [300, 1000, 2000, 4000, 5000], TRIES = 30, QUIET = 60000;
+const BEAT = 2000, CALM = 5;                 // how often the ping is taken, in milliseconds, and how many times less often between races
 // Why a room said no, in words. After any of these there is no point in trying again.
 const REASONS = {
   gone: 'That room does not exist. It may have closed.', full: 'That room is full.', old: 'The game has been updated. Reload it to race.',
@@ -12,29 +13,44 @@ const REASONS = {
 export class Party {
   // `pass` is what this tab shows to get its seat back. `on` has: room(state), move(buffer), lost(), and over(words, why) once it is finished.
   constructor({code, pass, name, paint, look, password}, on) {
-    Object.assign(this, {code, pass, name, paint, look, password, on, room: null, offset: null, tries: 0, closed: false, socket: null});
+    Object.assign(this, {code, pass, name, paint, look, password, on, room: null, offset: null, ping: null, trips: [], asked: null, told: null, beats: 0, tries: 0, closed: false, socket: null});
     this.connect();
-    this.beat = setInterval(() => {
-      if (!this.open) return;
-      if (performance.now() - this.heard > QUIET) this.socket.close(); else this.socket.send('ping');
-    }, 25000);
+    this.beat = setInterval(() => { if (this.racing || this.trips.length < 3 || ++this.beats % CALM === 0) this.probe(); }, BEAT);
+  }
+  get racing() { return this.room?.phase === 'loading' || this.room?.phase === 'racing'; }
+  // Times a round trip to the room, which answers in its sleep. This also keeps a quiet connection open, and finds out when it is dead.
+  probe() {
+    if (!this.open) return;
+    const now = performance.now();
+    if (now - this.heard > QUIET) return this.socket.close();
+    if (this.asked !== null) return;
+    this.asked = now; this.socket.send('ping');
+  }
+  // The `ping` is the middle one of the last five, so that a single hiccup does not show. The others hear of it with every position
+  // in a race. Elsewhere the room passes it on, but only when it has really changed.
+  pong() {
+    if (this.asked === null) return;
+    this.trips = [...this.trips.slice(-4), performance.now() - this.asked]; this.asked = null;
+    this.ping = Math.max(1, Math.round([...this.trips].sort((a, b) => a - b)[this.trips.length >> 1]));
+    if (this.trips.length < 3) setTimeout(() => this.probe(), 200);
+    else if (this.room?.phase !== 'racing' && (this.told === null || Math.abs(this.ping - this.told) > Math.max(15, this.told * .25))) this.send({t: 'ping', ms: this.told = this.ping});
   }
   get open() { return this.socket?.readyState === 1; }
   connect() {
     if (this.closed) return;
     clearTimeout(this.timer);
     const socket = this.socket = roomSocket(this.code);
-    socket.binaryType = 'arraybuffer'; this.heard = performance.now();
+    socket.binaryType = 'arraybuffer'; this.heard = performance.now(); this.asked = null;
     socket.onopen = () => this.send({t: 'hello', v: TONGUE, pass: this.pass, name: this.name, paint: this.paint, look: this.look, password: this.password});
     socket.onmessage = ({data}) => {
       if (socket !== this.socket || this.closed) return;
       this.heard = performance.now();
       if (typeof data !== 'string') return this.on.move(data);
-      if (data === 'pong') return;
+      if (data === 'pong') return this.pong();
       const m = JSON.parse(data);
       if (m.t === 'sync') this.synced?.(m);
       else if (m.t === 'no') this.end(m.why);
-      else if (m.t === 'room') { this.tries = 0; this.room = m; this.on.room(m); }
+      else if (m.t === 'room') { const first = !this.room; this.tries = 0; this.room = m; this.on.room(m); if (first) this.probe(); }
     };
     socket.onclose = ({code}) => {
       if (socket !== this.socket || this.closed) return;

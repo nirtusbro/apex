@@ -733,6 +733,9 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   // A friend opens the link, and only has to say yes.
   const f = await visit('#room=' + code); assert.ok(f.get('modal.open')); assert.match(page(f), /You’re invited/); type(f, '#nick', 'Finn'); type(f, '#code', code); f.dom['#enter'].onclick(); await quietly(h, f);
   assert.match(page(h), /Finn/); assert.match(page(f), /Waiting for Hana to start/); assert.match(page(f), /id="pick-attic"[^>]* disabled/); assert.doesNotMatch(page(h).split('id="pick-attic"').at(-1).split('>')[0], /disabled/);
+  // Three quick round trips make a ping, and both see both.
+  for (let i = 0; i < 3; i++) { for (const g of [h, f]) { g.get('party.asked = null'); g.get('party.probe()'); } await quietly(h, f); }
+  for (const g of [h, f]) { assert.ok(g.get('party.ping') >= 1); assert.equal(page(g).match(/\d+ ms<\/small>/g).length, 2, 'a ping for each driver'); } assert.match(page(h), /Host, \d+ ms/);
   // The host changes the settings, and both see it.
   h.dom['#pick-attic'].onclick(); await quietly(h, f); assert.deepEqual([...f.get('party.room.rules.maps')], ['kitchen', 'garage', 'attic']); h.dom['#pick-attic'].onclick(); await quietly(h, f);
   h.dom['#rule-apexes'].checked = false; h.dom['#rule-apexes'].onchange(); await quietly(h, f); assert.equal(f.get('party.room.rules.apexes'), false);
@@ -757,8 +760,11 @@ a.dom['#newer'].onclick(); assert.equal(cards()[0], last - 12);
   h.dom['#lights'].children = [0, 1, 2].map(() => ({className: ''})); const lit = [], count = () => { const n = h.get('state') === 'lights' ? h.dom['#lights'].children.filter(l => l.className === 'on').length : 0; if (n > (lit.at(-1)?.n ?? 0)) lit.push({n, at: now}); };
   hands.set(h, {pace: 4.2, memo: {}}); hands.set(f, {pace: 3.7, memo: {}});
   const both = () => h.get('state') === 'driving' && f.get('state') === 'driving'; await together(6, [h, f], () => (count(), both())); assert.ok(both()); assert.deepEqual(lit.map(l => l.n), [1, 2, 3]); for (const [i, l] of lit.entries()) assert.ok(Math.abs((lit[i + 1]?.at ?? now) - l.at - 600) < 40, 'no pause between the lights'); assert.ok(Math.abs(h.get('run.time') - f.get('run.time')) < .02, 'one green light for both');
-  await together(6, [h, f]); assert.match(h.dom['#trial'].textContent, /^(1st|2nd) of 2$/); assert.equal(h.get('run.cones.every(Boolean)'), true);
+  f.get('party.ping = 210'); await together(6, [h, f]); assert.match(h.dom['#trial'].textContent, /^(1st|2nd) of 2$/); assert.equal(h.get('run.cones.every(Boolean)'), true);
   const seen = h.get('[...heat.rivals.values()][0]'), there = f.get('run'); assert.ok(Math.hypot(seen.x - there.x, seen.z - there.z) < .4, 'the friend is where they are');
+  // In the race the ping is in the corner, and on a name only when it is slow.
+  const label = () => { h.get('pingUI()'); return h.get('[...heat.rivals.values()][0].tag.textContent'); };
+  h.get('party.ping = 34'); assert.equal(label(), 'Finn 210 ms'); assert.equal(h.dom['#ping'].textContent, 'Ping 34 ms'); h.get('[...heat.rivals.values()][0].last.ping = 40'); assert.equal(label(), 'Finn');
   // Escape opens a menu, but nothing stops. Neither does looking away.
   let before = f.get('run.time'); f.key('Escape'); assert.match(page(f), /The race goes on/); assert.equal(f.get('state'), 'driving'); f.dom['#resume'].onclick(); await together(1, [h, f]); assert.ok(f.get('run.time') > before + .9);
   // A tab that slept catches up with the clock, with nobody at the wheel.

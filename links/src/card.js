@@ -15,7 +15,7 @@ export const PANEL = [17, 20, 26];
 // The lines of words: the typeface, and the first row and the number of rows of blocks. card.html must leave these rows of the panel plain.
 export const LINES = {from: ['text', 23, 7], time: ['digits', 32, 18], track: ['title', 53, 9]};
 // The rows of the right column that a car may take up. build.mjs checks that every car fits.
-export const AREA = {first: 9, rows: 58};
+export const AREA = {first: 9, rows: 60};
 // Leave headroom for the landmark above the tallest hats. Both halves use the same background colour.
 export const firstRow = place => AREA.first + (place.startsWith('daily-') ? 6 : 0);
 const INKS = {

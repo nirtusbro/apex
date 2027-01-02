@@ -1199,7 +1199,7 @@ function raceUp(r,key){
   $('#race').hidden=false;document.body.classList.add('driving');document.body.classList.remove('moving');
   $('#prompt').textContent=next.name;$('#prompt').classList.add('hint');$('#hint').textContent='Loading…';
   $('#lights').hidden=$('#retryKey').hidden=$('#retry').hidden=true;$('#delta').className='';$('#floats').innerHTML=$('#tags').innerHTML='';
-  $('#best').innerHTML='<span>'+next.name+'</span>'+(rules.mode==='race'?'':'<span>'+modeName(rules.mode)+'</span>')+(mine.of>1?'<span>Race <b>'+mine.race+' of '+mine.of+'</b></span>':'');
+  $('#best').innerHTML='<span>'+next.name+'</span><span id="ping" hidden></span>'+(rules.mode==='race'?'':'<span>'+modeName(rules.mode)+'</span>')+(mine.of>1?'<span>Race <b>'+mine.race+' of '+mine.of+'</b></span>':'');
   setTimeout(()=>{
     if(heat!==mine||!racing())return;
     tracks.room={id:'room',course:next,paced:true,pace:null};
@@ -1209,7 +1209,7 @@ function raceUp(r,key){
       const there=r.racers[p.id];
       if(!there||p.id===r.you)continue;
       const tag=document.createElement('b');tag.textContent=p.name;tag.style.setProperty('--paint',colorOf(lookOf(p)));$('#tags').append(tag);
-      mine.rivals.set(p.seat,Object.assign(new Rival(next,there.slot),{id:p.id,name:p.name,look:lookOf(p),seat:p.seat,faint:!rules.bumps,tag}));
+      mine.rivals.set(p.seat,Object.assign(new Rival(next,there.slot,rules),{id:p.id,name:p.name,ping:p.ping,look:lookOf(p),seat:p.seat,faint:!rules.bumps,tag}));
     }
     run.others=[...mine.rivals.values()];
     drawMap(run.others.map(p=>'<circle class="pin" id="pin'+p.seat+'" style="--paint:'+colorOf(p.look)+'" r="5.5" visibility="hidden"/>').join(''));
@@ -1268,6 +1268,15 @@ function othersUI(cars){
     pin?.setAttribute('cx',u);pin?.setAttribute('cy',v);
   }
 }
+// The player's own ping is in the corner. Someone else's is only on their name when it is so slow that it explains how their car moves.
+const SLOW=120;
+function pingUI(){
+  if(!racing()||!heat||!party)return;
+  const mine=$('#ping');
+  if(mine){mine.hidden=party.ping==null;mine.textContent='Ping '+party.ping+' ms'}
+  for(const p of heat.rivals.values()){const ping=p.last.ping||p.ping,text=p.name+(ping>=SLOW?' '+Math.round(ping)+' ms':'');if(p.tag.textContent!==text)p.tag.textContent=text}
+}
+setInterval(pingUI,1000);
 // A car that gets nowhere is taken out by the server. This warns of it.
 function nudge(){
   const left=Math.ceil(headway(heat.way,run.progress,run.time*1000)/1000),text=left<=8?'Get moving, or you are out in '+Math.max(1,left)+' s':'';
@@ -1284,12 +1293,12 @@ document.addEventListener('click',imBack,true);
 function report(){
   if(!heat.rivals.size||prev<heat.sent)return;
   heat.sent=prev-heat.sent>200?prev:heat.sent;heat.sent+=1000/RATE;
-  party?.send(pack(run));
+  party?.send(pack(run,party.ping));
 }
 function crossed(){
   const place=heat.place=placeNow(),{mode}=heat.rules;
   heat.ms=Math.round(run.time*1000);
-  party?.send(pack(run));party?.send(result());
+  party?.send(pack(run,party.ping));party?.send(result());
   done(ordinal(place),mode==='attack'?'Best lap '+fmt(run.best):mode==='drift'?run.score+' points':fmt(heat.ms),place===1);
 }
 // The end of the race for this car, with a word about it before the scores.
@@ -1388,7 +1397,7 @@ function drawRoom(){
   behind(maps.find(m=>m.id===(set?rules.maps[0]:r.order[Math.min(r.race+(over&&more?1:0),r.order.length-1)]))??daily);
   $('#party').innerHTML='<div class="title"><div><h2>Room '+r.code+'</h2><p role="status">'+status+'</p></div></div><div class="scroll"><section class="mine crew">'+
       (set?'<div class="two-up">'+secondary('invite','Copy invite','send')+(boss?'<button class="secondary" id="secret" aria-expanded="'+lockOpen+'">'+icon('padlock')+'<span>'+(r.locked?'Password on':'Password')+'</span></button>':'')+'</div>'+lockForm(r,boss):'')+'<div id="copy"></div>'+
-      '<h3>'+(set?'Drivers<small>'+here.length+' of '+rules.size+'</small>':'Standings<small>Points</small>')+'</h3><ul>'+[...r.players].sort((a,b)=>set?0:b.points-a.points).map(p=>'<li class="'+(p.here?'':'off')+'">'+swatch(p)+whose(p.id===r.you,p.name)+'<small>'+[p.id===r.host&&'Host',p.here?p.idle&&'Idle':'Away'].filter(Boolean).join(', ')+'</small>'+(set?'':'<b>'+p.points+'</b>')+'</li>').join('')+'</ul></section>'+
+      '<h3>'+(set?'Drivers<small>'+here.length+' of '+rules.size+'</small>':'Standings<small>Points</small>')+'</h3><ul>'+[...r.players].sort((a,b)=>set?0:b.points-a.points).map(p=>'<li class="'+(p.here?'':'off')+'">'+swatch(p)+whose(p.id===r.you,p.name)+'<small>'+[p.id===r.host&&'Host',p.here?p.idle&&'Idle':'Away',p.here&&p.ping&&p.ping+' ms'].filter(Boolean).join(', ')+'</small>'+(set?'':'<b>'+p.points+'</b>')+'</li>').join('')+'</ul></section>'+
     '<section class="list">'+(set?rulesForm(rules,boss,here.length):scoreTable(r)+legs(r))+'</section></div>'+
     '<div class="go">'+(r.phase==='loading'||r.phase==='racing'?'':'<div class="ride" role="group" aria-label="Your car">'+rideRow('mine')+'</div>')+act+
       '<div class="foot">'+(over&&more&&boss?'<button class="link" id="again">End the series</button>':set?'':link('invite','Copy invite',''))+'<button class="link" id="leave">Leave room</button></div></div>';
