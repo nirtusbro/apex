@@ -175,7 +175,7 @@ Browsers may differ in the last digit of their arithmetic. The server allows for
 
 ## Accounts
 
-Nobody needs an account to play. Players with times on the leaderboards are told about it once, on the title screen. Signing in with Google or Discord, from there, from Driver at the top right or on the first visit, makes the player of this browser an account with the laps they have. Signing in to it elsewhere gives the same player there. If that browser had a player of its own, the faster lap on each board stays and the other player is gone. Medals, cars, the laps of each day and best times are in the account too. Settings and ghosts are kept by each browser.
+Nobody needs an account to play. Whoever is not signed in is told about it once, on the title screen, but not on their first visit. Signing in with Google or Discord, from there, from Driver at the top right or on the first visit, makes the player of this browser an account with the laps they have. Signing in to it elsewhere gives the same player there. If that browser had a player of its own, the faster lap on each board stays and the other player is gone. Medals, cars, the laps of each day and best times are in the account too. Settings and ghosts are kept by each browser.
 
 - Each browser keeps a key of its own. `devices` says which player a key stands for, if that is not its own hash. `logins` has the user number at Google or Discord, the only thing asked for.
 - The name of an account is its own, whatever the capitals, spaces, dots, dashes and underscores. A guest who picks it gets a number behind it, so that no lap is refused. Names in multiplayer rooms are not checked.

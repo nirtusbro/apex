@@ -1711,16 +1711,18 @@ function welcome(){
   const known=$('#known');known.onclick=()=>driverPage();
   if(homeOf(location))whoIs(null).then(({offers})=>{known.hidden=!Object.keys(offers).length}).catch(()=>{});
 }
-// Tells whoever has times on the leaderboards, and no account, that they can keep them. Once, and only on a title screen with nothing open.
+// Tells whoever has no account about it. Once, and only on a title screen with nothing open. A browser without times may well be
+// the second one of somebody who has them elsewhere. The first visit asks for a name instead, and has a link to sign in.
 async function offerAccount(){
-  if(!player?.id||player.logins?.length||!homeOf(location)||load('apex.offered',false))return;
+  if(player?.logins?.length||!homeOf(location)||load('apex.offered',false))return;
   let who;
   try{who=await whoIs(player)}catch{return}
   const ways=Object.keys(WAYS).filter(w=>who.offers[w]);
   // Another tab may have asked meanwhile.
   if(!ways.length||who.logins.length||state!=='home'||modal.open||load('apex.offered',false))return;
   save('apex.offered',true);
-  show('<h2>Keep your times</h2><p class="sub" id="offer" role="status">Sign in to be '+esc(player.name)+' on all your devices, with the same times, medals and cars. Nobody else can take your name then.</p><div class="signs">'+
+  show((player?.id?'<h2>Keep your times</h2><p class="sub" id="offer" role="status">Sign in to be '+esc(player.name)+' on all your devices, with the same times, medals and cars. Nobody else can take your name then.</p>':
+    '<h2>Sign in</h2><p class="sub" id="offer" role="status">Have the same name, times, medals and cars on all your devices. If you already signed in on another one, this brings everything here.</p>')+'<div class="signs">'+
     ways.map(w=>'<button class="secondary" id="with-'+w+'">'+WAYS[w]+'</button>').join('')+'</div><button class="link" id="skip">Not now</button><p class="quiet">You can also do this later, from the helmet at the top.</p>',()=>{},'side word');
   for(const w of ways)$('#with-'+w).onclick=()=>leaveFor(w,who.offers[w]).catch(()=>{$('#offer').textContent='This browser cannot sign in.'});
   $('#skip').onclick=hide;
@@ -1826,8 +1828,10 @@ function driverPage(said=''){
     else if(i>0)keep=false;
   }
   const nameNote='Shown on leaderboards and in multiplayer.';
+  // The ways to sign in go where a phone shows them without scrolling. Once that is done, the numbers matter more.
+  const has=!!player?.logins?.length,account='<section id="account" hidden></section>';
   show('<h2>Driver</h2>'+(online?'<label class="ask"><span>Driver name</span><input type="text" id="nick" maxlength="16" value="'+esc(player?.name??'')+'" placeholder="Pick a name" autocomplete="nickname"><small id="nickNote" role="status">'+nameNote+'</small></label>':'')+
-    '<section class="numbers"><h3>Your last 30 days</h3>'+[[streak,streak===1?'day in a row':'days in a row'],[played,played===1?'day raced':'days raced'],[total,total===1?'lap finished':'laps finished']].map(([n,label])=>'<div><b>'+n+'</b>'+label+'</div>').join('')+'</section><section id="account" hidden></section><p class="quiet end">'+(player?.logins?.length?'Your times, medals, cars and streaks are in your account. Settings and ghosts are saved in this browser only.':'Your times are saved in this browser only.')+'</p>',()=>{if(online&&nameOf($('#nick').value))takeName()},'side');
+    (has?'':account)+'<section class="numbers"><h3>Your last 30 days</h3>'+[[streak,streak===1?'day in a row':'days in a row'],[played,played===1?'day raced':'days raced'],[total,total===1?'lap finished':'laps finished']].map(([n,label])=>'<div><b>'+n+'</b>'+label+'</div>').join('')+'</section>'+(has?account:'')+'<p class="quiet end">'+(has?'Your times, medals, cars and streaks are in your account. Settings and ghosts are saved in this browser only.':'Your times are saved in this browser only.')+'</p>',()=>{if(online&&nameOf($('#nick').value))takeName()},'side');
   if(!online)return;
   // Enter keeps the name, and so does leaving the box or closing this. The server hears about each new one once.
   let told=player?.name;
