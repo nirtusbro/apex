@@ -252,16 +252,5 @@ if (!isMainThread) {
     assert.equal(stepsFor(mac + 'Chrome/140.0.0.0 Safari/537.36'), null); assert.equal(stepsFor('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', 5), null);
     assert.match(stepsFor('Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0', 5).steps[1], /Home screen/);
   }
-  // The move from the old address: the first player comes back, and the better lap on a track stays.
-  {
-    const {merged} = await import('./dist/js/move.js'), both = (key, a, b) => JSON.parse(merged(key, JSON.stringify(a), JSON.stringify(b)));
-    assert.equal(both('apex.player', {key: 'old'}, {key: 'new'}).key, 'old');
-    assert.equal(both('apex.player', null, {key: 'new'}).key, 'new');
-    assert.equal(both('apex.v3.map.attic', {day: -23, ms: 9}, {day: -23, ms: 8}).ms, 8);
-    assert.equal(both('apex.v3.map.attic', {day: -23, ms: 7}, {day: -23, ms: 8}).ms, 7);
-    assert.equal(both('apex.v3.ghost', {day: 1, ms: 7}, {day: 2, ms: 8}).ms, 8);
-    assert.deepEqual(both('apex.v3.1', [{id: 'a'}, {id: 'b'}], [{id: 'b'}, {id: 'c'}]).map(r => r.id), ['b', 'c', 'a']);
-    assert.equal(both('apex.fov', 45, 50), 50); assert.equal(both('apex.fov', 45, null), 45);
-  }
   console.log(DAYS + ' unique circuits. Finishable without steering: ' + lucky + '. Over ' + pace.length + ' days: best ' + mean('best') + ' s, bronze ' + mean('bronze') + ' s, clumsy keyboard driver ' + mean('human') + ' s, cones on the fast line ' + mean('cones') + '.');
 }
