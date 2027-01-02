@@ -469,6 +469,12 @@ assert.equal(a.dom['#today'].hidden, true, 'no leaderboard to open');
   saved = new Map(); let left; a = await visit(null, {leaveFor: async (...to) => left = to}); await until(() => a.dom['#known'].hidden === false, 'the first visit offers to sign in');
   a.dom['#known'].onclick(); await until(() => /with-google/.test(section()), 'the button to sign in'); assert.doesNotMatch(section(), /with-discord|signout/); a.dom['#with-google'].onclick(); assert.deepEqual(left, ['google', 'gi']);
   name('Tess T'); a.dom['#dismiss'].onclick(); const key = player().key;
+  // Who has times on the boards is told about it once. Who has none, or is in the middle of something, is not.
+  const offered = () => a.get('modal.open') && /Keep your times/.test(a.dom['#content'].innerHTML), rest = async () => { for (let i = 0; i < 50; i++) await settle(); };
+  a = await visit(); await rest(); assert.ok(!offered()); await a.get('rename(player).then(r=>goBy(r))');
+  a = await visit(null, {whoIs: async p => { a.dom['#options'].onclick(); return online.whoIs(p); }, world: () => new Promise(r => ready = r)}); ready({draw() {}, detail() {}, show() {}, reset() {}, event() {}, project: () => [0, 0]}); await rest(); assert.ok(a.get('modal.open') && !offered()); assert.ok(!saved.has('apex.offered'));
+  a = await visit(null, {leaveFor: async (...to) => left = to}); await until(offered, 'the offer'); assert.match(a.dom['#content'].innerHTML, /to be Tess T on/); left = null; a.dom['#with-google'].onclick(); assert.deepEqual(left, ['google', 'gi']); a.dom['#skip'].onclick(); assert.equal(a.get('modal.open'), false);
+  a = await visit(); await rest(); assert.ok(!offered(), 'only once');
   // Back with a code, the same key is an account, and the page says so.
   a = await visit('100'); await until(() => /Signed in with Google/.test(section()), 'signed in'); assert.match(section(), /in your account now/); assert.equal(player().key, key); assert.deepEqual(player().logins, ['google']); assert.match(a.dom['#content'].innerHTML, /in your account/);
   // Somewhere else, the same person is the same driver. Whoever was there before makes way.

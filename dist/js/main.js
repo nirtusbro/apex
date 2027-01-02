@@ -1641,6 +1641,20 @@ function welcome(){
   const known=$('#known');known.onclick=()=>driverPage();
   if(homeOf(location))whoIs(null).then(({offers})=>{known.hidden=!Object.keys(offers).length}).catch(()=>{});
 }
+// Tells whoever has times on the leaderboards, and no account, that they can keep them. Once, and only on a title screen with nothing open.
+async function offerAccount(){
+  if(!player?.id||player.logins?.length||!homeOf(location)||load('apex.offered',false))return;
+  let who;
+  try{who=await whoIs(player)}catch{return}
+  const ways=Object.keys(WAYS).filter(w=>who.offers[w]);
+  // Another tab may have asked meanwhile.
+  if(!ways.length||who.logins.length||state!=='home'||modal.open||load('apex.offered',false))return;
+  save('apex.offered',true);
+  show('<h2>Keep your times</h2><p class="sub" id="offer" role="status">Sign in to be '+esc(player.name)+' on all your devices, with the same leaderboard times. Nobody else can take your name then.</p><div class="signs">'+
+    ways.map(w=>'<button class="secondary" id="with-'+w+'">'+WAYS[w]+'</button>').join('')+'</div><button class="link" id="skip">Not now</button><p class="quiet">You can also do this later. Click your name at the top.</p>',()=>{},'side word');
+  for(const w of ways)$('#with-'+w).onclick=()=>leaveFor(w,who.offers[w]).catch(()=>{$('#offer').textContent='This browser cannot sign in.'});
+  $('#skip').onclick=hide;
+}
 // For the browsers that leave it to the player to install the game from a menu.
 installer($('#install'),({steps,apart})=>{
   show('<h2>Get the app</h2><p class="sub">It opens without the browser around it, and works offline.</p><ol class="steps">'+steps.map(s=>'<li>'+s+'</li>').join('')+'</ol>'+(apart?'<p class="sub">The app starts fresh. Your laps and name stay in this browser.</p>':'')+'<button class="primary" id="ok"><span>Got it</span></button>',()=>{},'side word');
@@ -2081,4 +2095,5 @@ world($('#scene'),daily).then(value=>{
   }
   // Nothing that is open makes way for how signing in went.
   landed?.then(()=>{if(state==='home'&&!modal.open)driverPage(arrived);else toast(arrived)});
+  if(online&&!first&&!landed)offerAccount();
 }).catch(err=>{console.error(err);$('#loader').hidden=true;$('#start span').textContent='3D unavailable';$('#target').hidden=false;$('#target').textContent='Open in a browser with WebGL 2 enabled.'});

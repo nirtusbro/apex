@@ -25,7 +25,7 @@ Choices that stand, with the reason. When one is replaced, rewrite it. "Owner" m
 - **Installing is offered discreetly on the title screen** (owner, 2027-01-02), for those who play in a browser. An icon without words in the header is an agent's choice.
 - **The installed app is full screen on a computer by default** (owner, 2027-01-02). It has an Exit button on the title screen, because full screen hides the one of the window (owner). The switch in Settings, and holding Esc to leave, are an agent's choice.
 
-- **Accounts are optional** (owner, 2027-01-02). A nickname per browser was no longer enough. Anyone can still play without one, and signing in is with Google or Discord only. Passwords were left out because of resets, leaks and stored emails, and emailed codes because Cloudflare asks for its paid plan.
+- **Accounts are optional** (owner, 2027-01-02). A nickname per browser was no longer enough. Anyone can still play without one, and signing in is with Google or Discord only. Players who already have times are asked once in a popup, because the owner did not find it under Driver. Passwords were left out because of resets, leaks and stored emails, and emailed codes because Cloudflare asks for its paid plan.
 
 ## Technical
 
