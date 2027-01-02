@@ -83,7 +83,7 @@ These are the keys the game comes with. **Settings**, under Controls, changes th
 
 There are two ways to steer by touch, and Settings has the choice. With **Arrows** the thumb can slide from one to the other without lifting. With **Drag** it goes down anywhere on that side of the screen, and the further it slides the harder the car turns, like the stick of a gamepad.
 
-On Android a race goes full screen and stays in landscape until you leave it. iPhones do not let a page do that, so turn the phone yourself.
+On Android a race goes full screen and stays in landscape until you leave it, also between the races of a room. If a room race starts long after your last tap, touch the screen before the green light to turn it. iPhones do not let a page do that, so turn the phone yourself.
 
 Where the time is:
 

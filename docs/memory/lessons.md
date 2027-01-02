@@ -35,6 +35,7 @@ Non-obvious things: what the owner prefers, what was turned down, and traps. Dec
 - **Chrome can make a real install offer in a test,** even headless, which hides the steps meant for an iPhone. Stop `beforeinstallprompt` first. Emulating `display-mode` does nothing there.
 - **GitHub Pages lets browsers reuse files for ten minutes.** The owner reopened the app after a push and got the old game. `sw.js` fetches with `no-cache` for that reason. Test this over http on localhost: Chrome caches nothing from a self-signed https site.
 - **Full screen needs a click or a key first.** Only a page that asks can have it on a computer: `display` in the manifest is not enough there. Without the keyboard lock in `install.js`, Esc would leave full screen instead of pausing.
+- **Room races start without a tap,** and Chrome only grants full screen within about 5 seconds of one. So nothing between two races may call `exitFullscreen`, or the phone turns upright and stays so.
 - **iPhones zoom in on two quick touches** and the player cannot zoom out. `touch-action` and cancelling pointer events are not enough: the `touchstart` itself must be cancelled (`noZoom` in `main.js`), which also takes away the click.
 - **Music must stay in C major or A minor,** to fit the chimes of the apex markers.
 - **The owner decides how the music sounds.** If feedback is unclear, identify the tune and section before editing.
